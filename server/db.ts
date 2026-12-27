@@ -38,6 +38,10 @@ const MIGRATIONS = [
      ref TEXT NOT NULL,
      UNIQUE (account_id, kind, ref)
    ) STRICT;`,
+  `CREATE TABLE fantasy (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     data TEXT NOT NULL
+   ) STRICT;`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

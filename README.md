@@ -219,9 +219,16 @@ No player can fix video that arrives more slowly than it plays; what it can do i
 
 The star on a channel, movie or series adds it to **★ Favorites**, at the top of the category list. Favorites belong to an account, stay visible when their category is hidden, and are cleared if the account's server address changes.
 
-### ESPN Fantasy
+### Fantasy matchup
 
-**ESPN Fantasy** opens ESPN's own site: in the desktop app, a small window that stays above the player; in the web app, a new tab. Sign-in happens on ESPN's page. The app does not read the page or handle the password, and the desktop window keeps its cookies apart from the player's, in the app data folder that the uninstaller can remove. ESPN has no documented public fantasy API, so none is used.
+**Fantasy** holds your starting lineup and your opponent's. While games are on, the server reads the stats of the games your players are in every 8 seconds, works out full-PPR points, and the app shows a pop-up over the video, full screen included, for scores, turnovers and gains of 5 yards or more (adjustable). Points come from the box score, not from reading play descriptions.
+
+- **Source:** the feed behind ESPN's public scoreboard (`site.api.espn.com`). It needs no login, but ESPN does not document or guarantee it. If it changes or stops, only this screen is affected. The server must be able to reach that address.
+- **Scoring:** ESPN's default full-PPR values, listed in `shared/fantasy.ts`. Custom league scoring is not supported, defenses can differ slightly from the official points allowed, and a touchdown an offensive player scores on a recovered fumble is not counted.
+- **Delay:** streams run behind live, so pop-ups can be held back by up to 2 minutes.
+- Lineups are entered by hand and stay until changed. ESPN has no public API for reading a league.
+
+**Open ESPN Fantasy** opens ESPN's own site: in the desktop app, a small window that stays above the player; in the web app, a new tab. Sign-in happens on ESPN's page. The app does not read the page or handle the password, and the window keeps its cookies apart from the player's, in the app data folder that the uninstaller can remove.
 
 ## Provider behaviour assumed
 

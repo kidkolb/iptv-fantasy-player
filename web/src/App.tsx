@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, useParams } from 'react-router';
-import { FANTASY_URL } from '../../shared/links.ts';
 import { useAccounts, useSession } from './api.ts';
+import { FantasyPopups } from './components/FantasyPopups.tsx';
 import { ErrorNotice, Loading } from './components/ui.tsx';
 import { Accounts } from './pages/Accounts.tsx';
+import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
 import { Live } from './pages/Live.tsx';
 import { SignIn } from './pages/SignIn.tsx';
@@ -21,6 +22,7 @@ function Shell() {
     <>
       <Header />
       <Outlet />
+      <FantasyPopups />
       <ScrollRestoration />
     </>
   );
@@ -53,7 +55,7 @@ function Header() {
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
-        <a href={FANTASY_URL} target="_blank" rel="noopener noreferrer">ESPN Fantasy</a>
+        <NavLink to="/fantasy">Fantasy</NavLink>
         <NavLink to="/accounts">Accounts</NavLink>
       </div>
     </header>
@@ -81,6 +83,7 @@ const router = createBrowserRouter([{
   children: [
     { path: '/', element: <Home /> },
     { path: '/accounts', element: <Accounts /> },
+    { path: '/fantasy', element: <Fantasy /> },
     {
       path: '/a/:accountId', element: <AccountScope />, children: [
         { index: true, element: <Navigate replace to="live" /> },

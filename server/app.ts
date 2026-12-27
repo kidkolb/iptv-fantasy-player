@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
+import type { FantasySettings } from '../shared/fantasy.ts';
 import type { ApiErrorBody, HideRequest, HideResult, Kind, PlayKind } from '../shared/types.ts';
 import { AccountStore } from './accounts.ts';
 import { registerAuth, requireUser } from './auth.ts';
@@ -14,6 +15,7 @@ import type { Config } from './config.ts';
 import { Sealer } from './crypto.ts';
 import { openDb } from './db.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
+import { Fantasy } from './fantasy.ts';
 import { FavoriteStore } from './favorites.ts';
 import { HiddenStore } from './hidden.ts';
 import { MediaLinks, registerMedia } from './media.ts';
@@ -38,7 +40,38 @@ const accountBody = {
   },
 };
 
+const lineup = {
+  type: 'array',
+  maxItems: 20,
+  items: {
+    type: 'object',
+    required: ['id', 'name', 'pos', 'team', 'teamId'],
+    additionalProperties: false,
+    properties: {
+      id: { type: 'string', pattern: '^(\\d{1,12}|dst-\\d{1,4})$' },
+      name: { type: 'string', maxLength: 60 },
+      pos: { type: 'string', enum: ['QB', 'RB', 'WR', 'TE', 'K', 'D/ST'] },
+      team: { type: 'string', maxLength: 5 },
+      teamId: { type: 'string', pattern: '^\\d{1,4}$' },
+    },
+  },
+};
+const fantasyBody = {
+  type: 'object',
+  required: ['mine', 'theirs', 'popups', 'minYards', 'delay'],
+  additionalProperties: false,
+  properties: {
+    mine: lineup,
+    theirs: lineup,
+    popups: { type: 'boolean' },
+    minYards: { type: 'integer', minimum: 1, maximum: 100 },
+    delay: { type: 'integer', minimum: 0, maximum: 300 },
+  },
+};
+
 export interface AppOptions {
+  /** Where NFL stats come from; tests point this at a local server. */
+  nflUrl?: string;
   logStream?: { write(s: string): void };
   /** Folder with the built web app. Defaults to dist/ in the project. */
   webDir?: string;
@@ -68,6 +101,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
   const hidden = new HiddenStore(db);
   const favorites = new FavoriteStore(db);
+  const fantasy = new Fantasy(db, http, opts.nflUrl);
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
   const catalog = new Catalog(xtream, new Cache(300_000), links, hidden, favorites);
   app.addHook('onClose', async () => {
@@ -260,6 +294,20 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   }, async (req) => {
     const { userId, account } = open(req);
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
+  });
+
+  // ---- Fantasy ----
+  app.get('/api/fantasy', async (req) => fantasy.settings(requireUser(req).id));
+  app.put<{ Body: FantasySettings }>('/api/fantasy', { schema: { body: fantasyBody } }, async (req) => {
+    fantasy.save(requireUser(req).id, req.body);
+    return { ok: true };
+  });
+  app.get('/api/fantasy/scores', async (req) => fantasy.scores(requireUser(req).id));
+  app.get<{ Querystring: { q: string } }>('/api/fantasy/players', {
+    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2, maxLength: 60 } } } },
+  }, async (req) => {
+    requireUser(req);
+    return fantasy.search(req.query.q);
   });
 
   registerMedia(app, http, links, accounts);
