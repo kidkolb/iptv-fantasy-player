@@ -1,0 +1,52 @@
+import { Link, useParams } from 'react-router';
+import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, SearchBox } from '../components/ui.tsx';
+import { useCatalog } from '../useCatalog.ts';
+import { RefreshLink } from './Live.tsx';
+
+/** The poster grid shared by movies and series. */
+export function Library({ kind }: { kind: 'movies' | 'series' }) {
+  const { accountId = '' } = useParams();
+  const c = useCatalog(accountId, kind);
+  const title = kind === 'movies' ? 'Movies' : 'Series';
+
+  if (c.items.isSuccess && c.total === 0 && !c.filtered) {
+    return (
+      <main className="page">
+        <Empty title={`No ${title.toLowerCase()}`}>
+          <p>This account does not include any {title.toLowerCase()}.</p>
+          <button type="button" disabled={c.refresh.isPending} onClick={() => c.refresh.mutate()}>Check again</button>
+        </Empty>
+      </main>
+    );
+  }
+
+  return (
+    <main className="library">
+      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} />
+      <section aria-label={title}>
+        <div className="library-head">
+          <h1>{title}</h1>
+          <SearchBox label={`Search ${title.toLowerCase()}`} value={c.q} onChange={c.setSearch} />
+        </div>
+        {c.items.isPending ? <Loading label={`Loading ${title.toLowerCase()}…`} />
+          : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
+          : c.total === 0 ? <Empty title="Nothing matches"><p>Try another word or category.</p></Empty>
+          : (
+            <ul className="posters">
+              {c.list.map((m) => (
+                <li key={m.id}>
+                  <Link to={m.id}>
+                    <Art src={m.image} name={m.name} className="poster" />
+                    <span className="name">{m.name}</span>
+                    {(m.year || m.rating) && <span className="muted">{[m.year, m.rating && `${m.rating}/10`].filter(Boolean).join(', ')}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        {c.items.hasNextPage && <MoreButton busy={c.items.isFetchingNextPage} onMore={() => void c.items.fetchNextPage()} />}
+        {c.items.isSuccess && <RefreshLink refresh={c.refresh} />}
+      </section>
+    </main>
+  );
+}

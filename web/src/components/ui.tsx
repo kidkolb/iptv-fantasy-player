@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Category } from '../../../shared/types.ts';
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <div className="notice" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <p>{label}</p>
+    </div>
+  );
+}
+
+export function ErrorNotice({ error, retry }: { error: Error; retry?: () => void }) {
+  return (
+    <div className="notice" role="alert">
+      <p>{error.message}</p>
+      {retry && <button type="button" onClick={retry}>Try again</button>}
+    </div>
+  );
+}
+
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="notice">
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+/** Artwork with a lettered placeholder when there is none or it fails to load. */
+export function Art({ src, name, className }: { src: string | null; name: string; className: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!src || failed === src) {
+    const initials = name.split(/\s+/).map((w) => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? '').join('').slice(0, 2);
+    return <span className={`art placeholder ${className}`} aria-hidden="true">{initials || '–'}</span>;
+  }
+  return <img className={`art ${className}`} src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />;
+}
+
+export function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const [text, setText] = useState(value);
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  const sent = useRef(value);
+
+  useEffect(() => {
+    // Follow outside changes, such as the back button, but not echoes of our own.
+    if (value !== sent.current) {
+      sent.current = value;
+      setText(value);
+    }
+  }, [value]);
+  useEffect(() => {
+    if (text.trim() === sent.current) return;
+    const t = setTimeout(() => {
+      sent.current = text.trim();
+      latest.current(sent.current);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [text]);
+
+  return (
+    <input type="search" className="search" aria-label={label} placeholder={label} autoComplete="off"
+      maxLength={100} value={text} onChange={(e) => setText(e.target.value)} />
+  );
+}
+
+/** A side list on wide screens and a native select on narrow ones; CSS shows one of the two. */
+export function Categories({ items, value, onChange }: { items: Category[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <>
+      <nav className="category-list" aria-label="Categories">
+        {[{ id: '', name: 'All', count: null }, ...items].map((c) => (
+          <button key={c.id} type="button" aria-pressed={c.id === value} onClick={() => onChange(c.id)}>
+            <span>{c.name}</span>
+            {c.count !== null && <span className="count">{c.count}</span>}
+          </button>
+        ))}
+      </nav>
+      <select className="category-select" aria-label="Category" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">All categories</option>
+        {items.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.count})</option>)}
+      </select>
+    </>
+  );
+}
+
+/** Loads the next page when scrolled near, and stays usable as a plain button. */
+export function MoreButton({ busy, onMore }: { busy: boolean; onMore: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const latest = useRef(onMore);
+  latest.current = onMore;
+  useEffect(() => {
+    if (busy) return;
+    const seen = new IntersectionObserver((e) => e[0]?.isIntersecting && latest.current(), { rootMargin: '600px' });
+    seen.observe(ref.current!);
+    return () => seen.disconnect();
+  }, [busy]);
+  return <button ref={ref} type="button" className="more" disabled={busy} onClick={onMore}>{busy ? 'Loading…' : 'Show more'}</button>;
+}

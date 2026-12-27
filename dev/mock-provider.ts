@@ -12,7 +12,7 @@ const USERS: Record<string, { password: string; status: string; empty?: boolean 
   expired: { password: 'expired-pass', status: 'Expired' },
 };
 
-const SPECIAL = ['Colour Bars', 'HLS down, TS works', 'Offline channel', 'Connection limit reached', 'Very slow channel', 'No guide data'];
+const SPECIAL = ['Colour Bars', 'HLS down, 12 s TS clip works', 'Offline channel', 'Connection limit reached', 'Very slow channel', 'No guide data'];
 const TOPICS = ['Harbour', 'Orchard', 'Summit', 'Lantern', 'Meadow', 'Compass', 'Granite', 'Willow'];
 const PROGRAMMES = ['Morning Test Card', 'Tone and Bars', 'Café Sélection', 'Grid Alignment Live', 'The Long Gradient', 'Evening Calibration'];
 
