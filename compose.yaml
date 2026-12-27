@@ -1,0 +1,18 @@
+services:
+  iptv-player:
+    build: .
+    env_file: .env
+    environment: # Fixed inside the container; these override .env.
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATA_DIR: /data
+    ports:
+      - '127.0.0.1:3000:3000' # This machine only. Put an HTTPS reverse proxy in front for remote use.
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  data:
