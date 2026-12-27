@@ -7,6 +7,7 @@ It contains no channels, playlists or provider addresses. You add an account you
 | I want to… | Go to |
 | --- | --- |
 | Try it without a subscription | [Try it](#try-it-with-the-mock-provider) |
+| Install the Windows app | [Releases](../../releases): download the `.exe` and double-click it |
 | Run the web app | [Web app](#web-app) |
 | Build the Windows installer | [Windows desktop app](#windows-desktop-app) |
 | Know what it can't do | [Limitations](#limitations) |
@@ -125,7 +126,11 @@ To back up, stop the app and copy the data folder, and keep `APP_SECRET` somewhe
 
 For Windows 10 and 11, 64-bit.
 
-### Build the installer
+### Release a new version
+
+Raise `version` in `package.json` on `main`. GitHub then builds the installer on Windows, installs, opens and uninstalls it as a check, and publishes it under Releases. You can also start this by hand: Actions → Windows release → Run workflow.
+
+### Build the installer yourself
 
 On Windows:
 
