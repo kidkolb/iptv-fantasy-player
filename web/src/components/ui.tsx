@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Category } from '../../../shared/types.ts';
+import { FAVORITES } from '../useCatalog.ts';
 
 export function Loading({ label }: { label: string }) {
   return (
@@ -71,7 +72,7 @@ export function Categories({ items, value, onChange }: { items: Category[]; valu
   return (
     <>
       <nav className="category-list" aria-label="Categories">
-        {[{ id: '', name: 'All', count: null }, ...items].map((c) => (
+        {[{ id: '', name: 'All', count: null }, { id: FAVORITES, name: '★ Favorites', count: null }, ...items].map((c) => (
           <button key={c.id} type="button" aria-pressed={c.id === value} onClick={() => onChange(c.id)}>
             <span>{c.name}</span>
             {c.count !== null && <span className="count">{c.count}</span>}
@@ -80,10 +81,17 @@ export function Categories({ items, value, onChange }: { items: Category[]; valu
       </nav>
       <select className="category-select" aria-label="Category" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">All categories</option>
+        <option value={FAVORITES}>★ Favorites</option>
         {items.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.count})</option>)}
       </select>
     </>
   );
+}
+
+export function NoMatches({ favorites, searching, what }: { favorites: boolean; searching: boolean; what: string }) {
+  return favorites && !searching
+    ? <Empty title="No favorites yet"><p>Press the star next to any of your {what} to keep it here.</p></Empty>
+    : <Empty title={`No matching ${what}`}><p>Try another word or category.</p></Empty>;
 }
 
 /** Loads the next page when scrolled near, and stays usable as a plain button. */

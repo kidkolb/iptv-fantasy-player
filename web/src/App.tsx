@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, useParams } from 'react-router';
+import { FANTASY_URL } from '../../shared/links.ts';
 import { useAccounts, useSession } from './api.ts';
 import { ErrorNotice, Loading } from './components/ui.tsx';
 import { Accounts } from './pages/Accounts.tsx';
@@ -52,6 +53,7 @@ function Header() {
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
+        <a href={FANTASY_URL} target="_blank" rel="noopener noreferrer">ESPN Fantasy</a>
         <NavLink to="/accounts">Accounts</NavLink>
       </div>
     </header>

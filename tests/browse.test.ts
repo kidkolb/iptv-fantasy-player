@@ -34,6 +34,24 @@ describe('browsing', () => {
     }
   });
 
+  it('keeps favorites in order, per section, even when their category is hidden', async () => {
+    const { call, base } = await withAccount();
+    const star = (kind: string, id: string, favorite: boolean) => call('POST', `${base}/${kind}/favorites`, { id, favorite });
+    const list = async (kind: string, query = '') =>
+      (await call('GET', `${base}/${kind}?favorites=true${query}`)).json().items.map((i: { id: string }) => i.id);
+    for (const id of ['102', '1', '101', '1']) assert.equal((await star('live', id, true)).statusCode, 200);
+    assert.deepEqual(await list('live'), ['102', '1', '101']);
+    assert.deepEqual(await list('live', '&q=colour'), ['1']);
+    assert.deepEqual(await list('movies'), []);
+    assert.equal((await call('GET', `${base}/items/live/1`)).json().favorite, true);
+
+    await call('POST', `${base}/live/hidden`, { target: 'categories', hide: true, ids: ['1', '2', '3'] });
+    assert.deepEqual(await list('live'), ['102', '1', '101']);
+    await star('live', '1', false);
+    assert.deepEqual(await list('live'), ['102', '101']);
+    assert.equal((await star('live', '../x', true)).statusCode, 400);
+  });
+
   it('hides and restores categories and searched channels in bulk', async () => {
     const { call, base } = await withAccount();
     const hide = async (body: object) => (await call('POST', `${base}/live/hidden`, body)).json().changed as string[];

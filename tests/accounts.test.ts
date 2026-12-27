@@ -20,6 +20,7 @@ describe('accounts', () => {
     const { sources } = (await alice('GET', `/api/accounts/${id}/play/movie/1000?ext=mp4`)).json();
     for (const url of [`/api/accounts/${id}/live`, `/api/accounts/${id}/status`]) assert.equal((await bob('GET', url)).statusCode, 404);
     assert.equal((await bob('POST', `/api/accounts/${id}/live/hidden`, { target: 'items', hide: true, ids: ['1'] })).statusCode, 404);
+    assert.equal((await bob('POST', `/api/accounts/${id}/live/favorites`, { id: '1', favorite: true })).statusCode, 404);
     assert.equal((await bob('DELETE', `/api/accounts/${id}`)).statusCode, 404);
     assert.equal((await bob('GET', sources[0].url)).statusCode, 410);
     assert.equal((await alice('GET', sources[0].url)).statusCode, 200);

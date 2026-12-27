@@ -2,6 +2,7 @@ import type { Category, Item, Kind, Page, Playback, PlayKind, HideRequest, Progr
 import type { OpenAccount } from './accounts.ts';
 import type { Cache, CachePolicy } from './cache.ts';
 import { notFound } from './errors.ts';
+import type { FavoriteStore } from './favorites.ts';
 import type { HiddenSets, HiddenStore } from './hidden.ts';
 import type { MediaLinks } from './media.ts';
 import { parseCatalog, parseCategories, parseEpg, parseMovieInfo, parseSeriesInfo, safeExt, searchable, type CatalogItem } from './normalise.ts';
@@ -16,12 +17,18 @@ const POLICY = {
   epg: { ttlMs: 10 * MIN, staleMs: HOUR },
 } satisfies Record<string, CachePolicy>;
 
-export interface ItemQuery { category?: string; q?: string; manage: boolean; offset: number; limit: number }
+export interface ItemQuery { category?: string; q?: string; manage: boolean; favorites: boolean; offset: number; limit: number }
 
 /** An item in several categories stays visible until all of them are hidden. */
 const inVisibleCategory = (i: CatalogItem, h: HiddenSets) =>
   i.categoryIds.length === 0 || i.categoryIds.some((c) => !h.categories.has(c));
 const isVisible = (i: CatalogItem, h: HiddenSets) => !h.items.has(i.id) && inVisibleCategory(i, h);
+
+/** Keeps the starred items, in the order they were starred. */
+function inOrder(items: CatalogItem[], ids: ReadonlySet<string>) {
+  const byId = new Map(items.filter((i) => ids.has(i.id)).map((i) => [i.id, i]));
+  return [...ids].flatMap((id) => byId.get(id) ?? []);
+}
 
 function filterItems(items: CatalogItem[], f: { q?: string; category?: string }) {
   const words = searchable(f.q ?? '').split(/\s+/).filter(Boolean);
@@ -35,8 +42,10 @@ export class Catalog {
   #cache: Cache;
   #links: MediaLinks;
   #hidden: HiddenStore;
+  #favorites: FavoriteStore;
 
-  constructor(xtream: Xtream, cache: Cache, links: MediaLinks, hidden: HiddenStore) {
+  constructor(xtream: Xtream, cache: Cache, links: MediaLinks, hidden: HiddenStore, favorites: FavoriteStore) {
+    this.#favorites = favorites;
     this.#hidden = hidden;
     this.#xtream = xtream;
     this.#cache = cache;
@@ -48,6 +57,7 @@ export class Catalog {
 
   forget(accountId: string) {
     this.#hidden.forget(accountId);
+    this.#favorites.forget(accountId);
     this.#cache.clear(`${accountId}:`);
   }
 
@@ -84,9 +94,11 @@ export class Catalog {
       .filter((c) => c.count > 0 && (manage || !c.hidden));
   }
 
-  #publicItem(userId: number, i: CatalogItem, hidden = false): Item {
+  #publicItem(userId: number, a: OpenAccount, kind: Kind, i: CatalogItem): Item {
     return {
-      id: i.id, name: i.name, number: i.number, year: i.year, rating: i.rating, hidden,
+      id: i.id, name: i.name, number: i.number, year: i.year, rating: i.rating,
+      hidden: this.#hidden.get(a.id, kind).items.has(i.id),
+      favorite: this.#favorites.get(a.id, kind).has(i.id),
       image: i.image && this.#links.image(userId, i.image),
     };
   }
@@ -94,14 +106,20 @@ export class Catalog {
   async items(userId: number, a: OpenAccount, kind: Kind, query: ItemQuery): Promise<Page<Item>> {
     const all = await this.#items(a, kind);
     const hidden = this.#hidden.get(a.id, kind);
-    const matches = filterItems(all, query).filter((i) =>
+    const favorites = this.#favorites.get(a.id, kind);
+    // Favorites are shown even when hidden, so it is possible to hide everything else.
+    const matches = query.favorites ? inOrder(filterItems(all, query), favorites) : filterItems(all, query).filter((i) =>
       query.manage ? inVisibleCategory(i, hidden) : isVisible(i, hidden));
     const anyHidden = hidden.items.size > 0 || hidden.categories.size > 0;
     return {
       total: matches.length,
       hidden: anyHidden ? all.reduce((n, i) => n + (isVisible(i, hidden) ? 0 : 1), 0) : 0,
-      items: matches.slice(query.offset, query.offset + query.limit).map((i) => this.#publicItem(userId, i, hidden.items.has(i.id))),
+      items: matches.slice(query.offset, query.offset + query.limit).map((i) => this.#publicItem(userId, a, kind, i)),
     };
+  }
+
+  setFavorite(a: OpenAccount, kind: Kind, id: string, favorite: boolean) {
+    this.#favorites.set(a.id, kind, id, favorite);
   }
 
   /** Hides or shows many entries at once. A filter matches exactly what the manage view lists for it. */
@@ -121,7 +139,7 @@ export class Catalog {
   }
 
   async channel(userId: number, a: OpenAccount, id: string): Promise<Item> {
-    return this.#publicItem(userId, await this.#find(a, 'live', id));
+    return this.#publicItem(userId, a, 'live', await this.#find(a, 'live', id));
   }
 
   async movie(userId: number, a: OpenAccount, id: string): Promise<MovieDetail> {
@@ -132,7 +150,7 @@ export class Catalog {
         parseMovieInfo(await this.#xtream.movieInfo(a.credentials, id))).catch(() => parseMovieInfo(null)),
     ]);
     const { ext, image, year, rating, ...details } = info;
-    const base = this.#publicItem(userId, item);
+    const base = this.#publicItem(userId, a, 'movies', item);
     return {
       ...base, ...details,
       image: image ? this.#links.image(userId, image) : base.image,
@@ -148,7 +166,7 @@ export class Catalog {
       this.#cache.get(this.#key(a, `series:${id}`), POLICY.info, async () =>
         parseSeriesInfo(await this.#xtream.seriesInfo(a.credentials, id))),
     ]);
-    const base = this.#publicItem(userId, item);
+    const base = this.#publicItem(userId, a, 'series', item);
     return {
       ...base, ...info,
       name: base.name,

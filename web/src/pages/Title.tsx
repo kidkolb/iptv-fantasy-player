@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import type { Details, Episode, Item, MovieDetail, SeriesDetail } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { Art, Empty, ErrorNotice, Loading } from '../components/ui.tsx';
+import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Player } from '../player/Player.tsx';
 
 function useTitle<T>(kind: 'movies' | 'series') {
@@ -26,7 +27,10 @@ export function Movie() {
       <Back label="Movies" />
       {playing && <Player path={`/accounts/${accountId}/play/movie/${m.id}?ext=${m.ext}`} title={m.name} />}
       <Summary item={m}>
-        {!playing && <button type="button" className="primary" onClick={() => setPlaying(true)}>Play</button>}
+        <div className="actions">
+          {!playing && <button type="button" className="primary" onClick={() => setPlaying(true)}>Play</button>}
+          <FavoriteButton accountId={accountId} kind="movies" item={m} text />
+        </div>
       </Summary>
     </main>
   );
@@ -55,7 +59,7 @@ export function Series() {
           <h2>{playing.title}</h2>
         </>
       )}
-      <Summary item={s} />
+      <Summary item={s}><FavoriteButton accountId={accountId} kind="series" item={s} text /></Summary>
       {!season ? <Empty title="No episodes yet"><p>Your provider lists this series without any episodes.</p></Empty> : (
         <section aria-label="Episodes">
           <label className="season">Season

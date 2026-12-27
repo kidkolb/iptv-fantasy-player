@@ -14,6 +14,7 @@ import type { Config } from './config.ts';
 import { Sealer } from './crypto.ts';
 import { openDb } from './db.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
+import { FavoriteStore } from './favorites.ts';
 import { HiddenStore } from './hidden.ts';
 import { MediaLinks, registerMedia } from './media.ts';
 import { Upstream } from './upstream.ts';
@@ -66,8 +67,9 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   const xtream = new Xtream(http);
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
   const hidden = new HiddenStore(db);
+  const favorites = new FavoriteStore(db);
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
-  const catalog = new Catalog(xtream, new Cache(300_000), links, hidden);
+  const catalog = new Catalog(xtream, new Cache(300_000), links, hidden, favorites);
   app.addHook('onClose', async () => {
     await http.close();
     db.close();
@@ -152,7 +154,10 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       const loginChanged = serverUrl !== old.serverUrl || next.username !== old.username || next.password !== old.password;
       if (loginChanged) await xtream.login(next);
       accounts.update(user.id, req.params.id, req.body.name, next);
-      if (serverUrl !== old.serverUrl) hidden.clear(req.params.id);
+      if (serverUrl !== old.serverUrl) {
+        hidden.clear(req.params.id);
+        favorites.clear(req.params.id);
+      }
       catalog.forget(req.params.id);
       return { id: req.params.id };
     });
@@ -176,6 +181,16 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   app.get<P<{ kind: Kind }> & { Querystring: { manage: boolean } }>('/api/accounts/:id/:kind/categories', {
     schema: { params: params({ kind: KIND }), querystring: params({ manage }) },
   }, async (req) => catalog.categories(open(req).account, req.params.kind, req.query.manage));
+
+  app.post<P<{ kind: Kind }> & { Body: { id: string; favorite: boolean } }>('/api/accounts/:id/:kind/favorites', {
+    schema: {
+      params: params({ kind: KIND }),
+      body: { type: 'object', required: ['id', 'favorite'], additionalProperties: false, properties: { id: ID, favorite: { type: 'boolean' } } },
+    },
+  }, async (req) => {
+    catalog.setFavorite(open(req).account, req.params.kind, req.body.id, req.body.favorite);
+    return { ok: true };
+  });
 
   app.post<P<{ kind: Kind }> & { Body: HideRequest }>('/api/accounts/:id/:kind/hidden', {
     bodyLimit: 4 * 1024 * 1024, // Undoing a bulk change sends back every id.
@@ -202,7 +217,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       return { ok: true };
     });
 
-  app.get<P<{ kind: Kind }> & { Querystring: { category?: string; q?: string; manage: boolean; offset: number; limit: number } }>(
+  app.get<P<{ kind: Kind }> & { Querystring: { category?: string; q?: string; manage: boolean; favorites: boolean; offset: number; limit: number } }>(
     '/api/accounts/:id/:kind', {
       schema: {
         params: params({ kind: KIND }),
@@ -210,6 +225,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
           category: { type: 'string', maxLength: 50 },
           q: { type: 'string', maxLength: 100 },
           manage,
+          favorites: { type: 'boolean', default: false },
           offset: { type: 'integer', minimum: 0, default: 0 },
           limit: { type: 'integer', minimum: 1, maximum: 200, default: 60 },
         }),

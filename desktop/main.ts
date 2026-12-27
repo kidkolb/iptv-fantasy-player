@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, utilityProcess } from 'electron';
+import { FANTASY_URL } from '../shared/links.ts';
+import { openFantasy } from './fantasy.ts';
 import type { ServerReady, ServerStart } from './server.ts';
 
 app.setName('IPTV Player');
@@ -70,7 +72,10 @@ function createWindow(): BrowserWindow {
       spellcheck: false, autoplayPolicy: 'no-user-gesture-required',
     },
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === FANTASY_URL) openFantasy(window);
+    return { action: 'deny' };
+  });
   window.once('closed', () => app.quit());
   return window;
 }

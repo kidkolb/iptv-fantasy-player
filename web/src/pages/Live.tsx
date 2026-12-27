@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import type { Item } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Guide } from '../components/Guide.tsx';
-import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, SearchBox } from '../components/ui.tsx';
+import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
 import { Player } from '../player/Player.tsx';
-import { useCatalog } from '../useCatalog.ts';
+import { FAVORITES, useCatalog } from '../useCatalog.ts';
 
 export function Live() {
   const { accountId = '' } = useParams();
@@ -40,17 +41,18 @@ export function Live() {
         <ManageLink hidden={c.hidden} what="channels" />
         {c.items.isPending ? <Loading label="Loading channels…" />
           : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
-          : c.total === 0 ? <Empty title="No matching channels"><p>Try another word or category.</p></Empty>
+          : c.total === 0 ? <NoMatches favorites={c.onFavorites} searching={c.q !== ''} what="channels" />
           : (
             <ul>
               {c.list.map((ch) => (
-                <li key={ch.id}>
+                <li key={ch.id} className="starred-row">
                   <Link to={hrefFor(ch.id)} className="channel" aria-current={ch.id === channelId ? 'true' : undefined}
                     onClick={() => window.scrollTo({ top: 0 })}>
                     <span className="number">{ch.number}</span>
                     <Art src={ch.image} name={ch.name} className="logo" />
                     <span className="name">{ch.name}</span>
                   </Link>
+                  <FavoriteButton accountId={accountId} kind="live" item={ch} />
                 </li>
               ))}
             </ul>
@@ -77,7 +79,10 @@ function Stage({ accountId, channelId }: { accountId: string; channelId: string 
     <>
       <Player path={`/accounts/${accountId}/play/live/${channelId}`} title={name} />
       <div className="stage-info">
-        <h2>{name}</h2>
+        <div className="stage-title">
+          <h2>{name}</h2>
+          {channel.data && <FavoriteButton accountId={accountId} kind="live" item={channel.data} text />}
+        </div>
         <Guide key={channelId} accountId={accountId} channelId={channelId} />
       </div>
     </>
@@ -99,6 +104,7 @@ export function AllHidden({ what }: { what: string }) {
     <Empty title={`All ${what} are hidden`}>
       <p>You have hidden everything in this section.</p>
       <Link to="manage">Choose what to show</Link>
+      <Link to={`?cat=${FAVORITES}`}>See favorites</Link>
     </Empty>
   );
 }

@@ -31,6 +31,13 @@ const MIGRATIONS = [
      ref TEXT NOT NULL,
      PRIMARY KEY (account_id, kind, target, ref)
    ) STRICT, WITHOUT ROWID;`,
+  `CREATE TABLE favorites (
+     id INTEGER PRIMARY KEY,
+     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     ref TEXT NOT NULL,
+     UNIQUE (account_id, kind, ref)
+   ) STRICT;`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

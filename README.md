@@ -215,6 +215,14 @@ No player can fix video that arrives more slowly than it plays; what it can do i
 - If the reserve runs out anyway, playback waits for 4 seconds of video before continuing, then 8, then 14 if it keeps happening. One pause replaces many short ones. This also applies to films.
 - **Smoother playback**, under the player, waits for 10 seconds of video before starting, or for what the provider offers in about 15 seconds.
 
+### Favorites
+
+The star on a channel, movie or series adds it to **★ Favorites**, at the top of the category list. Favorites belong to an account, stay visible when their category is hidden, and are cleared if the account's server address changes.
+
+### ESPN Fantasy
+
+**ESPN Fantasy** opens ESPN's own site: in the desktop app, a small window that stays above the player; in the web app, a new tab. Sign-in happens on ESPN's page. The app does not read the page or handle the password, and the desktop window keeps its cookies apart from the player's, in the app data folder that the uninstaller can remove. ESPN has no documented public fantasy API, so none is used.
+
 ## Provider behaviour assumed
 
 There is no official specification for this API. The player uses only these widely supported actions of `player_api.php`: login (no action), `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`, `get_vod_info`, `get_series_categories`, `get_series`, `get_series_info`, `get_short_epg` and `get_simple_data_table`. It also assumes:

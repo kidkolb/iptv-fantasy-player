@@ -4,6 +4,8 @@ import type { Category, Item, Kind, Page } from '../../shared/types.ts';
 import { api } from './api.ts';
 
 const PAGE = 60;
+/** Stands in for a category id in the URL. */
+export const FAVORITES = '*favorites';
 
 /** Category and search live in the URL, so back, reload and sharing a view between devices all work. */
 export function useCatalog(accountId: string, kind: Kind, manage = false) {
@@ -28,7 +30,8 @@ export function useCatalog(accountId: string, kind: Kind, manage = false) {
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
       const query = new URLSearchParams({ offset: String(pageParam), limit: String(PAGE) });
-      if (category) query.set('category', category);
+      if (category === FAVORITES) query.set('favorites', 'true');
+      else if (category) query.set('category', category);
       if (manage) query.set('manage', 'true');
       if (q) query.set('q', q);
       return api<Page<Item>>(`/accounts/${accountId}/${kind}?${query}`, { signal });
@@ -45,6 +48,7 @@ export function useCatalog(accountId: string, kind: Kind, manage = false) {
   });
 
   return {
+    onFavorites: category === FAVORITES,
     category, q, categories, items, refresh,
     setCategory: (v: string) => set('cat', v),
     setSearch: (v: string) => set('q', v),

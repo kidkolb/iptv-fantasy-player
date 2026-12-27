@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router';
-import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, SearchBox } from '../components/ui.tsx';
+import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
+import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { useCatalog } from '../useCatalog.ts';
 import { AllHidden, ManageLink, RefreshLink } from './Live.tsx';
 
@@ -32,7 +33,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
         <ManageLink hidden={c.hidden} what={title.toLowerCase()} />
         {c.items.isPending ? <Loading label={`Loading ${title.toLowerCase()}…`} />
           : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
-          : c.total === 0 ? <Empty title="Nothing matches"><p>Try another word or category.</p></Empty>
+          : c.total === 0 ? <NoMatches favorites={c.onFavorites} searching={c.q !== ''} what={title.toLowerCase()} />
           : (
             <ul className="posters">
               {c.list.map((m) => (
@@ -42,6 +43,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
                     <span className="name">{m.name}</span>
                     {(m.year || m.rating) && <span className="muted">{[m.year, m.rating && `${m.rating}/10`].filter(Boolean).join(', ')}</span>}
                   </Link>
+                  <FavoriteButton accountId={accountId} kind={kind} item={m} />
                 </li>
               ))}
             </ul>
