@@ -6,7 +6,7 @@ import { api } from './api.ts';
 const PAGE = 60;
 
 /** Category and search live in the URL, so back, reload and sharing a view between devices all work. */
-export function useCatalog(accountId: string, kind: Kind) {
+export function useCatalog(accountId: string, kind: Kind, manage = false) {
   const [params, setParams] = useSearchParams();
   const category = params.get('cat') ?? '';
   const q = params.get('q') ?? '';
@@ -19,16 +19,17 @@ export function useCatalog(accountId: string, kind: Kind) {
   }, { replace: true });
 
   const categories = useQuery({
-    queryKey: ['catalog', accountId, kind, 'categories'],
-    queryFn: ({ signal }) => api<Category[]>(`/accounts/${accountId}/${kind}/categories`, { signal }),
+    queryKey: ['catalog', accountId, kind, 'categories', manage],
+    queryFn: ({ signal }) => api<Category[]>(`/accounts/${accountId}/${kind}/categories?manage=${manage}`, { signal }),
   });
 
   const items = useInfiniteQuery({
-    queryKey: ['catalog', accountId, kind, 'items', category, q],
+    queryKey: ['catalog', accountId, kind, 'items', manage, category, q],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
       const query = new URLSearchParams({ offset: String(pageParam), limit: String(PAGE) });
       if (category) query.set('category', category);
+      if (manage) query.set('manage', 'true');
       if (q) query.set('q', q);
       return api<Page<Item>>(`/accounts/${accountId}/${kind}?${query}`, { signal });
     },
@@ -48,6 +49,7 @@ export function useCatalog(accountId: string, kind: Kind) {
     setCategory: (v: string) => set('cat', v),
     setSearch: (v: string) => set('q', v),
     list: items.data?.pages.flatMap((p) => p.items) ?? [],
+    hidden: items.data?.pages[0]?.hidden ?? 0,
     total: items.data?.pages[0]?.total ?? 0,
     filtered: category !== '' || q !== '',
   };

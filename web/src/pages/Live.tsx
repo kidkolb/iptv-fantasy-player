@@ -19,6 +19,7 @@ export function Live() {
     return `?${next}`;
   };
 
+  if (c.items.isSuccess && c.total === 0 && c.hidden > 0 && !c.filtered && !channelId) return <main className="page"><AllHidden what="channels" /></main>;
   if (c.items.isSuccess && c.total === 0 && !c.filtered && !channelId) {
     return (
       <main className="page">
@@ -36,6 +37,7 @@ export function Live() {
       <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} />
       <section className="channels" aria-label="Channels">
         <SearchBox label="Search channels" value={c.q} onChange={c.setSearch} />
+        <ManageLink hidden={c.hidden} what="channels" />
         {c.items.isPending ? <Loading label="Loading channels…" />
           : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
           : c.total === 0 ? <Empty title="No matching channels"><p>Try another word or category.</p></Empty>
@@ -79,6 +81,25 @@ function Stage({ accountId, channelId }: { accountId: string; channelId: string 
         <Guide key={channelId} accountId={accountId} channelId={channelId} />
       </div>
     </>
+  );
+}
+
+/** The way into the manage screen, showing how much is hidden so nothing seems to be missing. */
+export function ManageLink({ hidden, what }: { hidden: number; what: string }) {
+  return (
+    <p className="manage-link">
+      <Link to="manage">Hide or show {what}</Link>
+      {hidden > 0 && <span className="muted">{hidden.toLocaleString()} hidden</span>}
+    </p>
+  );
+}
+
+export function AllHidden({ what }: { what: string }) {
+  return (
+    <Empty title={`All ${what} are hidden`}>
+      <p>You have hidden everything in this section.</p>
+      <Link to="manage">Choose what to show</Link>
+    </Empty>
   );
 }
 

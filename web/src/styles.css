@@ -101,7 +101,9 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .security label { width: 100%; }
 
 /* Categories and search */
-.category-list { display: grid; align-content: start; gap: 2px; padding: 0.75rem; overflow-y: auto; }
+.category-list { display: flex; flex-direction: column; gap: 2px; padding: 0.75rem; overflow-y: auto; }
+/* Without this, rows in a list taller than the window shrink and long names overlap. */
+.category-list button { flex: none; }
 .category-list button { display: flex; justify-content: space-between; gap: 0.75rem; text-align: start; border-color: transparent; background: none; font-weight: 450; }
 .category-list button:hover { background: var(--raised); }
 .category-list button[aria-pressed='true'] { background: var(--raised); font-weight: 650; }
@@ -110,6 +112,25 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .category-select { display: none; }
 .more { margin: 1rem auto; display: block; }
 .refresh { padding: 0.5rem 0.75rem 1rem; font-size: 0.875rem; }
+
+/* Hide or show */
+.manage-link { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; font-size: 0.9375rem; }
+.channels .manage-link { padding: 0.625rem 1rem; }
+.library .manage-link { justify-content: flex-start; margin-bottom: 1.25rem; }
+.tabs { display: flex; gap: 0.5rem; }
+.tabs button[aria-pressed='true'] { background: var(--raised); border-color: var(--accent); }
+.page.manage { gap: 1rem; }
+@media (min-height: 44rem) { .manage-tools { position: sticky; top: var(--header); z-index: 2; } }
+.manage-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; }
+.manage-tools { display: grid; gap: 0.5rem; padding-block: 0.75rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+.manage-tools .search { background: var(--surface); }
+.saved { min-height: 2.75rem; display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+.manage-list li { content-visibility: auto; contain-intrinsic-size: auto 3.25rem; border-bottom: 1px solid var(--line); }
+.manage-list label { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.5rem; min-height: 3.25rem; font-weight: 450; cursor: pointer; }
+.manage-list label:hover { background: var(--raised); }
+.manage-list input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--accent-fill); }
+.manage-list .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.manage-list .off .name { color: var(--muted); text-decoration: line-through; }
 
 /* Artwork */
 .art { background: var(--raised); object-fit: cover; }
@@ -120,7 +141,7 @@ img.logo { object-fit: contain; }
 .poster.placeholder { font-size: 2rem; }
 
 /* Live TV */
-.live { display: grid; grid-template-columns: 13rem minmax(16rem, 21rem) minmax(0, 1fr); height: calc(100dvh - var(--header)); }
+.live { display: grid; grid-template-columns: 15rem minmax(16rem, 21rem) minmax(0, 1fr); height: calc(100dvh - var(--header)); }
 .channels, .stage { overflow-y: auto; min-width: 0; }
 .channels { border-inline: 1px solid var(--line); background: var(--surface); }
 .channels .search { position: sticky; top: 0; z-index: 1; border-width: 0 0 1px; border-radius: 0; min-height: 3.25rem; padding-inline: 1rem; background: var(--surface); }
@@ -163,7 +184,7 @@ progress::-moz-progress-bar { background: var(--accent-fill); }
 .programmes details p { padding: 0 0 1rem 6.25rem; color: var(--muted); }
 
 /* Movies and series */
-.library { display: grid; grid-template-columns: 13rem minmax(0, 1fr); align-items: start; }
+.library { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; }
 .library .category-list { position: sticky; top: var(--header); max-height: calc(100dvh - var(--header)); }
 .library > section { padding: 1.25rem; }
 .library-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; }

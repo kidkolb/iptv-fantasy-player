@@ -24,6 +24,13 @@ const MIGRATIONS = [
      created_at INTEGER NOT NULL
    ) STRICT;
    CREATE INDEX accounts_user ON accounts(user_id);`,
+  `CREATE TABLE hidden (
+     account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     target TEXT NOT NULL,
+     ref TEXT NOT NULL,
+     PRIMARY KEY (account_id, kind, target, ref)
+   ) STRICT, WITHOUT ROWID;`,
 ];
 
 export function openDb(dataDir: string): DatabaseSync {

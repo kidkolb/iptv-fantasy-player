@@ -29,8 +29,33 @@ describe('browsing', () => {
   it('handles an account with no content', async () => {
     const { call, base } = await withAccount({ ...demo(), username: 'empty', password: 'empty-pass' });
     for (const kind of ['live', 'movies', 'series']) {
-      assert.deepEqual((await call('GET', `${base}/${kind}`)).json(), { items: [], total: 0 });
+      assert.deepEqual((await call('GET', `${base}/${kind}`)).json(), { items: [], total: 0, hidden: 0 });
       assert.deepEqual((await call('GET', `${base}/${kind}/categories`)).json(), []);
     }
+  });
+
+  it('hides and restores categories and searched channels in bulk', async () => {
+    const { call, base } = await withAccount();
+    const hide = async (body: object) => (await call('POST', `${base}/live/hidden`, body)).json().changed as string[];
+    const total = async (query = '') => (await call('GET', `${base}/live${query}`)).json().total as number;
+
+    assert.deepEqual(await hide({ target: 'categories', hide: true, ids: ['2'] }), ['2']);
+    assert.equal(await total(), 54);
+    assert.equal(await total('?category=2'), 0);
+    assert.deepEqual((await call('GET', `${base}/live/categories`)).json().map((c: { id: string }) => c.id), ['1', '3']);
+    assert.equal((await call('GET', `${base}/live/categories?manage=true`)).json().length, 3);
+
+    // A search only touches what the manage view lists: channels in shown categories.
+    const shown = await total('?q=harbour&manage=true');
+    const changed = await hide({ target: 'items', hide: true, match: { q: 'harbour', category: '' } });
+    assert.equal(changed.length, shown);
+    assert.equal(await total('?q=harbour'), 0);
+    assert.equal((await call('GET', `${base}/live?q=harbour&manage=true`)).json().items[0].hidden, true);
+    assert.equal((await call('GET', `${base}/live`)).json().hidden, 96 + shown);
+
+    assert.equal((await hide({ target: 'items', hide: false, ids: changed })).length, shown);
+    await hide({ target: 'categories', hide: false, ids: ['2'] });
+    assert.equal(await total(), 150);
+    assert.equal((await call('GET', `${base}/movies`)).json().total, 90);
   });
 });

@@ -5,7 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
-import type { ApiErrorBody, Kind, PlayKind } from '../shared/types.ts';
+import type { ApiErrorBody, HideRequest, HideResult, Kind, PlayKind } from '../shared/types.ts';
 import { AccountStore } from './accounts.ts';
 import { registerAuth, requireUser } from './auth.ts';
 import { Cache } from './cache.ts';
@@ -14,6 +14,7 @@ import type { Config } from './config.ts';
 import { Sealer } from './crypto.ts';
 import { openDb } from './db.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
+import { HiddenStore } from './hidden.ts';
 import { MediaLinks, registerMedia } from './media.ts';
 import { Upstream } from './upstream.ts';
 import { normaliseServerUrl, Xtream, type Credentials } from './xtream.ts';
@@ -64,8 +65,9 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   const http = new Upstream({ allowPrivateHosts: config.allowPrivateHosts, timeoutMs: config.upstreamTimeoutMs });
   const xtream = new Xtream(http);
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
+  const hidden = new HiddenStore(db);
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
-  const catalog = new Catalog(xtream, new Cache(300_000), links);
+  const catalog = new Catalog(xtream, new Cache(300_000), links, hidden);
   app.addHook('onClose', async () => {
     await http.close();
     db.close();
@@ -150,6 +152,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       const loginChanged = serverUrl !== old.serverUrl || next.username !== old.username || next.password !== old.password;
       if (loginChanged) await xtream.login(next);
       accounts.update(user.id, req.params.id, req.body.name, next);
+      if (serverUrl !== old.serverUrl) hidden.clear(req.params.id);
       catalog.forget(req.params.id);
       return { id: req.params.id };
     });
@@ -169,8 +172,29 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
 
   app.get<P>('/api/accounts/:id/status', async (req) => catalog.status(open(req).account));
 
-  app.get<P<{ kind: Kind }>>('/api/accounts/:id/:kind/categories', { schema: { params: params({ kind: KIND }) } },
-    async (req) => catalog.categories(open(req).account, req.params.kind));
+  const manage = { type: 'boolean', default: false }; // Include hidden entries, for the manage view.
+  app.get<P<{ kind: Kind }> & { Querystring: { manage: boolean } }>('/api/accounts/:id/:kind/categories', {
+    schema: { params: params({ kind: KIND }), querystring: params({ manage }) },
+  }, async (req) => catalog.categories(open(req).account, req.params.kind, req.query.manage));
+
+  app.post<P<{ kind: Kind }> & { Body: HideRequest }>('/api/accounts/:id/:kind/hidden', {
+    bodyLimit: 4 * 1024 * 1024, // Undoing a bulk change sends back every id.
+    schema: {
+      params: params({ kind: KIND }),
+      body: {
+        type: 'object', required: ['target', 'hide'], additionalProperties: false,
+        properties: {
+          target: { type: 'string', enum: ['categories', 'items'] },
+          hide: { type: 'boolean' },
+          ids: { type: 'array', maxItems: 200_000, items: { type: 'string', maxLength: 50 } },
+          match: {
+            type: 'object', required: ['q', 'category'], additionalProperties: false,
+            properties: { q: { type: 'string', maxLength: 100 }, category: { type: 'string', maxLength: 50 } },
+          },
+        },
+      },
+    },
+  }, async (req): Promise<HideResult> => ({ changed: await catalog.setHidden(open(req).account, req.params.kind, req.body) }));
 
   app.post<P<{ kind: Kind }>>('/api/accounts/:id/:kind/refresh', { schema: { params: params({ kind: KIND }) }, config: limited },
     async (req) => {
@@ -178,13 +202,14 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       return { ok: true };
     });
 
-  app.get<P<{ kind: Kind }> & { Querystring: { category?: string; q?: string; offset: number; limit: number } }>(
+  app.get<P<{ kind: Kind }> & { Querystring: { category?: string; q?: string; manage: boolean; offset: number; limit: number } }>(
     '/api/accounts/:id/:kind', {
       schema: {
         params: params({ kind: KIND }),
         querystring: params({
           category: { type: 'string', maxLength: 50 },
           q: { type: 'string', maxLength: 100 },
+          manage,
           offset: { type: 'integer', minimum: 0, default: 0 },
           limit: { type: 'integer', minimum: 1, maximum: 200, default: 60 },
         }),

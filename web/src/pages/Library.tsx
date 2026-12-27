@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, SearchBox } from '../components/ui.tsx';
 import { useCatalog } from '../useCatalog.ts';
-import { RefreshLink } from './Live.tsx';
+import { AllHidden, ManageLink, RefreshLink } from './Live.tsx';
 
 /** The poster grid shared by movies and series. */
 export function Library({ kind }: { kind: 'movies' | 'series' }) {
@@ -9,6 +9,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
   const c = useCatalog(accountId, kind);
   const title = kind === 'movies' ? 'Movies' : 'Series';
 
+  if (c.items.isSuccess && c.total === 0 && c.hidden > 0 && !c.filtered) return <main className="page"><AllHidden what={title.toLowerCase()} /></main>;
   if (c.items.isSuccess && c.total === 0 && !c.filtered) {
     return (
       <main className="page">
@@ -28,6 +29,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
           <h1>{title}</h1>
           <SearchBox label={`Search ${title.toLowerCase()}`} value={c.q} onChange={c.setSearch} />
         </div>
+        <ManageLink hidden={c.hidden} what={title.toLowerCase()} />
         {c.items.isPending ? <Loading label={`Loading ${title.toLowerCase()}…`} />
           : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
           : c.total === 0 ? <Empty title="Nothing matches"><p>Try another word or category.</p></Empty>

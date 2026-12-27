@@ -1,7 +1,8 @@
-import type { Category, Item, Kind, Page, Playback, PlayKind, Programme, MovieDetail, SeriesDetail, AccountStatus } from '../shared/types.ts';
+import type { Category, Item, Kind, Page, Playback, PlayKind, HideRequest, Programme, MovieDetail, SeriesDetail, AccountStatus } from '../shared/types.ts';
 import type { OpenAccount } from './accounts.ts';
 import type { Cache, CachePolicy } from './cache.ts';
 import { notFound } from './errors.ts';
+import type { HiddenSets, HiddenStore } from './hidden.ts';
 import type { MediaLinks } from './media.ts';
 import { parseCatalog, parseCategories, parseEpg, parseMovieInfo, parseSeriesInfo, safeExt, searchable, type CatalogItem } from './normalise.ts';
 import type { Xtream } from './xtream.ts';
@@ -15,15 +16,28 @@ const POLICY = {
   epg: { ttlMs: 10 * MIN, staleMs: HOUR },
 } satisfies Record<string, CachePolicy>;
 
-export interface ItemQuery { category?: string; q?: string; offset: number; limit: number }
+export interface ItemQuery { category?: string; q?: string; manage: boolean; offset: number; limit: number }
+
+/** An item in several categories stays visible until all of them are hidden. */
+const inVisibleCategory = (i: CatalogItem, h: HiddenSets) =>
+  i.categoryIds.length === 0 || i.categoryIds.some((c) => !h.categories.has(c));
+const isVisible = (i: CatalogItem, h: HiddenSets) => !h.items.has(i.id) && inVisibleCategory(i, h);
+
+function filterItems(items: CatalogItem[], f: { q?: string; category?: string }) {
+  const words = searchable(f.q ?? '').split(/\s+/).filter(Boolean);
+  return items.filter((i) =>
+    (!f.category || i.categoryIds.includes(f.category)) && words.every((w) => i.search.includes(w)));
+}
 
 /** Browsing: joins the provider client, the cache and link sealing. */
 export class Catalog {
   #xtream: Xtream;
   #cache: Cache;
   #links: MediaLinks;
+  #hidden: HiddenStore;
 
-  constructor(xtream: Xtream, cache: Cache, links: MediaLinks) {
+  constructor(xtream: Xtream, cache: Cache, links: MediaLinks, hidden: HiddenStore) {
+    this.#hidden = hidden;
     this.#xtream = xtream;
     this.#cache = cache;
     this.#links = links;
@@ -33,6 +47,7 @@ export class Catalog {
   #key = (a: OpenAccount, name: string) => `${a.id}:${a.revision}:${name}`;
 
   forget(accountId: string) {
+    this.#hidden.forget(accountId);
     this.#cache.clear(`${accountId}:`);
   }
 
@@ -59,28 +74,44 @@ export class Catalog {
       parseCategories(await this.#xtream.categories(a.credentials, kind)), refresh);
   }
 
-  async categories(a: OpenAccount, kind: Kind): Promise<Category[]> {
+  async categories(a: OpenAccount, kind: Kind, manage: boolean): Promise<Category[]> {
     const [categories, items] = await Promise.all([this.#categories(a, kind), this.#items(a, kind)]);
     const counts = new Map<string, number>();
-    for (const item of items) for (const id of item.categoryIds) counts.set(id, (counts.get(id) ?? 0) + 1);
-    return categories.map((c) => ({ ...c, count: counts.get(c.id) ?? 0 })).filter((c) => c.count > 0);
+    const hidden = this.#hidden.get(a.id, kind);
+    for (const item of items) if (manage || isVisible(item, hidden)) for (const id of item.categoryIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return categories
+      .map((c) => ({ ...c, count: counts.get(c.id) ?? 0, hidden: hidden.categories.has(c.id) }))
+      .filter((c) => c.count > 0 && (manage || !c.hidden));
   }
 
-  #publicItem(userId: number, i: CatalogItem): Item {
+  #publicItem(userId: number, i: CatalogItem, hidden = false): Item {
     return {
-      id: i.id, name: i.name, number: i.number, year: i.year, rating: i.rating,
+      id: i.id, name: i.name, number: i.number, year: i.year, rating: i.rating, hidden,
       image: i.image && this.#links.image(userId, i.image),
     };
   }
 
   async items(userId: number, a: OpenAccount, kind: Kind, query: ItemQuery): Promise<Page<Item>> {
-    const words = searchable(query.q ?? '').split(/\s+/).filter(Boolean);
-    const matches = (await this.#items(a, kind)).filter((i) =>
-      (!query.category || i.categoryIds.includes(query.category)) && words.every((w) => i.search.includes(w)));
+    const all = await this.#items(a, kind);
+    const hidden = this.#hidden.get(a.id, kind);
+    const matches = filterItems(all, query).filter((i) =>
+      query.manage ? inVisibleCategory(i, hidden) : isVisible(i, hidden));
+    const anyHidden = hidden.items.size > 0 || hidden.categories.size > 0;
     return {
       total: matches.length,
-      items: matches.slice(query.offset, query.offset + query.limit).map((i) => this.#publicItem(userId, i)),
+      hidden: anyHidden ? all.reduce((n, i) => n + (isVisible(i, hidden) ? 0 : 1), 0) : 0,
+      items: matches.slice(query.offset, query.offset + query.limit).map((i) => this.#publicItem(userId, i, hidden.items.has(i.id))),
     };
+  }
+
+  /** Hides or shows many entries at once. A filter matches exactly what the manage view lists for it. */
+  async setHidden(a: OpenAccount, kind: Kind, r: HideRequest): Promise<string[]> {
+    let ids = r.ids ?? [];
+    if (r.match && r.target === 'items') {
+      const hidden = this.#hidden.get(a.id, kind);
+      ids = filterItems(await this.#items(a, kind), r.match).filter((i) => inVisibleCategory(i, hidden)).map((i) => i.id);
+    }
+    return this.#hidden.set(a.id, kind, r.target, ids, r.hide);
   }
 
   async #find(a: OpenAccount, kind: Kind, id: string) {

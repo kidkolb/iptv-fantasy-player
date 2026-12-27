@@ -29,7 +29,10 @@ export interface AccountStatus {
 
 export type Kind = 'live' | 'movies' | 'series';
 
-export interface Category { id: string; name: string; count: number }
+export type HideTarget = 'categories' | 'items';
+
+/** `hidden` is only ever true in the manage view, which lists hidden entries too. */
+export interface Category { id: string; name: string; count: number; hidden: boolean }
 
 export interface Item {
   id: string;
@@ -39,9 +42,20 @@ export interface Item {
   number: number | null;
   year: string | null;
   rating: string | null;
+  hidden: boolean;
 }
 
-export interface Page<T> { items: T[]; total: number }
+/** `hidden` counts everything the owner has hidden in this section, whatever the filter. */
+export interface Page<T> { items: T[]; total: number; hidden: number }
+
+export interface HideRequest {
+  target: HideTarget;
+  hide: boolean;
+  /** Either explicit ids, or every item matching a filter. */
+  ids?: string[];
+  match?: { q: string; category: string };
+}
+export interface HideResult { changed: string[] }
 
 export interface Programme { id: string; title: string; description: string; start: number; end: number }
 

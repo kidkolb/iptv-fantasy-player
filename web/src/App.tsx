@@ -6,6 +6,7 @@ import { Accounts } from './pages/Accounts.tsx';
 import { Library } from './pages/Library.tsx';
 import { Live } from './pages/Live.tsx';
 import { SignIn } from './pages/SignIn.tsx';
+import { Manage } from './pages/Manage.tsx';
 import { Movie, Series } from './pages/Title.tsx';
 
 const LAST = 'last-account'; // An opaque account id, not a credential.
@@ -82,6 +83,9 @@ const router = createBrowserRouter([{
       path: '/a/:accountId', element: <AccountScope />, children: [
         { index: true, element: <Navigate replace to="live" /> },
         { path: 'live', element: <Live /> },
+        { path: 'live/manage', element: <Manage key="live" kind="live" /> },
+        { path: 'movies/manage', element: <Manage key="movies" kind="movies" /> },
+        { path: 'series/manage', element: <Manage key="series" kind="series" /> },
         { path: 'movies', element: <Library key="movies" kind="movies" /> },
         { path: 'movies/:itemId', element: <Movie /> },
         { path: 'series', element: <Library key="series" kind="series" /> },

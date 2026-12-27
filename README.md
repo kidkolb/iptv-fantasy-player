@@ -42,6 +42,7 @@ shared/types.ts     API contract used by both sides
 server/             Fastify server, shared by web and desktop
   app.ts            routes            auth.ts      sign-in and sessions
   accounts.ts       encrypted logins  catalog.ts   browsing, cache policy
+  hidden.ts         hidden entries
   xtream.ts         provider client   normalise.ts untrusted provider JSON
   upstream.ts       guarded HTTP      media.ts     relay and sealed links
 web/src/            React app, shared by web and desktop
@@ -183,6 +184,10 @@ Add an account with server `http://127.0.0.1:8090` and one of these logins:
 | `demo` / `demo-pass` | Channels, films, series, guide data and failure cases |
 | `empty` / `empty-pass` | Empty states |
 | `expired` / `expired-pass` | An expired subscription |
+
+## Hiding what you don't use
+
+Choose **Hide or show channels** above any list (movies and series have the same). Untick categories or single entries, or search and use **Hide … matching** to hide them all at once, with undo. Hidden entries leave the lists and search. The choice is saved per account and nothing changes at the provider. New channels in a hidden category stay hidden.
 
 ## Tests
 
