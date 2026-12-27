@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Playback } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { attach, type Failure } from './attach.ts';
+import { cushionFor, liveSpeed, secondsAhead } from './cushion.ts';
 import { decide } from './retry.ts';
 
 export type PlayerState =
@@ -11,9 +12,10 @@ export type PlayerState =
 const START_TIMEOUT = 25_000;
 const STALL_TIMEOUT = 20_000;
 const STABLE_AFTER = 15_000;
+const CALM_AFTER = 5 * 60_000;
 
 /** Plays the item at `path` and recovers from failures. A new path replaces the current item. */
-export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: string) {
+export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: string, smooth: boolean) {
   const [state, setState] = useState<PlayerState>({ phase: 'loading' });
   const [run, setRun] = useState(0);
   const resumeAt = useRef({ path, time: 0 });
@@ -33,6 +35,49 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let pending: ReturnType<typeof setTimeout> | undefined;
 
+    // Holding: the picture is frozen on purpose (rate 0, so the controls still say "playing")
+    // until enough video is in reserve.
+    let hold: ReturnType<typeof setInterval> | undefined;
+    let speed = 1; // Restored afterwards, in case the viewer chose another one.
+    let stalls = 0;
+    let lastStall = 0;
+    const release = () => {
+      if (!hold) return;
+      clearInterval(hold);
+      hold = undefined;
+      video.playbackRate = speed;
+    };
+    const holdFor = (cushion: number) => {
+      release();
+      if (cushion === 0) return;
+      const began = performance.now();
+      let best = 0;
+      speed = video.playbackRate || 1;
+      video.playbackRate = 0;
+      hold = setInterval(() => {
+        const ahead = secondsAhead(video);
+        const left = Number.isFinite(video.duration) ? video.duration - video.currentTime - 0.5 : Infinity;
+        if (ahead > best + 0.1) {
+          best = ahead;
+          watch(STALL_TIMEOUT);
+        }
+        // Some providers never offer that much, so settle for what there is after a while.
+        const waited = (performance.now() - began) / 1000 > cushion * 1.5 + 2;
+        if (ahead >= Math.min(cushion, left) || (waited && ahead > 1)) {
+          release();
+          ready();
+        }
+      }, 200);
+    };
+
+    let ownSpeed = 1;
+    const pace = setInterval(() => {
+      // Leave the speed alone while holding or paused, and when the viewer picked one.
+      if (hold || !playback?.live || !playingSince || video.paused || video.playbackRate !== ownSpeed) return;
+      ownSpeed = liveSpeed(secondsAhead(video), ownSpeed);
+      if (video.playbackRate !== ownSpeed) video.playbackRate = ownSpeed;
+    }, 500);
+
     const watch = (ms: number) => {
       clearTimeout(watchdog);
       watchdog = setTimeout(() => fail({ code: 'provider_timeout', message: 'The stream stopped responding.' }), ms);
@@ -41,6 +86,7 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
     function fail(f: Failure) {
       if (signal.aborted) return;
       clearTimeout(watchdog);
+      release();
       detach();
       detach = () => {};
       const wasStable = playingSince > 0 && performance.now() - playingSince > STABLE_AFTER;
@@ -60,9 +106,11 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
         playback ??= await api<Playback>(path, { signal });
         if (signal.aborted) return;
         watch(START_TIMEOUT);
+        ownSpeed = 1; // Disconnecting the last source reset the element to normal speed.
         const stop = await attach(video, playback.sources[source]!, playback.live ? 0 : resumeAt.current.time, fail);
         if (signal.aborted) return stop();
         detach = stop;
+        holdFor(cushionFor(stalls, smooth)); // After attaching, which resets the speed.
         // Autoplay may be blocked; the native controls then offer Play.
         video.play().catch(() => {});
       } catch (err) {
@@ -73,15 +121,23 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
 
     const on = (type: string, fn: () => void) => video.addEventListener(type, fn, { signal });
     const ready = () => {
+      if (hold) return;
       clearTimeout(watchdog);
       setState((s) => (s.phase === 'ready' ? s : { phase: 'ready' }));
     };
     on('canplay', ready);
-    on('playing', () => { playingSince ||= performance.now(); ready(); });
+    on('playing', () => { if (!hold) playingSince ||= performance.now(); ready(); });
     on('waiting', () => {
       if (!video.currentSrc) return;
       setState((s) => (s.phase === 'ready' ? { phase: 'buffering' } : s));
       watch(STALL_TIMEOUT);
+      // Seeking, and the first frames, also report waiting; only running dry counts as a stall.
+      if (hold || video.seeking || !playingSince) return;
+      const now = performance.now();
+      if (now - lastStall > CALM_AFTER) stalls = 0;
+      lastStall = now;
+      stalls++;
+      holdFor(cushionFor(stalls, smooth));
     });
     on('timeupdate', () => { if (!playback?.live && video.currentTime > 0) resumeAt.current.time = video.currentTime; });
     on('ended', () => {
@@ -89,15 +145,19 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
       else resumeAt.current.time = 0;
     });
 
+    // Changing channel keeps the same video element, so begin at normal speed.
+    video.playbackRate = 1;
     setState({ phase: 'loading' });
     void start();
     return () => {
       abort.abort();
+      clearInterval(pace);
       clearTimeout(watchdog);
       clearTimeout(pending);
+      release();
       detach();
     };
-  }, [videoRef, path, run]);
+  }, [videoRef, path, run, smooth]);
 
   // Pick up by itself when the network returns.
   const failed = state.phase === 'error';

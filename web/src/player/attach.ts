@@ -49,6 +49,9 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
       const hls = new Hls({
         startPosition: startAt > 0 ? startAt : -1,
         backBufferLength: 30,
+        // Load further ahead than the default 30 seconds when the stream offers it.
+        maxBufferLength: 60,
+        maxBufferSize: 120 * 1000 * 1000,
         // The first request is retried by usePlayer, which can also switch source.
         manifestLoadPolicy: { default: once },
       });

@@ -1,12 +1,15 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { loadSmooth, saveSmooth } from './cushion.ts';
 import { usePlayer } from './usePlayer.ts';
 
 const LABEL = { loading: 'Starting…', retrying: 'Having trouble. Trying again…', buffering: 'Buffering…' };
 
 export function Player({ path, title }: { path: string; title: string }) {
   const video = useRef<HTMLVideoElement>(null);
-  const { state, retry } = usePlayer(video, path);
+  const [smooth, setSmooth] = useState(loadSmooth);
+  const { state, retry } = usePlayer(video, path, smooth);
   return (
+    <>
     <div className="player">
       <video ref={video} controls playsInline aria-label={title} />
       {state.phase === 'error' ? (
@@ -20,5 +23,10 @@ export function Player({ path, title }: { path: string; title: string }) {
         </div>
       )}
     </div>
+    <label className="check smooth">
+      <input type="checkbox" checked={smooth} onChange={(e) => { setSmooth(e.target.checked); saveSmooth(e.target.checked); }} />
+      Smoother playback (waits up to about 15 seconds before starting)
+    </label>
+    </>
   );
 }

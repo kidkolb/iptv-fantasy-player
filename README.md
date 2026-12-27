@@ -207,6 +207,14 @@ The tests run the real server against the mock provider. They cover sign-in, acc
 - Leaving a channel closes the provider connection at once, which matters when a subscription allows only one or two.
 - The desktop app loads two bundled files in place of `node_modules`, caches compiled code, and does heavy parsing outside the window's process.
 
+### Buffering
+
+No player can fix video that arrives more slowly than it plays; what it can do is keep a reserve. For live channels:
+
+- While the reserve is low, playback slows to 0.95× or 0.9× with the pitch unchanged, so the reserve grows back. It returns to normal by itself.
+- If the reserve runs out anyway, playback waits for 4 seconds of video before continuing, then 8, then 14 if it keeps happening. One pause replaces many short ones. This also applies to films.
+- **Smoother playback**, under the player, waits for 10 seconds of video before starting, or for what the provider offers in about 15 seconds.
+
 ## Provider behaviour assumed
 
 There is no official specification for this API. The player uses only these widely supported actions of `player_api.php`: login (no action), `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`, `get_vod_info`, `get_series_categories`, `get_series`, `get_series_info`, `get_short_epg` and `get_simple_data_table`. It also assumes:

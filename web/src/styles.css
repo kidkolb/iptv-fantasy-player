@@ -164,6 +164,9 @@ img.logo { object-fit: contain; }
 .player-overlay button:hover { background: #2f4d54; }
 .player-overlay .spinner { border-color: #ffffff40; border-top-color: var(--accent-fill); }
 
+label.smooth { padding: 0.75rem 1.25rem 0; justify-content: start; color: var(--muted); font-size: 0.9375rem; }
+.title label.smooth { padding: 0; }
+
 /* Guide */
 .guide { display: grid; gap: 1.25rem; }
 .guide > button { justify-self: start; }
