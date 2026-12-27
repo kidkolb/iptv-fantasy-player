@@ -1,6 +1,6 @@
 {
   "name": "iptv-player",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -47,6 +47,6 @@
     "vite": "^8.4.6"
   },
   "description": "Player for authorised IPTV subscriptions using an Xtream-compatible API",
-  "author": "IPTV Player",
+  "author": "Spencer Long Johnson Kolb",
   "main": "dist-desktop/main.cjs"
 }

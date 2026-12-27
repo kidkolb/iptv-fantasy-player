@@ -15,6 +15,14 @@ function Wait-For([string]$what, [scriptblock]$test) {
 
 Start-Process $setup '/S' -Wait
 Wait-For 'app installed' { Test-Path "$app\IPTV Player.exe" } | Out-Null
+$author = (Get-Content package.json | ConvertFrom-Json).author
+$entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'IPTV Player'
+if ($entry.Publisher -ne $author) { throw "Wrong publisher in Installed apps: $($entry.Publisher)" }
+foreach ($f in $setup, "$app\IPTV Player.exe") {
+  $company = (Get-Item $f).VersionInfo.CompanyName
+  if ("$company".Trim() -ne $author) { throw "Wrong company name in ${f}: $company" }
+}
+Write-Host "ok: publisher is $author"
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
 Start-Process "$app\IPTV Player.exe" '--remote-debugging-port=9333'
