@@ -36,7 +36,15 @@ const accountBody = {
   },
 };
 
-export async function buildApp(config: Config, opts: { logStream?: { write(s: string): void } } = {}): Promise<FastifyInstance> {
+export interface AppOptions {
+  logStream?: { write(s: string): void };
+  /** Folder with the built web app. Defaults to dist/ in the project. */
+  webDir?: string;
+  /** Single-user desktop mode: the shell obtains a session from app.localSession(), with no password. */
+  desktop?: boolean;
+}
+
+export async function buildApp(config: Config, opts: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: config.trustProxy,
     bodyLimit: 16 * 1024,
@@ -57,7 +65,7 @@ export async function buildApp(config: Config, opts: { logStream?: { write(s: st
   const xtream = new Xtream(http);
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
-  const catalog = new Catalog(xtream, new Cache(600_000), links);
+  const catalog = new Catalog(xtream, new Cache(300_000), links);
   app.addHook('onClose', async () => {
     await http.close();
     db.close();
@@ -108,7 +116,7 @@ export async function buildApp(config: Config, opts: { logStream?: { write(s: st
     }
   });
 
-  registerAuth(app, db, config);
+  registerAuth(app, db, config, opts.desktop ?? false);
   app.get('/api/health', async () => ({ ok: true }));
 
   // ---- Accounts ----
@@ -216,11 +224,12 @@ export async function buildApp(config: Config, opts: { logStream?: { write(s: st
   registerMedia(app, http, links, accounts);
 
   // ---- Web app ----
-  const dist = fileURLToPath(new URL('../dist', import.meta.url));
+  const dist = opts.webDir ?? fileURLToPath(new URL('../dist', import.meta.url));
   if (existsSync(dist)) {
     await app.register(fastifyStatic, {
       root: dist,
       cacheControl: false,
+      preCompressed: true,
       setHeaders: (reply, path) => {
         reply.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
       },

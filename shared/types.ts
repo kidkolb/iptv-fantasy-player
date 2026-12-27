@@ -9,7 +9,7 @@ export type ErrorCode =
 
 export interface ApiErrorBody { error: { code: ErrorCode; message: string } }
 
-export interface SessionInfo { user: { username: string } | null; registrationOpen: boolean }
+export interface SessionInfo { user: { username: string } | null; registrationOpen: boolean; desktop: boolean }
 
 export interface Account {
   id: string;

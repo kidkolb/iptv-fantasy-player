@@ -1,0 +1,32 @@
+appId: app.iptvplayer.desktop
+productName: IPTV Player
+directories:
+  output: release
+  buildResources: desktop
+files:
+  - dist/**
+  - '!dist/**/*.{br,gz}'
+  - dist-desktop/**
+  - '!node_modules/**' # Everything needed is already bundled.
+electronLanguages: [en-US]
+compression: normal
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  onlyLoadAppFromAsar: true
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: desktop/icon.ico
+nsis:
+  artifactName: IPTV-Player-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false
+  # A fixed, app-owned folder: the uninstaller can delete all of it without touching anything else.
+  allowToChangeInstallationDirectory: false
+  include: desktop/installer.nsh
+  shortcutName: IPTV Player
+  uninstallDisplayName: IPTV Player
+  differentialPackage: false
+publish: null

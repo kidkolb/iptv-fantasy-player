@@ -9,6 +9,10 @@ export interface User { id: number; username: string }
 
 declare module 'fastify' {
   interface FastifyRequest { user: User | null }
+  interface FastifyInstance {
+    /** Desktop mode only: replaces any earlier session of the one local user. */
+    localSession(): { name: string; value: string };
+  }
 }
 
 const credentialsSchema = {
@@ -30,22 +34,34 @@ export function requireUser(req: FastifyRequest): User {
   return req.user;
 }
 
-export function registerAuth(app: FastifyInstance, db: DatabaseSync, config: Config) {
+export function registerAuth(app: FastifyInstance, db: DatabaseSync, config: Config, desktop: boolean) {
   const cookieName = config.cookieSecure ? '__Host-session' : 'session';
   const cookie = { path: '/', httpOnly: true, sameSite: 'strict', secure: config.cookieSecure } as const;
   // Checked when the username is unknown, so response time does not reveal which names exist.
   const dummyHash = unmatchableHash();
 
   const registrationOpen = () =>
-    config.allowRegistration || !db.prepare('SELECT 1 FROM users LIMIT 1').get();
+    !desktop && (config.allowRegistration || !db.prepare('SELECT 1 FROM users LIMIT 1').get());
 
-  function startSession(reply: FastifyReply, userId: number) {
+  const maxAge = config.sessionDays * 86_400;
+
+  function createSession(userId: number): string {
     const token = newSessionToken();
-    const maxAge = config.sessionDays * 86_400;
     db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
     db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(hashToken(token), userId, Date.now() + maxAge * 1000);
-    reply.setCookie(cookieName, token, { ...cookie, maxAge });
+    return token;
   }
+  const startSession = (reply: FastifyReply, userId: number) =>
+    reply.setCookie(cookieName, createSession(userId), { ...cookie, maxAge });
+
+  app.decorate('localSession', () => {
+    if (!desktop) throw new Error('Only available in desktop mode');
+    // The hash matches no password, so this user can only be reached through this function.
+    db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (1, ?, ?, ?) ON CONFLICT DO NOTHING')
+      .run('local', unmatchableHash(), Date.now());
+    db.prepare('DELETE FROM sessions WHERE user_id = 1').run();
+    return { name: cookieName, value: createSession(1) };
+  });
 
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (req) => {
@@ -59,6 +75,7 @@ export function registerAuth(app: FastifyInstance, db: DatabaseSync, config: Con
   const info = (user: User | null): SessionInfo => ({
     user: user && { username: user.username },
     registrationOpen: registrationOpen(),
+    desktop,
   });
   const limited = { rateLimit: { max: 10, timeWindow: '5 minutes' } };
 

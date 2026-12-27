@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import type { Account, AccountStatus, SessionInfo } from '../../../shared/types.ts';
-import { api, setSession, useAccounts } from '../api.ts';
+import { api, setSession, useAccounts, useSession } from '../api.ts';
 import { ErrorNotice, Loading } from '../components/ui.tsx';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function Accounts() {
   const accounts = useAccounts();
+  const desktop = useSession().data?.desktop;
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -32,7 +33,7 @@ export function Accounts() {
       {none || adding
         ? <AccountForm onDone={none ? undefined : () => setAdding(false)} />
         : <button type="button" onClick={() => setAdding(true)}>Add account</button>}
-      <PasswordForm />
+      {!desktop && <SignInSettings />}
     </main>
   );
 }
@@ -141,7 +142,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone?: () => vo
   );
 }
 
-function PasswordForm() {
+function SignInSettings() {
   const change = useMutation({
     mutationFn: (body: object) => api<SessionInfo>('/password', { method: 'POST', body }),
   });
