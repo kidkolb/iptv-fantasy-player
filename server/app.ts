@@ -317,8 +317,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
   });
 
-  // Written out, so the bundler can see it and drop the ESPN code from the Store edition.
-  if (process.env.STORE_EDITION !== '1') registerFantasy(app, new Fantasy(db, http, opts.nflUrl, opts.leagues));
+  registerFantasy(app, new Fantasy(db, http, opts.nflUrl, opts.leagues));
   registerMedia(app, http, links, accounts);
 
   // ---- Web app ----

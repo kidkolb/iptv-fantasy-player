@@ -1,15 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
-import { APP_NAME, APP_VERSION, NOTICES_URL, STORE } from '../../../shared/edition.ts';
+import { APP_VERSION, NOTICES_URL } from '../../../shared/edition.ts';
 import { useSession } from '../api.ts';
 import privacy from '../legal/privacy.md?raw';
 import terms from '../legal/terms.md?raw';
-
-const ESPN = `
-
-## Fantasy football
-
-This is the one exception to the above. If you link an ESPN league, or pick players yourself, the app asks ESPN for scores and lineups. You sign in on ESPN's own page. The app never sees your password; ESPN's sign-in cookies are kept on this device and sent only to ESPN. ESPN can see your IP address, and its own privacy policy applies. Unlink the league on the Fantasy page to stop this. This feature is not made or endorsed by ESPN.`;
 
 export function About() {
   const desktop = useSession().data?.desktop;
@@ -26,9 +20,9 @@ export function About() {
   });
   return (
     <main className="page narrow about">
-      <h1>About {APP_NAME}</h1>
+      <h1>About IPTV Player</h1>
       <p>Version {APP_VERSION}. A free player for TV subscriptions you already have. It includes no channels of its own.</p>
-      <section id="privacy"><h2>Privacy policy</h2><Text source={STORE ? privacy : privacy + ESPN} /></section>
+      <section id="privacy"><h2>Privacy policy</h2><Text source={privacy} /></section>
       <section id="terms"><h2>Terms of use</h2><Text source={terms} /></section>
       <section>
         <h2>Open-source licenses</h2>

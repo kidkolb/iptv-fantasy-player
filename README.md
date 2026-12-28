@@ -10,7 +10,6 @@ It contains no channels, playlists or provider addresses. You add an account you
 | Install the Windows app | [Releases](../../releases): download the `.exe` and double-click it |
 | Run the web app | [Web app](#web-app) |
 | Build the Windows installer | [Windows desktop app](#windows-desktop-app) |
-| Publish to the Microsoft Store | [Submission guide](store/README.md) |
 | Know what it can't do | [Limitations](#limitations) |
 
 ## Architecture
@@ -265,3 +264,13 @@ What this does not protect against:
 - On a desktop PC, malicious software running as your Windows user can read what you can read.
 
 Use this only with subscriptions and content you have the right to access.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Before opening one, run `npm run check`. Never post provider addresses, logins or playlists in an issue; use the [mock provider](#try-it-with-the-mock-provider) to show a problem. Changes that add content or providers, or get around payment or copy protection, will not be accepted.
+
+## License
+
+[MIT](LICENSE). Bundled open-source packages keep their own licenses, listed in the app under About.
+
+This project is independent. It is not affiliated with or endorsed by ESPN, the NFL, Xtream Codes or any TV provider, and those names belong to their owners. The fantasy feature reads ESPN feeds that are not documented for public use; check ESPN's terms before relying on it.

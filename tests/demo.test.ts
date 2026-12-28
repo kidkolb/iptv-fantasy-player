@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { startMockProvider } from '../dev/mock-provider.ts';
+import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { licenses } from '../desktop/licenses.ts';
 
-process.env.STORE_EDITION = '1'; // Read when the app is first imported, hence the import below.
-const { buildApp } = await import('../server/app.ts');
-
-it('the Store edition has a working demo and nothing from ESPN', async () => {
+it('the built-in demo works while private addresses stay blocked', async () => {
   const mock = await startMockProvider(0, { demo: true, publicUrl: 'http://demo.invalid' });
   // Private addresses stay blocked: only the demo's own name reaches this PC.
   const config = loadConfig({ APP_SECRET: 'x'.repeat(40), DATA_DIR: ':memory:', COOKIE_SECURE: 'false' });
@@ -30,7 +28,6 @@ it('the Store edition has a working demo and nothing from ESPN', async () => {
 
   const local = await post('/api/accounts', { name: 'x', serverUrl: mock.url, username: 'demo', password: 'demo-pass', authorised: true });
   assert.equal(local.json().error.code, 'provider_blocked_address');
-  assert.equal((await get('/api/fantasy')).statusCode, 404);
   await app.close();
   mock.server.closeAllConnections();
   mock.server.close();

@@ -22,7 +22,6 @@ const precompress = (dir: string): Plugin => ({
 
 const extras: Plugin = {
   name: 'extras',
-  transformIndexHtml: (html) => html.replace('<title>IPTV Player<', `<title>${JSON.parse(define['process.env.APP_NAME'])}<`),
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: licenses() });
   },

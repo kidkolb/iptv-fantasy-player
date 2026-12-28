@@ -3,14 +3,13 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, shell, utilityProcess } from 'electron';
-import { APP_NAME, NOTICES_URL, STORE } from '../shared/edition.ts';
+import { NOTICES_URL } from '../shared/edition.ts';
 import { FANTASY_URL } from '../shared/links.ts';
 import { findLeague, openFantasy, readLeague } from './fantasy.ts';
 import type { ServerReady, ServerStart, ShellReply, ShellRequest } from './server.ts';
 
-app.setName(APP_NAME);
-// The uninstaller removes this same folder. The Store edition has its own, which Windows removes.
-const userData = join(app.getPath('appData'), STORE ? 'IPTV Player Store Edition' : 'IPTV Player');
+app.setName('IPTV Player');
+const userData = join(app.getPath('appData'), 'IPTV Player'); // The uninstaller removes this same folder.
 app.setPath('userData', userData);
 
 /** The key for saved logins, itself encrypted for the current Windows user (DPAPI). */
@@ -43,8 +42,7 @@ async function startServer(): Promise<ServerReady> {
     child.once('message', (ready: ServerReady) => {
       resolve(ready);
       child.on('message', async (request: ShellRequest) => {
-        const result = process.env.STORE_EDITION === '1' ? null
-          : await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
+        const result = await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
         child.postMessage({ id: request.id, result } satisfies ShellReply);
       });
     });
@@ -69,7 +67,7 @@ async function startServer(): Promise<ServerReady> {
 let quitting = false;
 function fatal() {
   quitting = true;
-  dialog.showErrorBox(`${APP_NAME} has to close`, 'Its background service stopped. Open the app again. If this keeps happening, restart your PC.');
+  dialog.showErrorBox('IPTV Player has to close', 'Its background service stopped. Open the app again. If this keeps happening, restart your PC.');
   app.exit(1);
 }
 
@@ -84,8 +82,7 @@ function createWindow(): BrowserWindow {
     },
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    // Written out, so the bundler can see it and drop the ESPN code from the Store edition.
-    if (process.env.STORE_EDITION !== '1' && url === FANTASY_URL) openFantasy(window);
+    if (url === FANTASY_URL) openFantasy(window);
     if (url === NOTICES_URL) void shell.openPath(join(dirname(process.execPath), 'LICENSES.chromium.html'));
     return { action: 'deny' };
   });
@@ -96,7 +93,9 @@ function createWindow(): BrowserWindow {
 async function main() {
   await app.whenReady();
   Menu.setApplicationMenu(null);
-  // Without a language there is no dictionary, which would otherwise be downloaded from Google.
+  // Electron starts downloading a spelling dictionary from Google before spell checking can be turned off.
+  // This address is shared by every session, so it also covers the ESPN window; nothing answers there.
+  session.defaultSession.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/');
   session.defaultSession.setSpellCheckerLanguages([]);
   session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, allow) => allow(permission === 'fullscreen'));

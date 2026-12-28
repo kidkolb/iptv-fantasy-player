@@ -37,7 +37,7 @@ process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
     upstreamTimeoutMs: 15_000,
   }, { webDir: data.webDir, desktop: true, nflUrl: data.nflUrl,
     demo: () => demo ??= startMockProvider(0, { demo: true, fixtures: data.demoDir, publicUrl: 'http://demo.invalid' }).then((m) => m.url),
-    leagues: process.env.STORE_EDITION === '1' ? undefined : {
+    leagues: {
       get: (path) => shell<{ status: number; text: string }>({ ask: 'league', path }),
       found: () => shell<{ leagueId: string; teamId: string | null; member: string | null } | null>({ ask: 'found' }),
     },

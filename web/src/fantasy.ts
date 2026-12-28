@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { change, round, type FantasyScores, type FantasySettings, type FantasySide } from '../../shared/fantasy.ts';
-import { STORE } from '../../shared/edition.ts';
 import { api } from './api.ts';
 
 export const useFantasy = () =>
-  useQuery({ queryKey: ['fantasy'], queryFn: () => api<FantasySettings>('/fantasy'), enabled: !STORE });
+  useQuery({ queryKey: ['fantasy'], queryFn: () => api<FantasySettings>('/fantasy') });
 
 export function useSaveFantasy() {
   const client = useQueryClient();

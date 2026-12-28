@@ -4,7 +4,7 @@ By using this app, you agree to these terms.
 
 ## What the app is
 
-This is a media player. It includes no channels, films, series, playlists or subscriptions, apart from a few test videos made for its demo. It does not sell, recommend or link to any provider, and it is not affiliated with any.
+This is a media player. It includes no channels, films, series, playlists or subscriptions, apart from a few test videos made for its demo. It does not sell, recommend or link to any provider, and it is not affiliated with any, nor with ESPN or the NFL.
 
 ## What you may use it for
 
@@ -16,11 +16,11 @@ This is a media player. It includes no channels, films, series, playlists or sub
 
 Channels, artwork and descriptions come from the provider you add. The publisher does not host, check or control them, and they may not suit every age.
 
-If you believe a provider is streaming your work without permission, contact that provider. If something in the app itself infringes your rights, use the support contact on the app's Microsoft Store page.
+If you believe a provider is streaming your work without permission, contact that provider. If something in the app itself infringes your rights, open an issue on the project's GitHub page.
 
 ## Price and license
 
-The app is free and has no purchases. You may install it and use it for personal purposes. Open-source parts are covered by their own licenses, listed in the app.
+The app is free and has no purchases. Its source code is available under the MIT license. The open-source packages it includes have their own licenses, listed below.
 
 ## No warranty
 

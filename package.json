@@ -2,6 +2,7 @@
   "name": "iptv-player",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.19"
@@ -18,8 +19,7 @@
     "check": "npm run typecheck && npm test && npm run build",
     "desktop:build": "npm run build && node desktop/build.ts",
     "desktop": "npm run desktop:build && electron .",
-    "dist:win": "npm run desktop:build && electron-builder --win --x64",
-    "dist:store": "node desktop/store.ts"
+    "dist:win": "npm run desktop:build && electron-builder --win --x64"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
