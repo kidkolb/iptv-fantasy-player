@@ -1,8 +1,10 @@
 // The utility process that hosts the shared server.
 import { enableCompileCache } from 'node:module';
+import { startMockProvider } from '../dev/mock-provider.ts';
 import { buildApp } from '../server/app.ts';
+import { STORE } from '../shared/edition.ts';
 
-export interface ServerStart { secret: string; dataDir: string; webDir: string; cacheDir: string; allowPrivateHosts: boolean; nflUrl?: string }
+export interface ServerStart { secret: string; dataDir: string; webDir: string; demoDir: string; cacheDir: string; allowPrivateHosts: boolean; nflUrl?: string }
 /** Asks the main process, which holds the visitor's ESPN sign-in, to read something. */
 export type ShellRequest = { id: number; ask: 'league'; path: string } | { id: number; ask: 'found' };
 export interface ShellReply { id: number; result: unknown }
@@ -22,6 +24,7 @@ function shell<T>(request: { ask: 'league'; path: string } | { ask: 'found' }): 
 
 process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
   enableCompileCache(data.cacheDir);
+  let demo: Promise<string> | undefined; // Started when first needed.
   const app = await buildApp({
     appSecret: data.secret,
     host: '127.0.0.1',
@@ -34,7 +37,8 @@ process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
     sessionDays: 3650,
     upstreamTimeoutMs: 15_000,
   }, { webDir: data.webDir, desktop: true, nflUrl: data.nflUrl,
-    leagues: {
+    demo: () => demo ??= startMockProvider(0, { demo: true, fixtures: data.demoDir, publicUrl: 'http://demo.invalid' }).then((m) => m.url),
+    leagues: STORE ? undefined : {
       get: (path) => shell<{ status: number; text: string }>({ ask: 'league', path }),
       found: () => shell<{ leagueId: string; teamId: string | null; member: string | null } | null>({ ask: 'found' }),
     },

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [package.json, .github/workflows/windows-release.yml]
+    paths: [package.json, desktop/store.json, .github/workflows/windows-release.yml]
 
 permissions:
   contents: write # To create the release.
@@ -15,7 +15,7 @@ concurrency: windows-release
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +31,12 @@ jobs:
         shell: pwsh
         run: ./desktop/smoke-test.ps1
 
+      - run: npm run dist:store
+
+      - name: Install, open and remove the Microsoft Store package
+        shell: pwsh
+        run: ./desktop/store-test.ps1
+
       - name: Publish
         shell: pwsh
         env:
@@ -38,11 +44,14 @@ jobs:
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
           $file = "release/IPTV-Player-Setup-$version.exe"
+          # Offered only once desktop/store.json has the values from Partner Center.
+          $store = @(if ((Get-Content desktop/store.json | ConvertFrom-Json).identityName) { "release/store/Microsoft-Store-upload-$version.appx" })
           $existing = gh release list --json tagName --jq '.[].tagName'
           if ($existing -contains "v$version") {
+            if ($store) { gh release upload "v$version" $store --clobber; exit $LASTEXITCODE }
             Write-Host "v$version is already released. Raise the version in package.json to publish a new one."
             exit 0
           }
           $notes = "Download **IPTV-Player-Setup-$version.exe** below and double-click it. Nothing to type and no administrator rights needed.`n`nIf Windows shows ""Windows protected your PC"", choose **More info**, then **Run anyway**. It appears because the installer is not signed."
-          gh release create "v$version" $file --target $env:GITHUB_SHA --title "IPTV Player $version" --notes $notes
+          gh release create "v$version" $file @store --target $env:GITHUB_SHA --title "IPTV Player $version" --notes $notes
           exit $LASTEXITCODE

@@ -7,7 +7,8 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { FantasySettings } from '../shared/fantasy.ts';
 import type { ApiErrorBody, HideRequest, HideResult, Kind, PlayKind } from '../shared/types.ts';
-import { AccountStore } from './accounts.ts';
+import { STORE } from '../shared/edition.ts';
+import { AccountStore, DEMO } from './accounts.ts';
 import { registerAuth, requireUser } from './auth.ts';
 import { Cache } from './cache.ts';
 import { Catalog } from './catalog.ts';
@@ -85,6 +86,8 @@ export interface AppOptions {
   nflUrl?: string;
   /** Reads ESPN leagues with the visitor's own sign-in; only the desktop shell has one. */
   leagues?: LeagueAccess;
+  /** Starts the built-in demo provider and returns its address. Leave out to offer no demo. */
+  demo?: () => Promise<string>;
   logStream?: { write(s: string): void };
   /** Folder with the built web app. Defaults to dist/ in the project. */
   webDir?: string;
@@ -109,12 +112,11 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   });
 
   const db = openDb(config.dataDir);
-  const http = new Upstream({ allowPrivateHosts: config.allowPrivateHosts, timeoutMs: config.upstreamTimeoutMs });
+  const http = new Upstream({ allowPrivateHosts: config.allowPrivateHosts, timeoutMs: config.upstreamTimeoutMs, demo: opts.demo });
   const xtream = new Xtream(http);
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
   const hidden = new HiddenStore(db);
   const favorites = new FavoriteStore(db);
-  const fantasy = new Fantasy(db, http, opts.nflUrl, opts.leagues);
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
   const catalog = new Catalog(xtream, new Cache(300_000), links, hidden, favorites);
   app.addHook('onClose', async () => {
@@ -184,6 +186,13 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     const credentials: Credentials = { serverUrl: normaliseServerUrl(req.body.serverUrl), username, password };
     await xtream.login(credentials);
     return { id: accounts.add(user.id, name, credentials) };
+  });
+
+  app.post('/api/accounts/demo', async (req) => {
+    const user = requireUser(req);
+    if (!opts.demo) throw notFound('The demo');
+    const existing = accounts.list(user.id).find((a) => a.demo);
+    return { id: existing?.id ?? accounts.add(user.id, 'Demo', DEMO) };
   });
 
   app.put<{ Params: { id: string }; Body: AccountBody }>(
@@ -309,26 +318,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
   });
 
-  // ---- Fantasy ----
-  app.get('/api/fantasy', async (req) => fantasy.settings(requireUser(req).id));
-  app.put<{ Body: Partial<FantasySettings> }>('/api/fantasy', { schema: { body: fantasyBody } }, async (req) => {
-    fantasy.save(requireUser(req).id, req.body);
-    return { ok: true };
-  });
-  app.post<{ Body: { leagueId?: string } }>('/api/fantasy/league', {
-    schema: { body: { type: 'object', additionalProperties: false, properties: { leagueId: LEAGUE_ID } } },
-  }, async (req) => {
-    requireUser(req);
-    return { league: await fantasy.look(req.body.leagueId) };
-  });
-  app.get('/api/fantasy/scores', async (req) => fantasy.scores(requireUser(req).id));
-  app.get<{ Querystring: { q: string } }>('/api/fantasy/players', {
-    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2, maxLength: 60 } } } },
-  }, async (req) => {
-    requireUser(req);
-    return fantasy.search(req.query.q);
-  });
-
+  if (!STORE) registerFantasy(app, new Fantasy(db, http, opts.nflUrl, opts.leagues));
   registerMedia(app, http, links, accounts);
 
   // ---- Web app ----
@@ -352,6 +342,27 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   });
 
   return app;
+}
+
+function registerFantasy(app: FastifyInstance, fantasy: Fantasy) {
+  app.get('/api/fantasy', async (req) => fantasy.settings(requireUser(req).id));
+  app.put<{ Body: Partial<FantasySettings> }>('/api/fantasy', { schema: { body: fantasyBody } }, async (req) => {
+    fantasy.save(requireUser(req).id, req.body);
+    return { ok: true };
+  });
+  app.post<{ Body: { leagueId?: string } }>('/api/fantasy/league', {
+    schema: { body: { type: 'object', additionalProperties: false, properties: { leagueId: LEAGUE_ID } } },
+  }, async (req) => {
+    requireUser(req);
+    return { league: await fantasy.look(req.body.leagueId) };
+  });
+  app.get('/api/fantasy/scores', async (req) => fantasy.scores(requireUser(req).id));
+  app.get<{ Querystring: { q: string } }>('/api/fantasy/players', {
+    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', minLength: 2, maxLength: 60 } } } },
+  }, async (req) => {
+    requireUser(req);
+    return fantasy.search(req.query.q);
+  });
 }
 
 function validationMessage(err: FastifyError): string {

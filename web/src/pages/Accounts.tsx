@@ -15,6 +15,7 @@ export function Accounts() {
 
   if (accounts.isPending) return <main className="page narrow"><Loading label="Loading accounts…" /></main>;
   if (accounts.isError) return <main className="page narrow"><ErrorNotice error={accounts.error} retry={() => void accounts.refetch()} /></main>;
+  const demo = accounts.data.some((a) => a.demo);
   const none = accounts.data.length === 0;
 
   return (
@@ -33,8 +34,27 @@ export function Accounts() {
       {none || adding
         ? <AccountForm onDone={none ? undefined : () => setAdding(false)} />
         : <button type="button" onClick={() => setAdding(true)}>Add account</button>}
+      {desktop && !demo && <TryDemo />}
       {!desktop && <SignInSettings />}
+      <p className="muted"><Link to="/about">About, privacy and terms</Link></p>
     </main>
+  );
+}
+
+/** Lets anyone see how the player works before adding a subscription. */
+function TryDemo() {
+  const client = useQueryClient();
+  const add = useMutation({
+    mutationFn: () => api('/accounts/demo', { method: 'POST', body: {} }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['accounts'] }),
+  });
+  return (
+    <section className="try-demo">
+      <h2>No subscription at hand?</h2>
+      <p>Look around with a demo account. It plays test videos that come with the app, and you can remove it at any time.</p>
+      <div><button type="button" disabled={add.isPending} onClick={() => add.mutate()}>Add demo account</button></div>
+      {add.isError && <p className="form-error" role="alert">{add.error.message}</p>}
+    </section>
   );
 }
 
@@ -57,7 +77,7 @@ function AccountRow({ account: a, onEdit }: { account: Account; onEdit: () => vo
     <article className="account">
       <div>
         <h2><Link to={`/a/${a.id}/live`}>{a.name}</Link></h2>
-        <p className="muted">{a.serverUrl.replace(/^https?:\/\//, '')}, user {a.usernameHint}</p>
+        <p className="muted">{a.demo ? 'Test videos that come with the app' : `${a.serverUrl.replace(/^https?:\/\//, '')}, user ${a.usernameHint}`}</p>
         {status.isPending && <p className="muted">Checking subscription…</p>}
         {status.isError && <p className="form-error">{status.error.message}</p>}
         {s && (
@@ -76,7 +96,7 @@ function AccountRow({ account: a, onEdit }: { account: Account; onEdit: () => vo
           </>
         ) : (
           <>
-            <button type="button" onClick={onEdit} aria-label={`Edit ${a.name}`}>Edit</button>
+            {!a.demo && <button type="button" onClick={onEdit} aria-label={`Edit ${a.name}`}>Edit</button>}
             <button type="button" onClick={() => setConfirming(true)} aria-label={`Remove ${a.name}`}>Remove</button>
           </>
         )}
@@ -88,6 +108,7 @@ function AccountRow({ account: a, onEdit }: { account: Account; onEdit: () => vo
 
 function AccountForm({ account, onDone }: { account?: Account; onDone?: () => void }) {
   const client = useQueryClient();
+  const desktop = useSession().data?.desktop;
   const [server, setServer] = useState(account?.serverUrl ?? '');
   const save = useMutation({
     mutationFn: (body: object) => api<{ id: string }>(account ? `/accounts/${account.id}` : '/accounts', { method: account ? 'PUT' : 'POST', body }),
@@ -133,6 +154,9 @@ function AccountForm({ account, onDone }: { account?: Account; onDone?: () => vo
           I am authorised to use this subscription and its content.
         </label>
       )}
+      <small>
+        Your login is encrypted on this {desktop ? 'PC' : 'server'} and sent only to the address above. <Link to="/about">Privacy policy</Link>
+      </small>
       {save.isError && <p className="form-error" role="alert">{save.error.message}</p>}
       <div className="actions">
         <button className="primary" disabled={save.isPending}>{save.isPending ? 'Checking with provider…' : account ? 'Save changes' : 'Add account'}</button>

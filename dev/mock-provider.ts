@@ -1,9 +1,10 @@
-// A stand-in Xtream provider for development and tests. All media is synthetic colour bars.
+// A stand-in provider for development, tests and the desktop app's built-in demo.
+// All media is synthetic colour bars, made for this project.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const b64 = (s: string) => Buffer.from(s).toString('base64');
 
 const USERS: Record<string, { password: string; status: string; empty?: boolean }> = {
@@ -16,17 +17,17 @@ const SPECIAL = ['Colour Bars', 'HLS down, 12 s TS clip works', 'Offline channel
 const TOPICS = ['Harbour', 'Orchard', 'Summit', 'Lantern', 'Meadow', 'Compass', 'Granite', 'Willow'];
 const PROGRAMMES = ['Morning Test Card', 'Tone and Bars', 'Café Sélection', 'Grid Alignment Live', 'The Long Gradient', 'Evening Calibration'];
 
-function catalogue(origin: string) {
+function catalogue(origin: string, demo: boolean) {
   const live = [
-    ...SPECIAL.map((name, i) => ({ name, cat: '1', id: i + 1 })),
-    ...Array.from({ length: 144 }, (_, i) => ({ name: `${TOPICS[i % 8]} ${Math.floor(i / 8) + 1}`, cat: i % 3 ? '2' : '3', id: 101 + i })),
+    ...SPECIAL.slice(0, demo ? 1 : undefined).map((name, i) => ({ name, cat: demo ? '2' : '1', id: i + 1 })),
+    ...Array.from({ length: demo ? 48 : 144 }, (_, i) => ({ name: `${TOPICS[i % 8]} ${Math.floor(i / 8) + 1}`, cat: i % 3 ? '2' : '3', id: 101 + i })),
   ];
   const poster = (i: number) => `${origin}/art/poster${i % 3}.jpg`;
   return {
     live: live.map((c, i) => ({ num: i + 1, name: c.name, stream_type: 'live', stream_id: c.id, stream_icon: '', category_id: c.cat })),
-    movies: Array.from({ length: 90 }, (_, i) => ({
+    movies: Array.from({ length: demo ? 24 : 90 }, (_, i) => ({
       num: i + 1,
-      name: i === 1 ? 'Missing File' : `${TOPICS[i % 8]} Test Film ${i + 1}`,
+      name: i === 1 && !demo ? 'Missing File' : `${TOPICS[i % 8]} Test Film ${i + 1}`,
       stream_id: 1000 + i, stream_icon: i % 7 === 3 ? '' : poster(i), rating: String(5 + (i % 5) * 0.9),
       category_id: i % 2 ? '11' : '10', container_extension: 'mp4', year: String(1990 + (i % 30)),
     })),
@@ -61,7 +62,17 @@ function epg(id: string, slots: number) {
 
 export interface MockProvider { server: Server; url: string; requests: string[] }
 
-export function startMockProvider(port = 0): Promise<MockProvider> {
+export interface MockOptions {
+  /** Only content that works, for showing the app rather than testing it. */
+  demo?: boolean;
+  fixtures?: string;
+  /** The address to put in replies, when callers know the server by another name. */
+  publicUrl?: string;
+}
+
+export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl }: MockOptions = {}): Promise<MockProvider> {
+  const folder = fixtures ?? fileURLToPath(new URL('./fixtures', import.meta.url));
+  const fixture = (name: string) => join(folder, name);
   const requests: string[] = [];
   const state = { url: '' };
 
@@ -82,9 +93,9 @@ export function startMockProvider(port = 0): Promise<MockProvider> {
     const json = (v: unknown) => void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     const user = USERS[q.get('username') ?? ''];
     if (!user || user.password !== q.get('password')) return json({ user_info: { auth: 0 } });
-    const data = catalogue(state.url);
+    const data = catalogue(publicUrl ?? state.url, demo);
     const cats = (k: keyof typeof CATEGORIES) =>
-      json(user.empty ? [] : CATEGORIES[k].map(([category_id, category_name]) => ({ category_id, category_name, parent_id: 0 })));
+      json(user.empty ? [] : CATEGORIES[k].filter(([id]) => !demo || (id !== '1' && id !== '4')).map(([category_id, category_name]) => ({ category_id, category_name, parent_id: 0 })));
 
     switch (q.get('action')) {
       case null:
@@ -125,7 +136,7 @@ export function startMockProvider(port = 0): Promise<MockProvider> {
 
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', state.url);
-    requests.push(url.pathname + url.search);
+    if (!demo) requests.push(url.pathname + url.search);
     const fail = (status: number) => void res.writeHead(status, { 'content-type': 'text/html' }).end('<h1>error</h1>');
 
     if (url.pathname === '/player_api.php') return api(res, url.searchParams);
@@ -138,7 +149,7 @@ export function startMockProvider(port = 0): Promise<MockProvider> {
       const [, folder, name, password, id, ext] = media;
       const user = USERS[name!];
       if (!user || user.password !== password || user.status !== 'Active') return fail(403);
-      if (folder !== 'live') return id === '1001' ? fail(404) : file(req, res, 'clip.mp4', 'video/mp4');
+      if (folder !== 'live') return id === '1001' && !demo ? fail(404) : file(req, res, 'clip.mp4', 'video/mp4');
       if (id === '3') return fail(404);
       if (id === '4') return fail(403);
       if (id === '5') return; // Never answers.
@@ -169,7 +180,9 @@ export function startMockProvider(port = 0): Promise<MockProvider> {
   }));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { url } = await startMockProvider(Number(process.env.MOCK_PORT ?? 8090));
-  console.log(`Mock provider: ${url}\nLogins: ${Object.entries(USERS).map(([u, v]) => `${u} / ${v.password}`).join(', ')}`);
+if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
+  // No top-level await: the desktop app bundles this file in a format without it.
+  void startMockProvider(Number(process.env.MOCK_PORT ?? 8090)).then(({ url }) => {
+    console.log(`Mock provider: ${url}\nLogins: ${Object.entries(USERS).map(([u, v]) => `${u} / ${v.password}`).join(', ')}`);
+  });
 }

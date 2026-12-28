@@ -10,6 +10,7 @@ It contains no channels, playlists or provider addresses. You add an account you
 | Install the Windows app | [Releases](../../releases): download the `.exe` and double-click it |
 | Run the web app | [Web app](#web-app) |
 | Build the Windows installer | [Windows desktop app](#windows-desktop-app) |
+| Publish to the Microsoft Store | [Submission guide](store/README.md) |
 | Know what it can't do | [Limitations](#limitations) |
 
 ## Architecture
@@ -244,7 +245,7 @@ There is no official specification for this API. The player uses only these wide
 ## Limitations
 
 - **No transcoding.** Playback depends on what the browser can decode. MKV or AVI files, HEVC video, and AC-3 or DTS audio often do not play; the player then says the format is unsupported.
-- No DRM, catch-up, recording, downloads, favourites, external subtitles or multi-channel guide grid.
+- No DRM, catch-up, recording, downloads, external subtitles or multi-channel guide grid.
 - Raw TS playback needs Media Source Extensions, so it is not available in some iPhone browsers. HLS is.
 - A sealed media link lasts 12 to 18 hours, and works only in the session of the user it was made for.
 

@@ -43,7 +43,7 @@ export class Xtream {
   async login(c: Credentials): Promise<ProviderInfo> {
     const info = parseLogin(await this.#call(c));
     if (!info || info === 'denied') {
-      throw new AppError(502, 'provider_bad_response', 'This server did not answer like an Xtream-compatible provider. Check the address.');
+      throw new AppError(502, 'provider_bad_response', 'This server did not answer like a supported provider. Check the address.');
     }
     return info;
   }

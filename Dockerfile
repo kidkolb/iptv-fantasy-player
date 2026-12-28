@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json vite.config.ts ./
 COPY shared shared
+COPY desktop desktop
 COPY web web
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 

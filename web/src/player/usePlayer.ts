@@ -11,6 +11,7 @@ export type PlayerState =
 
 const START_TIMEOUT = 25_000;
 const STALL_TIMEOUT = 20_000;
+const FROZEN_CHECKS = 4; // Half a second apart.
 const STABLE_AFTER = 15_000;
 const CALM_AFTER = 5 * 60_000;
 
@@ -71,7 +72,20 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
     };
 
     let ownSpeed = 1;
+    let lastTime = -1;
+    let still = 0;
     const pace = setInterval(() => {
+      // The browser does not always report a freeze, so also check that the picture moves.
+      const moved = video.currentTime !== lastTime;
+      lastTime = video.currentTime;
+      if (moved || hold || !playingSince || video.paused || video.ended || video.seeking) {
+        if (moved && still >= FROZEN_CHECKS) ready();
+        still = 0;
+      } else if (++still === FROZEN_CHECKS) {
+        setState((s) => (s.phase === 'ready' ? { phase: 'buffering' } : s));
+        watch(STALL_TIMEOUT);
+      }
+
       // Leave the speed alone while holding or paused, and when the viewer picked one.
       if (hold || !playback?.live || !playingSince || video.paused || video.playbackRate !== ownSpeed) return;
       ownSpeed = liveSpeed(secondsAhead(video), ownSpeed);

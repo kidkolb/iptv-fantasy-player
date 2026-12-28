@@ -7,6 +7,7 @@ files:
   - dist/**
   - '!dist/**/*.{br,gz}'
   - dist-desktop/**
+  - dev/fixtures/** # Test videos for the demo account.
   - '!node_modules/**' # Everything needed is already bundled.
 electronLanguages: [en-US]
 compression: normal

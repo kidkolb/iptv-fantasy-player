@@ -1,14 +1,16 @@
 // Windows desktop shell. It runs the same server and web app as the hosted version, on loopback.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, utilityProcess } from 'electron';
+import { dirname, join } from 'node:path';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, shell, utilityProcess } from 'electron';
+import { APP_NAME, NOTICES_URL, STORE } from '../shared/edition.ts';
 import { FANTASY_URL } from '../shared/links.ts';
 import { findLeague, openFantasy, readLeague } from './fantasy.ts';
 import type { ServerReady, ServerStart, ShellReply, ShellRequest } from './server.ts';
 
-app.setName('IPTV Player');
-const userData = join(app.getPath('appData'), 'IPTV Player'); // The uninstaller removes this same folder.
+app.setName(APP_NAME);
+// The uninstaller removes this same folder. The Store edition has its own, which Windows removes.
+const userData = join(app.getPath('appData'), STORE ? 'IPTV Player Store Edition' : 'IPTV Player');
 app.setPath('userData', userData);
 
 /** The key for saved logins, itself encrypted for the current Windows user (DPAPI). */
@@ -41,6 +43,7 @@ async function startServer(): Promise<ServerReady> {
     child.once('message', (ready: ServerReady) => {
       resolve(ready);
       child.on('message', async (request: ShellRequest) => {
+        if (STORE) return;
         const result = await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
         child.postMessage({ id: request.id, result } satisfies ShellReply);
       });
@@ -54,6 +57,7 @@ async function startServer(): Promise<ServerReady> {
       secret,
       dataDir: join(userData, 'data'),
       webDir: join(app.getAppPath(), 'dist'),
+      demoDir: join(app.getAppPath(), 'dev', 'fixtures'),
       cacheDir: join(userData, 'Code Cache', 'server'),
       allowPrivateHosts: process.env.ALLOW_PRIVATE_HOSTS === 'true',
       nflUrl: app.isPackaged ? undefined : process.env.NFL_URL,
@@ -65,7 +69,7 @@ async function startServer(): Promise<ServerReady> {
 let quitting = false;
 function fatal() {
   quitting = true;
-  dialog.showErrorBox('IPTV Player has to close', 'Its background service stopped. Open the app again. If this keeps happening, restart your PC.');
+  dialog.showErrorBox(`${APP_NAME} has to close`, 'Its background service stopped. Open the app again. If this keeps happening, restart your PC.');
   app.exit(1);
 }
 
@@ -80,7 +84,8 @@ function createWindow(): BrowserWindow {
     },
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === FANTASY_URL) openFantasy(window);
+    if (!STORE && url === FANTASY_URL) openFantasy(window);
+    if (url === NOTICES_URL) void shell.openPath(join(dirname(process.execPath), 'LICENSES.chromium.html'));
     return { action: 'deny' };
   });
   window.once('closed', () => app.quit());
@@ -90,7 +95,9 @@ function createWindow(): BrowserWindow {
 async function main() {
   await app.whenReady();
   Menu.setApplicationMenu(null);
-  session.defaultSession.setSpellCheckerEnabled(false); // Also stops the dictionary download.
+  // Without a language there is no dictionary, which would otherwise be downloaded from Google.
+  session.defaultSession.setSpellCheckerLanguages([]);
+  session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, allow) => allow(permission === 'fullscreen'));
 
   const window = createWindow();

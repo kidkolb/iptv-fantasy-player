@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { SideLineups } from '../components/SideLineups.tsx';
+import { STORE } from '../../../shared/edition.ts';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
 import { usePlayer } from './usePlayer.ts';
@@ -46,17 +47,18 @@ export function Player({ path, title }: { path: string; title: string }) {
   const { state, retry } = usePlayer(video, path, smooth);
   return (
     <>
-    <div className={`player ${awake ? 'awake' : ''}`} ref={box} onPointerMove={wake} onPointerDown={wake}>
+    <div className={`player ${awake || state.phase === 'buffering' || state.phase === 'retrying' ? 'awake' : ''}`} ref={box} onPointerMove={wake} onPointerDown={wake}>
       <video ref={video} controls controlsList={OWN_FULLSCREEN ? 'nofullscreen' : undefined} playsInline aria-label={title}
         onDoubleClick={OWN_FULLSCREEN ? toggle : undefined} />
-      <SideLineups />
-      <Scoreboard />
+      {!STORE && <SideLineups />}
+      {!STORE && <Scoreboard />}
       <div className="player-buttons">
-        {hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
-        {hasScores && (
+        {state.phase !== 'error' && <button type="button" title="Reconnect if the video freezes" onClick={retry}>Refresh</button>}
+        {!STORE && hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
+        {!STORE && hasScores && (
           <button type="button" aria-pressed={board} onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>
         )}
-        {hasScores && (
+        {!STORE && hasScores && (
           <button type="button" className="lineups-button" aria-pressed={lineups} onClick={() => saveFantasy.mutate({ lineups: !lineups })}>{lineups ? 'Hide lineups' : 'Show lineups'}</button>
         )}
         {OWN_FULLSCREEN && <button type="button" onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</button>}

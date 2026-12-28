@@ -17,5 +17,5 @@
     "types": ["node", "vite/client"]
   },
   "exclude": ["dev/fixtures"],
-  "include": ["server", "shared", "web", "tests", "dev", "vite.config.ts"]
+  "include": ["server", "shared", "web", "tests", "dev", "desktop", "vite.config.ts"]
 }

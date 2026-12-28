@@ -39,6 +39,9 @@ class BlockedAddress extends Error {
   code = 'EBLOCKED';
 }
 
+/** Reserved for the built-in demo. The .invalid ending can never be a real address. */
+export const DEMO_HOST = 'demo.invalid';
+
 const MAX_REDIRECTS = 5;
 const MAX_JSON_BYTES = 96 * 1024 * 1024;
 
@@ -53,9 +56,11 @@ export interface UpstreamResponse {
 export class Upstream {
   #agent: Agent;
   #allowPrivate: boolean;
+  #demo: (() => Promise<string>) | undefined;
 
-  constructor(opts: { allowPrivateHosts: boolean; timeoutMs: number }) {
+  constructor(opts: { allowPrivateHosts: boolean; timeoutMs: number; demo?: () => Promise<string> }) {
     this.#allowPrivate = opts.allowPrivateHosts;
+    this.#demo = opts.demo;
     const lookup: LookupFunction = (hostname, options, callback) => {
       dnsLookup(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
         if (err) return callback(err, '', 0);
@@ -87,7 +92,9 @@ export class Upstream {
     try {
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
         this.#check(url);
-        const res = await request(url, {
+        // Only this one name leads to the app's own demo server; its replies keep the public name.
+        const actual = this.#demo && url.host === DEMO_HOST ? new URL(url.pathname + url.search, await this.#demo()) : url;
+        const res = await request(actual, {
           dispatcher: this.#agent,
           signal: opts.signal,
           headers: { 'user-agent': 'iptv-player/0.1', 'accept-encoding': 'identity', ...opts.headers },
@@ -121,7 +128,7 @@ export class Upstream {
           return JSON.parse(text);
         } catch {
           throw new AppError(502, 'provider_bad_response',
-            'The provider sent a reply that is not valid Xtream data. Check the server address.');
+            'The provider sent a reply that is not valid playlist data. Check the server address.');
         }
       } catch (err) {
         const e = toAppError(err);

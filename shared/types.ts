@@ -15,6 +15,8 @@ export interface Account {
   id: string;
   name: string;
   serverUrl: string;
+  /** The built-in demo, which plays test videos from the app itself. */
+  demo: boolean;
   /** Masked, for example "jo•••". */
   usernameHint: string;
 }

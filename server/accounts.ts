@@ -3,7 +3,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Account } from '../shared/types.ts';
 import type { Sealer } from './crypto.ts';
 import { AppError, notFound } from './errors.ts';
+import { DEMO_HOST } from './upstream.ts';
 import type { Credentials } from './xtream.ts';
+
+/** The built-in demo provider. The name never resolves; Upstream answers for it. */
+export const DEMO: Credentials = { serverUrl: `http://${DEMO_HOST}`, username: 'demo', password: 'demo-pass' };
 
 interface Row { id: string; user_id: number; name: string; server_url: string; credentials: string; revision: number }
 
@@ -38,6 +42,7 @@ export class AccountStore {
       id: row.id,
       name: row.name,
       serverUrl: row.server_url,
+      demo: row.server_url === DEMO.serverUrl,
       usernameHint: `${this.#open(row)?.username.slice(0, 2) ?? ''}•••`,
     }));
   }

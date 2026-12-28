@@ -1,6 +1,6 @@
 {
   "name": "iptv-player",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,8 @@
     "check": "npm run typecheck && npm test && npm run build",
     "desktop:build": "npm run build && node desktop/build.ts",
     "desktop": "npm run desktop:build && electron .",
-    "dist:win": "npm run desktop:build && electron-builder --win --x64"
+    "dist:win": "npm run desktop:build && electron-builder --win --x64",
+    "dist:store": "node desktop/store.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -46,7 +47,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
-  "description": "Player for authorised IPTV subscriptions using an Xtream-compatible API",
+  "description": "Player for TV subscriptions you are authorised to use",
   "author": "Spencer Long Johnson Kolb",
   "main": "dist-desktop/main.cjs"
 }

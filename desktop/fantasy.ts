@@ -68,6 +68,7 @@ export function openFantasy(parent: BrowserWindow) {
   });
   fantasy = window;
   const contents = window.webContents;
+  contents.session.setSpellCheckerLanguages([]);
   contents.session.setSpellCheckerEnabled(false);
   contents.session.setPermissionRequestHandler((_wc, _permission, allow) => allow(false));
 

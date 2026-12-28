@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, useParams } from 'react-router';
+import { STORE } from '../../shared/edition.ts';
 import { useAccounts, useSession } from './api.ts';
 import { FantasyPopups } from './components/FantasyPopups.tsx';
 import { ErrorNotice, Loading } from './components/ui.tsx';
+import { About } from './pages/About.tsx';
 import { Accounts } from './pages/Accounts.tsx';
 import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
@@ -22,7 +24,7 @@ function Shell() {
     <>
       <Header />
       <Outlet />
-      <FantasyPopups />
+      {!STORE && <FantasyPopups />}
       <ScrollRestoration />
     </>
   );
@@ -55,7 +57,7 @@ function Header() {
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
-        <NavLink to="/fantasy">Fantasy</NavLink>
+        {!STORE && <NavLink to="/fantasy">Fantasy</NavLink>}
         <NavLink to="/accounts">Accounts</NavLink>
       </div>
     </header>
@@ -83,7 +85,8 @@ const router = createBrowserRouter([{
   children: [
     { path: '/', element: <Home /> },
     { path: '/accounts', element: <Accounts /> },
-    { path: '/fantasy', element: <Fantasy /> },
+    { path: '/about', element: <About /> },
+    ...(STORE ? [] : [{ path: '/fantasy', element: <Fantasy /> }]),
     {
       path: '/a/:accountId', element: <AccountScope />, children: [
         { index: true, element: <Navigate replace to="live" /> },
