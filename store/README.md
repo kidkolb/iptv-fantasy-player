@@ -60,6 +60,8 @@ You also need a **support email address** that you are happy to show publicly.
 | 11.2 Rights to content | Own icon and test videos; open-source licenses listed in the app |
 | 11.11.3 Mature content | Only reachable by signing in with an existing provider account |
 
+Every build is also run through Microsoft's Windows App Certification Kit. Version 1.0.0 passes. It notes one optional item, "Blocked executables", which comes from Electron itself; mention it only if a reviewer asks.
+
 **The Store edition has no ESPN features.** They use feeds ESPN has not documented for others, and the terms of its owner, Disney, forbid automated access without written permission. Offering that to the public could break 11.2. The build leaves the code out completely, and stops if any is left. Bringing it back would need written permission or a licensed sports data service.
 
 ## Know before you submit
