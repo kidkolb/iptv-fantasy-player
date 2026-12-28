@@ -223,7 +223,7 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video (home left, away right, with a Hide scores button), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 10 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
 
-**Linking an ESPN league** fills in both lineups and uses ESPN's own totals and the league's points per play (yardage bonuses are not included in the value shown for a single play, only in the totals).
+**Linking an ESPN league** fills in both lineups and uses ESPN's own team totals, with players scored live by the league's points (yardage bonuses are not included in the value shown for a single play, only in the totals).
 
 - *Desktop app:* **Link ESPN league** opens ESPN's site in its own window. Sign-in happens on ESPN's page, so the app never sees the password. Once a league page is open, the app reads that league with the same sign-in. The sign-in cookies stay in that window's separate store, in the app data folder that the uninstaller can remove, and are sent only to ESPN.
 - *Web app:* public leagues only, by address. It never asks for ESPN credentials or cookies.

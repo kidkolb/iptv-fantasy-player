@@ -118,6 +118,16 @@ describe('ESPN leagues', () => {
     assert.equal(matchup({}, '1'), null);
   });
 
+  it('treats missing or zero player points as unknown', () => {
+    const points = (e: object) => matchup({ ...league, scoringPeriodId: 16, seasonId: 2026, schedule: [
+      { matchupPeriodId: 3, home: { teamId: 2 }, away: { teamId: 1, rosterForCurrentScoringPeriod: { entries: [e] } } },
+    ] }, '1')!.away.players[0]!.official;
+    const zero = entry(10, 'Quinn Back', 1, 1, 0);
+    assert.equal(points(zero), null);
+    const stats = [{ statSourceId: 1, statSplitTypeId: 1, scoringPeriodId: 16, seasonId: 2026, appliedTotal: 9 }, { statSourceId: 0, statSplitTypeId: 1, scoringPeriodId: 16, seasonId: 2026, appliedTotal: 14.2 }];
+    assert.equal(points({ ...zero, playerPoolEntry: { ...zero.playerPoolEntry, player: { ...zero.playerPoolEntry.player, stats } } }), 14.2);
+  });
+
   it('recognises the visitor’s team by owner, then by the page they opened', () => {
     assert.equal(leagueInfo('5', league, '{def-2}', '1').mine, '2');
     assert.equal(leagueInfo('5', league, null, '1').mine, '1');
@@ -184,8 +194,8 @@ describe('fantasy API', () => {
       await call('PUT', '/api/fantasy', { league: { leagueId: '77', teamId: '1', name: found.name } });
       const linked = await read();
       assert.deepEqual([linked.home, linked.away, linked.note], [['Big Cats', 31.5], ['Aces', 22.25], null]);
-      // Play values follow the league (half a point per catch); totals and points are ESPN's.
-      assert.deepEqual(linked.players.map((p) => [p.id, p.points, p.calc]), [['11', 19.6, 19.6], ['dst-2', 17, 6], ['10', 21, 19]]);
+      // Totals are ESPN's. During the game, players are scored from live stats with the league's points.
+      assert.deepEqual(linked.players.map((p) => [p.id, p.points, p.calc]), [['11', 19.6, 19.6], ['dst-2', 6, 6], ['10', 19, 19]]);
       assert.match(paths.at(-1)!, /^\/seasons\/2026\/segments\/0\/leagues\/77\?.*scoringPeriodId=16$/);
 
       leagueStatus = 401;

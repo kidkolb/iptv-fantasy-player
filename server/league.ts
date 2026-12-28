@@ -38,7 +38,7 @@ export function leagueInfo(leagueId: string, league: Json, member: string | null
 const POSITIONS: Record<number, string> = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'D/ST' };
 const NOT_STARTING = new Set([20, 21]); // Bench and injured reserve.
 
-export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number })[] }
+export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null })[] }
 
 /** This week's matchup of one team, or null in a bye week or before the season. */
 export function matchup(league: Json, teamId: string): { home: LeagueSide; away: LeagueSide } | null {
@@ -46,6 +46,12 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
   const game = list(league?.schedule).find((g) =>
     g?.matchupPeriodId === period && [g?.home?.teamId, g?.away?.teamId].some((id) => String(id) === teamId));
   if (!game?.home || !game?.away) return null;
+  // ESPN often leaves a player's points at zero or out while the team totals are right, so zero means unknown.
+  const official = (entry: Json): number | null => {
+    const week = list(entry?.playerPoolEntry?.player?.stats).find((x) =>
+      x?.statSourceId === 0 && x?.statSplitTypeId === 1 && x?.scoringPeriodId === league.scoringPeriodId && x?.seasonId === league.seasonId);
+    return Number(week?.appliedTotal) || Number(entry?.playerPoolEntry?.appliedStatTotal) || null;
+  };
   const side = (s: Json): LeagueSide => {
     const roster = s.rosterForCurrentScoringPeriod;
     return {
@@ -59,7 +65,7 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
         if (!pos || !Number.isInteger(id)) return [];
         return [{
           id: id < 0 ? `dst-${-id - 16_000}` : String(id), name: String(p.fullName), pos, team: '',
-          teamId: String(p.proTeamId), official: Number(e.playerPoolEntry.appliedStatTotal ?? 0),
+          teamId: String(p.proTeamId), official: official(e),
         }];
       }),
     };

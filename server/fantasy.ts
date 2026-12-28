@@ -91,7 +91,7 @@ export class Fantasy {
       weights = leagueWeights(league);
     } else {
       const manual = (name: string, mine: boolean, players: FantasyPlayer[]): LeagueSide =>
-        ({ name, mine, total: 0, players: players.map((p) => ({ ...p, official: 0 })) });
+        ({ name, mine, total: 0, players: players.map((p) => ({ ...p, official: null })) });
       const you = manual('You', true, settings.mine);
       const them = manual('Opponent', false, settings.theirs);
       sides = settings.away ? { home: them, away: you } : { home: you, away: them };
@@ -107,20 +107,21 @@ export class Fantasy {
       };
     }).filter((g) => /^\d+$/.test(g.id));
 
-    const scored = new Map<string, Omit<PlayerScore, 'points'> & { team: string }>();
+    const scored = new Map<string, Omit<PlayerScore, 'points'> & { team: string; final: boolean }>();
     await Promise.all(games.map(async (g) => {
       const here = lineup.filter((p) => g.teams.has(p.teamId));
       if (!here.length) return;
       const summary = g.state === 'pre' ? null : await this.#get(`/summary?event=${g.id}`, g.state === 'in' ? LIVE : FINISHED);
       for (const p of here) {
         const stats = summary ? statsFor(p, summary) : {};
-        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, team: g.teams.get(p.teamId) || p.team });
+        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
       }
     }));
     const finish = (side: LeagueSide): FantasySide => {
       const players = side.players.map(({ official, ...p }) => {
-        const s = scored.get(p.id) ?? { stats: {}, calc: 0, game: '', team: p.team };
-        return { ...p, ...s, points: settings.league ? official : s.calc };
+        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, game: '', team: p.team, final: false };
+        // During a game the live stats are fresher; afterwards ESPN's figure includes bonuses and corrections.
+        return { ...p, ...s, points: final && official !== null ? official : s.calc };
       });
       return { name: side.name, mine: side.mine, players, total: round(settings.league ? side.total : players.reduce((n, p) => n + p.points, 0)) };
     };

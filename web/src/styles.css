@@ -143,9 +143,9 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .fantasy-popups { position: fixed; z-index: 10; top: 4.25rem; right: 1rem; width: min(23rem, calc(100vw - 2rem)); pointer-events: none; }
 .fantasy-card {
   display: grid; gap: 0.625rem; width: 100%; padding: 0.875rem 1rem; text-align: start; font-weight: 400; pointer-events: auto;
-  color: #e9f0ee; background: #0f1d22f2; border-color: #4d6b72; box-shadow: 0 8px 28px #0009; animation: pop 0.25s ease-out;
+  color: #e9f0ee; background: #0f1d22; border-color: #4d6b72; box-shadow: 0 8px 28px #0009; animation: pop 0.25s ease-out;
 }
-.fantasy-card:hover:not(:disabled) { background: #0f1d22; }
+.fantasy-card:hover:not(:disabled) { background: #172a31; }
 .play { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; padding-inline-start: 0.75rem; border-inline-start: 4px solid var(--accent-fill); }
 .play.theirs { border-color: #ff9c8c; }
 .play > span { grid-column: 1 / -1; color: #b9cbcb; font-size: 0.9375rem; }
