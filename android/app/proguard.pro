@@ -1,0 +1,1 @@
+-keepclassmembers class io.github.kidkolb.iptvplayer.Bridge { @android.webkit.JavascriptInterface <methods>; }

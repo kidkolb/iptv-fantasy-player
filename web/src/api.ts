@@ -17,7 +17,17 @@ export async function errorFrom(res: Response): Promise<ApiError> {
     : new ApiError('internal', 'The server could not be reached. Try again in a moment.');
 }
 
+type Local = (method: string, path: string, body: unknown) => Promise<unknown>;
+let local: Local | null = null;
+/** The TV app answers requests on the device; there is no server. */
+export const useLocal = (backend: Local) => { local = backend; };
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  if (local) {
+    return local(init.method ?? 'GET', path, init.body).catch((err: Partial<ApiError>) => {
+      throw err.code ? new ApiError(err.code, err.message!) : new ApiError('internal', 'Something went wrong in the app.');
+    }) as Promise<T>;
+  }
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {

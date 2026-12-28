@@ -1,0 +1,172 @@
+package io.github.kidkolb.iptvplayer;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import org.json.JSONObject;
+
+/** The app's one screen: video at the back, the app's pages see-through on top of it. */
+public final class MainActivity extends Activity {
+    /** Reserved by Google for pages inside an app. Every request to it is answered by Local. */
+    static final String HOST = "appassets.androidplatform.net";
+
+    private FrameLayout root;
+    private WebView web;
+    private Video video;
+    private EspnWindow espn;
+    private boolean slept;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
+        video = new Video(this, root, this::send);
+        openPages();
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void openPages() {
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.WEB_DEBUG);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true); // Only the app's own pages are ever loaded here.
+        s.setDomStorageEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setTextZoom(100);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        Local local = new Local(this);
+        web.addJavascriptInterface(new Bridge(this, new Vault(this)), "Tv");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return local.answer(request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !HOST.equals(request.getUrl().getHost());
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                video.stop(); // The TV ran short of memory. Start the pages again.
+                root.removeView(view);
+                view.destroy();
+                openPages();
+                return true;
+            }
+        });
+        root.addView(web, 1, new FrameLayout.LayoutParams(-1, -1));
+        web.requestFocus();
+        web.loadUrl("https://" + HOST + "/");
+    }
+
+    Video video() {
+        return video;
+    }
+
+    /** Hands an event to the pages. The argument is always JSON. */
+    void send(JSONObject event) {
+        if (web != null) web.evaluateJavascript("window.tvEvent&&tvEvent(" + event + ")", null);
+    }
+
+    private void send(String type, String key) {
+        try {
+            send(new JSONObject().put("type", type).putOpt("key", key));
+        } catch (org.json.JSONException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    void showKeyboard() {
+        web.requestFocus();
+        getSystemService(InputMethodManager.class).showSoftInput(web, 0);
+    }
+
+    void openEspn() {
+        if (espn == null) espn = new EspnWindow(this, root, () -> {
+            espn = null;
+            web.requestFocus();
+        });
+    }
+
+    private static String nameOf(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: return "up";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "left";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "right";
+            case KeyEvent.KEYCODE_DPAD_CENTER: return "ok";
+            case KeyEvent.KEYCODE_BACK: return "back";
+            case KeyEvent.KEYCODE_MENU: return "menu";
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return "playpause";
+            case KeyEvent.KEYCODE_MEDIA_PLAY: return "play";
+            case KeyEvent.KEYCODE_MEDIA_PAUSE: return "pause";
+            case KeyEvent.KEYCODE_MEDIA_REWIND: return "rewind";
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: return "forward";
+            case KeyEvent.KEYCODE_CHANNEL_UP: return "channelup";
+            case KeyEvent.KEYCODE_CHANNEL_DOWN: return "channeldown";
+            default: return null;
+        }
+    }
+
+    /** The on-screen keyboard sees keys before this, so typing is not disturbed. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (espn != null) return espn.key(event) || super.dispatchKeyEvent(event);
+        String key = nameOf(event.getKeyCode());
+        if (key == null) return super.dispatchKeyEvent(event);
+        boolean arrow = key.equals("up") || key.equals("down") || key.equals("left") || key.equals("right");
+        if (event.getAction() == KeyEvent.ACTION_DOWN && (arrow || event.getRepeatCount() == 0)) send("key", key);
+        return true;
+    }
+
+    void keepAwake(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Let go of the stream: it holds one of the subscription's connections.
+        slept = true;
+        video.stop();
+        send("sleep", null);
+        web.onPause();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!slept) return;
+        slept = false;
+        web.onResume();
+        send("wake", null);
+    }
+
+    @Override
+    protected void onDestroy() {
+        video.stop();
+        if (espn != null) espn.close();
+        web.destroy();
+        super.onDestroy();
+    }
+}

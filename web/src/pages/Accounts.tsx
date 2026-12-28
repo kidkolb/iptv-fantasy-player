@@ -5,6 +5,7 @@ import type { Account, AccountStatus, SessionInfo } from '../../../shared/types.
 import { api, setSession, useAccounts, useSession } from '../api.ts';
 import { Donate } from '../components/Donate.tsx';
 import { setGalaxy, useGalaxy } from '../galaxy.ts';
+import { TV } from '../tv/mode.ts';
 import { ErrorNotice, Loading } from '../components/ui.tsx';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -36,7 +37,7 @@ export function Accounts() {
       {none || adding
         ? <AccountForm onDone={none ? undefined : () => setAdding(false)} />
         : <button type="button" onClick={() => setAdding(true)}>Add account</button>}
-      {desktop && !demo && <TryDemo />}
+      {desktop && !TV && !demo && <TryDemo />}
       <Appearance />
       {!desktop && <SignInSettings />}
       {!none && <Donate />}
@@ -172,7 +173,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone?: () => vo
         </label>
       )}
       <small>
-        Your login is encrypted on this {desktop ? 'PC' : 'server'} and sent only to the address above. <Link to="/about">Privacy policy</Link>
+        Your login is encrypted on this {TV ? 'TV' : desktop ? 'PC' : 'server'} and sent only to the address above. <Link to="/about">Privacy policy</Link>
       </small>
       {save.isError && <p className="form-error" role="alert">{save.error.message}</p>}
       <div className="actions">

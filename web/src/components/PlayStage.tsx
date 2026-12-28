@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { TV } from '../tv/mode.ts';
 
 export type Scene = 'touchdown' | 'big';
 /** When the words and the score card come in, in seconds. */
@@ -17,7 +18,7 @@ export function PlayStage({ scene, toRight, mine }: Props) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = ref.current!;
     const ctx = canvas.getContext('2d')!;
-    const w = canvas.width = Math.min(1600, canvas.clientWidth);
+    const w = canvas.width = Math.min(TV ? 960 : 1600, canvas.clientWidth);
     const h = canvas.height = Math.round(w * canvas.clientHeight / Math.max(1, canvas.clientWidth));
     const colors = mine ? GOLD : CORAL;
     const play = scene === 'touchdown' ? touchdown(ctx, w, h, colors) : bigPlay(ctx, w, h, colors, toRight);

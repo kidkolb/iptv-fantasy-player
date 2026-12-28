@@ -1,12 +1,9 @@
-import { gunzipSync } from 'node:zlib';
-import type { DatabaseSync } from 'node:sqlite';
 import {
   allowedPoints, assignSlots, DEFAULT_SETTINGS, pointsFor, round, WEIGHTS,
   type FantasyPlayer, type FantasyScores, type FantasySettings, type FantasySide, type LeagueInfo, type PlayerScore, type Stat, type Stats,
 } from '../shared/fantasy.ts';
 import { AppError } from './errors.ts';
 import { leagueInfo, leaguePath, LEAGUES, leagueWeights, matchup, type LeagueAccess, type LeagueSide } from './league.ts';
-import { readAll, type Upstream } from './upstream.ts';
 
 // Live NFL stats from the feed behind ESPN's public scoreboard. It needs no login, but ESPN does not
 // document it, so every field is treated as optional and a failure only affects the fantasy screen.
@@ -25,30 +22,33 @@ const first = (v: unknown) => num(String(v ?? '').split(/[/-]/)[0]);
 const second = (v: unknown) => num(String(v ?? '').split(/[/-]/)[1]);
 const plain = (s: string) => s.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').toLowerCase();
 
+/** Where each user's settings are kept, as JSON. */
+export interface SettingsStore { load(userId: number): string | null; save(userId: number, data: string): void }
+export type Open = (url: string) => Promise<{ status: number; text: string }>;
+
 export class Fantasy {
-  #db: DatabaseSync;
-  #http: Upstream;
+  #store: SettingsStore;
+  #open: Open;
   #base: string;
   #leagues: LeagueAccess;
   #cache = new Map<string, { at: number; value?: Json; pending?: Promise<Json>; failed?: boolean }>();
 
-  constructor(db: DatabaseSync, http: Upstream, base = ESPN, leagues?: LeagueAccess) {
-    this.#leagues = leagues ?? { get: (path) => this.#open(LEAGUES + path) };
-    this.#db = db;
-    this.#http = http;
+  constructor(store: SettingsStore, open: Open, base = ESPN, leagues?: LeagueAccess) {
+    this.#leagues = leagues ?? { get: (path) => open(LEAGUES + path) };
+    this.#store = store;
+    this.#open = open;
     this.#base = base;
   }
 
   settings(userId: number): FantasySettings {
-    const row = this.#db.prepare('SELECT data FROM fantasy WHERE user_id = ?').get(userId) as { data: string } | undefined;
-    if (!row) return DEFAULT_SETTINGS;
-    const { seeThrough, ...saved } = JSON.parse(row.data); // 0.6 had a tick box instead of the slider.
+    const data = this.#store.load(userId);
+    if (!data) return DEFAULT_SETTINGS;
+    const { seeThrough, ...saved } = JSON.parse(data); // 0.6 had a tick box instead of the slider.
     return { ...DEFAULT_SETTINGS, ...(seeThrough && { opacity: 60 }), ...saved };
   }
 
   save(userId: number, change: Partial<FantasySettings>) {
-    const data = JSON.stringify({ ...this.settings(userId), ...change });
-    this.#db.prepare('INSERT INTO fantasy VALUES (?, ?) ON CONFLICT DO UPDATE SET data = excluded.data').run(userId, data);
+    this.#store.save(userId, JSON.stringify({ ...this.settings(userId), ...change }));
   }
 
   /** Looks a league up before linking it. Without an id, uses the one open in the ESPN window. */
@@ -200,13 +200,6 @@ export class Fantasy {
       },
     ).finally(() => { entry.pending = undefined; });
     return entry.pending;
-  }
-
-  async #open(url: string): Promise<{ status: number; text: string }> {
-    const res = await this.#http.open(new URL(url), { headers: { 'accept-encoding': 'gzip' }, signal: AbortSignal.timeout(15_000) });
-    const body = await readAll(res.body, 8 * 1024 * 1024);
-    const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(body, { maxOutputLength: 32 * 1024 * 1024 }) : body;
-    return { status: res.status, text: text.toString('utf8') };
   }
 
   async #fetch(path: string): Promise<Json> {

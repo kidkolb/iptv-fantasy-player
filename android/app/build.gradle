@@ -1,0 +1,60 @@
+plugins { id 'com.android.application' }
+
+// One version number for every edition of the app.
+def version = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (major, minor, patch) = version.tokenize('.')*.toInteger()
+
+android {
+    namespace 'io.github.kidkolb.iptvplayer'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.kidkolb.iptvplayer'
+        minSdk 25 // Fire OS 6.
+        targetSdk 34
+        versionCode major * 10000 + minor * 100 + patch
+        versionName version
+        // Lets the device test look inside the pages. Never set for a published build.
+        buildConfigField 'boolean', 'WEB_DEBUG', project.hasProperty('webDebug') ? 'true' : 'false'
+    }
+    signingConfigs {
+        release {
+            // Updates install over the old version only when the key is the same. See the README.
+            def key = System.getenv('TV_KEYSTORE')
+            if (key) {
+                storeFile file(key)
+                storeType 'PKCS12'
+                storePassword System.getenv('TV_KEYSTORE_PASSWORD')
+                keyAlias 'tv'
+                keyPassword System.getenv('TV_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig System.getenv('TV_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+    // `npm run tv:build` writes the pages here.
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('web')]
+}
+
+def web = tasks.register('copyWeb', Copy) {
+    from '../../dist-tv'
+    into layout.buildDirectory.dir('web/web')
+    doFirst { if (!file('../../dist-tv/tv.html').exists()) throw new GradleException('Run "npm run tv:build" first.') }
+}
+tasks.named('preBuild') { dependsOn web }
+
+dependencies {
+    def media3 = '1.11.2'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+}

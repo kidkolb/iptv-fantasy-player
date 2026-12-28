@@ -101,7 +101,7 @@ export function decodeEpgText(v: unknown): string {
   if (!s) return '';
   if (/^[A-Za-z0-9+/\s]+={0,2}$/.test(s) && s.replace(/\s/g, '').length % 4 === 0) {
     try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(s, 'base64'));
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
       if (!/[\x00-\x08\x0e-\x1f]/.test(text)) return text.trim();
     } catch { /* Not base64-encoded UTF-8: use as is. */ }
   }

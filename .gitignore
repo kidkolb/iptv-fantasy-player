@@ -6,3 +6,9 @@ data/
 .DS_Store
 dist-desktop/
 release/
+dist-tv/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.p12

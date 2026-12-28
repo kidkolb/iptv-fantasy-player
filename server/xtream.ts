@@ -27,8 +27,8 @@ const ACTIONS = {
 
 /** The only place that builds provider URLs. Uses the player_api.php actions common to Xtream panels. */
 export class Xtream {
-  #http: Upstream;
-  constructor(http: Upstream) {
+  #http: Pick<Upstream, 'json'>;
+  constructor(http: Pick<Upstream, 'json'>) {
     this.#http = http;
   }
 

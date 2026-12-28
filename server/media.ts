@@ -2,9 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import type { AccountStore } from './accounts.ts';
 import { requireUser } from './auth.ts';
 import type { Sealer } from './crypto.ts';
-import { AppError } from './errors.ts';
+import { AppError, statusError } from './errors.ts';
 import { rewritePlaylist } from './playlist.ts';
-import { readAll, statusError, type Upstream } from './upstream.ts';
+import { readAll, type Upstream } from './upstream.ts';
 
 const SIX_HOURS = 6 * 3_600_000;
 interface MediaClaims { u: string; a: string; r: number; e: number }

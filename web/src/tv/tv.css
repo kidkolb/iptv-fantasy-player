@@ -1,0 +1,44 @@
+/* Seen from a sofa and used with a remote. The page is laid out 1280 wide and scaled to the screen. */
+:root { font-size: 18px; color-scheme: dark; }
+body { min-height: 100vh; }
+html { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+:focus, :focus-visible { outline: 3px solid #ffd36b; outline-offset: 2px; }
+.top { padding-inline: 2rem; }
+.top a:focus { outline-offset: -6px; color: var(--text); border-radius: 14px; }
+.live { grid-template-columns: 17rem minmax(0, 1fr); height: calc(100vh - var(--header)); padding-inline: 1rem; }
+.live .stage { display: none; }
+.library .category-list { max-height: calc(100vh - var(--header)); }
+.channels .channel:focus, .category-list button:focus { outline-offset: -3px; background: var(--raised); border-radius: var(--radius); }
+.posters { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+.posters .star { display: none; }
+.posters a { transition: transform 0.15s; }
+.posters a:focus { transform: scale(1.06); outline: none; }
+.posters a:focus .art { box-shadow: 0 0 0 4px #ffd36b, 0 10px 40px rgb(100 110 255 / 0.5); }
+.sign-in { padding-top: 14vh; }
+
+/* The picture is behind the page, so while watching the page steps aside. */
+.tv-watching, .tv-watching body { background: transparent !important; overflow: hidden; }
+.tv-watching #root { visibility: hidden; }
+.tv-watching #root .sky { display: none; }
+.tv-player { position: fixed; inset: 0; z-index: 5; color: #fff; }
+.tv-player .side-lineups { inset: 3.25rem 0 0; }
+.tv-controls { position: absolute; z-index: 2; inset: auto 0 0; padding: 7rem 2.5rem 1.75rem; display: grid; gap: 0.875rem; background: linear-gradient(transparent, rgb(4 6 18 / 0.82) 40%, rgb(4 6 18 / 0.94)); transition: opacity 0.25s; }
+.tv-controls.away { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
+.tv-title { display: flex; align-items: end; justify-content: space-between; gap: 2rem; }
+.tv-title h2 { font-size: 1.75rem; }
+.tv-now { text-align: end; }
+.tv-controls .actions { align-items: center; }
+.tv-controls button, .tv-error button, .tv-controls .opacity { color: #fff; background: rgb(30 38 82 / 0.9); border-color: rgb(150 165 255 / 0.35); }
+.tv-controls .opacity { padding-inline: 0.875rem; border: 1px solid rgb(150 165 255 / 0.35); border-radius: var(--radius); }
+.tv-controls .opacity input { min-height: 0; width: 7rem; }
+.tv-controls button:focus, .tv-error button:focus, .tv-menu button:focus { background: #ffd36b; color: #1b1400; }
+.tv-progress { display: flex; align-items: center; gap: 1rem; font-variant-numeric: tabular-nums; }
+.tv-progress progress { flex: 1; height: 8px; }
+.tv-error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; text-align: center; background: #070a1a; }
+.tv-error p { max-width: 42ch; }
+
+.tv-menu { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(3 5 15 / 0.75); }
+.tv-menu > div { display: grid; gap: 0.25rem; width: 26rem; max-height: 80vh; overflow-y: auto; padding: 1rem; background: #10163a; border: 1px solid var(--line); border-radius: 14px; }
+.tv-menu button { text-align: start; background: none; border-color: transparent; }
+.tv-menu button[aria-pressed='true'] { border-color: var(--accent); }

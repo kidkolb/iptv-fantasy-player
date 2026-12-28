@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useGalaxy } from '../galaxy.ts';
+import { TV } from '../tv/mode.ts';
 
-const FRAME = 1000 / 30;
+const FRAME = 1000 / (TV ? 24 : 30); // TV processors are slow, so the sky is lighter there.
 const TINTS = ['255,255,255', '190,212,255', '255,226,190', '222,196,255'];
 
 /** A slow galaxy behind the whole app. It rests while a video plays, so playback gets the whole machine. */
@@ -22,7 +23,7 @@ function Sky() {
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => {
       const playing = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
-      const rest = playing || document.hidden || calm.matches;
+      const rest = playing || document.documentElement.classList.contains('tv-watching') || document.hidden || calm.matches;
       box.current?.classList.toggle('resting', rest);
       sky.run(!rest);
     };
@@ -149,11 +150,11 @@ function animateStars(canvas: HTMLCanvasElement) {
   g.fillRect(0, 0, 64, 64);
 
   const resize = () => {
-    const ratio = Math.min(devicePixelRatio, 1.5);
+    const ratio = TV ? 1 : Math.min(devicePixelRatio, 1.5);
     w = innerWidth; h = innerHeight;
     canvas.width = w * ratio; canvas.height = h * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    stars = Array.from({ length: Math.min(320, Math.round(w * h / 4_200)) }, () => {
+    stars = Array.from({ length: Math.min(TV ? 130 : 320, Math.round(w * h / 4_200)) }, () => {
       const depth = 0.15 + rnd() ** 2.2 * 0.85;
       return { x: rnd() * w, y: rnd() * h, depth, size: 0.5 + depth * 1.5, tint: TINTS[Math.floor(rnd() * TINTS.length)]!, phase: rnd() * 7, pace: 0.5 + rnd() * 1.6, bright: depth > 0.72 };
     });

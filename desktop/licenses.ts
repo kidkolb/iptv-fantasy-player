@@ -4,7 +4,18 @@ import { join } from 'node:path';
 
 const WEB = ['react', 'react-dom', 'react-router', '@tanstack/react-query', 'hls.js', 'mpegts.js', '@fontsource-variable/archivo'];
 
-export function licenses(root = '.'): string {
+const TV_LIBRARIES = `AndroidX Media3 (Apache-2.0)
+Copyright The Android Open Source Project
+
+AndroidX libraries (Apache-2.0)
+Copyright The Android Open Source Project
+
+Guava (Apache-2.0)
+Copyright The Guava Authors
+
+`;
+
+export function licenses(root = '.', app: 'server' | 'tv' = 'server'): string {
   const modules = join(root, 'node_modules');
   const read = (dir: string) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   const seen = new Map<string, string>();
@@ -23,6 +34,7 @@ export function licenses(root = '.'): string {
     seen.set(id, `${id} (${pkg.license ?? 'see below'})\n\n${body}`);
     for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
   };
-  for (const name of [...Object.keys(read(root).dependencies), ...WEB]) visit(name, root);
-  return [...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text).join(`\n\n${'-'.repeat(72)}\n\n`) + '\n';
+  for (const name of [...(app === 'tv' ? [] : Object.keys(read(root).dependencies)), ...WEB]) visit(name, root);
+  const native = app === 'tv' ? TV_LIBRARIES + readFileSync(join(root, 'android/APACHE-2.0.txt'), 'utf8') + `\n\n${'-'.repeat(72)}\n\n` : '';
+  return native + [...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text).join(`\n\n${'-'.repeat(72)}\n\n`) + '\n';
 }

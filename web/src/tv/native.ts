@@ -1,0 +1,45 @@
+// The Android side of the TV app (android/.../Bridge.java). Everything here is on the device.
+
+export interface PlayRequest {
+  id: number; url: string; type: 'hls' | 'mpegts' | 'file'; live: boolean;
+  /** Milliseconds. */
+  start: number; startBuffer: number; rebuffer: number;
+}
+
+export interface Native {
+  /** Saved app data, encrypted on the device by the Android side. Empty the first time. */
+  load(): string;
+  save(data: string): void;
+  play(request: string): void;
+  stop(): void;
+  pause(paused: boolean): void;
+  seek(ms: number): void;
+  speed(rate: number): void;
+  keyboard(): void;
+  /** Opens ESPN's own site over the app. */
+  espn(): void;
+  /** The league last opened there, as JSON, or an empty string. */
+  espnFound(): string;
+  exit(): void;
+}
+
+export interface PlayerEvent {
+  type: 'player'; id: number;
+  state: 'buffering' | 'ready' | 'ended' | 'error';
+  playing: boolean; position: number; duration: number; ahead: number;
+  /** With an error: what went wrong, and the provider's HTTP status if it sent one. */
+  code?: 'http' | 'timeout' | 'network' | 'format' | 'unsupported'; status?: number;
+}
+export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'playpause' | 'play' | 'pause' | 'rewind' | 'forward' | 'channelup' | 'channeldown' | 'menu';
+export type TvEvent = PlayerEvent | { type: 'key'; key: Key } | { type: 'sleep' } | { type: 'wake' };
+
+declare global {
+  interface Window { Tv: Native; tvEvent: (e: TvEvent) => void }
+}
+
+const listeners = new Set<(e: TvEvent) => void>();
+window.tvEvent = (e) => [...listeners].forEach((l) => l(e));
+export function onTv(listener: (e: TvEvent) => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}

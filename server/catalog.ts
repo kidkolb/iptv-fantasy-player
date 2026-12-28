@@ -36,15 +36,19 @@ function filterItems(items: CatalogItem[], f: { q?: string; category?: string })
     (!f.category || i.categoryIds.includes(f.category)) && words.every((w) => i.search.includes(w)));
 }
 
+type Links = Pick<MediaLinks, 'image' | 'media'>;
+type Hidden = Pick<HiddenStore, 'get' | 'set' | 'forget'>;
+type Favorites = Pick<FavoriteStore, 'get' | 'set' | 'forget'>;
+
 /** Browsing: joins the provider client, the cache and link sealing. */
 export class Catalog {
   #xtream: Xtream;
   #cache: Cache;
-  #links: MediaLinks;
-  #hidden: HiddenStore;
-  #favorites: FavoriteStore;
+  #links: Links;
+  #hidden: Hidden;
+  #favorites: Favorites;
 
-  constructor(xtream: Xtream, cache: Cache, links: MediaLinks, hidden: HiddenStore, favorites: FavoriteStore) {
+  constructor(xtream: Xtream, cache: Cache, links: Links, hidden: Hidden, favorites: Favorites) {
     this.#favorites = favorites;
     this.#hidden = hidden;
     this.#xtream = xtream;

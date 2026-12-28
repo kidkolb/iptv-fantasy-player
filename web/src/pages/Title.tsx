@@ -25,7 +25,7 @@ export function Movie() {
   return (
     <main className="page title">
       <Back label="Movies" />
-      {playing && <Player path={`/accounts/${accountId}/play/movie/${m.id}?ext=${m.ext}`} title={m.name} />}
+      {playing && <Player path={`/accounts/${accountId}/play/movie/${m.id}?ext=${m.ext}`} title={m.name} onClose={() => setPlaying(false)} />}
       <Summary item={m}>
         <div className="actions">
           {!playing && <button type="button" className="primary" onClick={() => setPlaying(true)}>Play</button>}
@@ -55,7 +55,7 @@ export function Series() {
       <Back label="Series" />
       {playing && (
         <>
-          <Player path={`/accounts/${accountId}/play/episode/${playing.id}?ext=${playing.ext}`} title={playing.title} />
+          <Player path={`/accounts/${accountId}/play/episode/${playing.id}?ext=${playing.ext}`} title={playing.title} onClose={() => setPlaying(null)} />
           <h2>{playing.title}</h2>
         </>
       )}

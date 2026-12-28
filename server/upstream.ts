@@ -3,7 +3,7 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 import type { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Agent, request } from 'undici';
-import { AppError } from './errors.ts';
+import { AppError, statusError } from './errors.ts';
 
 // All outbound HTTP goes through this file. Provider addresses, redirects, artwork links and
 // playlist entries are untrusted input, so every connection is checked against private ranges
@@ -159,17 +159,6 @@ export async function readAll(body: Readable, maxBytes: number): Promise<Buffer>
     throw toAppError(err);
   }
   return Buffer.concat(chunks);
-}
-
-/** Maps a non-success provider status to a user-facing error. */
-export function statusError(status: number): AppError {
-  if (status === 401) return new AppError(502, 'provider_auth', 'The provider rejected this login.');
-  if (status === 404) return new AppError(404, 'provider_not_found', 'The provider does not have this item right now.');
-  if (status >= 500 && status < 600) {
-    return new AppError(502, 'provider_unreachable', `The provider had a server error (${status}).`);
-  }
-  return new AppError(502, 'provider_refused',
-    `The provider refused the request (${status}). The subscription may have expired, or its connection limit may be in use.`);
 }
 
 /** Never copies the original message: it can contain the provider address. */

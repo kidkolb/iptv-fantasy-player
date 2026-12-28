@@ -1,19 +1,19 @@
-# Builds the Windows installer, checks it on Windows, and publishes it under Releases.
+# Builds and tests the Windows and Fire TV apps, and publishes them under Releases.
 # Runs when package.json changes on main (for example a new version), or by hand from the Actions tab.
-name: Windows release
+name: Release
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: [package.json, .github/workflows/windows-release.yml]
+    branches: [main, 'test/**'] # Test branches are built and tested, never published.
+    paths: [package.json, 'android/**', 'web/src/tv/**', .github/workflows/windows-release.yml]
 
 permissions:
-  contents: write # To create the release.
+  contents: read
 
-concurrency: windows-release
+concurrency: release-${{ github.ref }}
 
 jobs:
-  release:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -26,23 +26,103 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist:win
-
       - name: Install, open and uninstall the app
         shell: pwsh
         run: ./desktop/smoke-test.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release/IPTV-Player-Setup-*.exe
+          if-no-files-found: error
 
-      - name: Publish
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
+  fire-tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: system-images;android-31;android-tv;x86
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run tv:build
+
+      - name: Build a copy that can be tested
+        working-directory: android
         run: |
-          $version = (Get-Content package.json | ConvertFrom-Json).version
-          $file = "release/IPTV-Player-Setup-$version.exe"
-          $existing = gh release list --json tagName --jq '.[].tagName'
-          if ($existing -contains "v$version") {
-            Write-Host "v$version is already released. Raise the version in package.json to publish a new one."
+          ./gradlew --no-daemon assembleRelease -PwebDebug
+          cp app/build/outputs/apk/release/app-release.apk /tmp/test.apk
+
+      - name: Use it on an Android TV emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          tools=$ANDROID_HOME/cmdline-tools/latest/bin
+          export ANDROID_AVD_HOME=$HOME/avd # The tools disagree about the default.
+          mkdir -p $ANDROID_AVD_HOME
+          (yes 2> /dev/null || true) | $tools/sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | $tools/avdmanager create avd -n tv -k "$IMAGE" -d tv_1080p
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          $ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/emulator.log 2>&1 &
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat /tmp/emulator.log; exit 1; }
+          node android/device-test.ts /tmp/test.apk || { adb logcat -d | grep -iE "iptvplayer|chromium|exoplayer|AndroidRuntime" | tail -80; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-screens
+          path: android/build/shots
+
+      - name: Build the app to publish
+        working-directory: android
+        env:
+          KEY: ${{ secrets.TV_KEYSTORE }}
+          TV_KEYSTORE_PASSWORD: iptv-player # The file itself is the secret.
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/tv.p12"
+            export TV_KEYSTORE="$RUNNER_TEMP/tv.p12"
+          else
+            echo "::warning::No TV_KEYSTORE secret. This APK gets a throwaway key, so the next one cannot install over it."
+          fi
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../IPTV-Player-FireTV.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../IPTV-Player-FireTV.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fire-tv
+          path: IPTV-Player-FireTV.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, fire-tv]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # To create the release.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: fire-tv, path: out }
+      - run: |
+          version=$(jq -r .version package.json)
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released. Raise the version in package.json to publish a new one."
             exit 0
-          }
-          $notes = "Download **IPTV-Player-Setup-$version.exe** below and double-click it. Nothing to type and no administrator rights needed.`n`nIf Windows shows ""Windows protected your PC"", choose **More info**, then **Run anyway**. It appears because the installer is not signed."
-          gh release create "v$version" $file --target $env:GITHUB_SHA --title "IPTV Player $version" --notes $notes
-          exit $LASTEXITCODE
+          fi
+          cat > notes.md <<NOTES
+          **Windows:** download **IPTV-Player-Setup-$version.exe** below and double-click it. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. It appears because the installer is not signed.
+
+          **Fire TV:** in the Downloader app, enter
+          \`github.com/$GH_REPO/releases/latest/download/IPTV-Player-FireTV.apk\`
+          NOTES
+          gh release create "v$version" out/* --target "$GITHUB_SHA" --title "IPTV Player $version" --notes-file notes.md

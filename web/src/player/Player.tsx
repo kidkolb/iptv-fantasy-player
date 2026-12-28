@@ -36,7 +36,7 @@ function useFullscreen() {
   return { box, full, awake, wake, toggle };
 }
 
-export function Player({ path, title }: { path: string; title: string }) {
+export function Player({ path, title }: { path: string; title: string; onClose?: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [smooth, setSmooth] = useState(loadSmooth);
   const { box, full, awake, wake, toggle } = useFullscreen();

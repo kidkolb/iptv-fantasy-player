@@ -47,7 +47,9 @@ server/             Fastify server, shared by web and desktop
   upstream.ts       guarded HTTP      media.ts     relay and sealed links
 web/src/            React app, shared by web and desktop
 desktop/            Electron shell, installer and uninstaller script
-dev/                mock provider with synthetic video
+android/            Fire TV shell: player, storage, networking
+web/src/tv/         remote control, player screen and local backend for Fire TV
+dev/                mock provider with synthetic video, TV preview
 tests/              server, unit and retry-logic tests
 ```
 
@@ -168,6 +170,33 @@ For scripted removal, run `"%LOCALAPPDATA%\Programs\IPTV Player\Uninstall IPTV P
 - There is no sign-in screen; your Windows account protects it. The window gets a fresh private session at each start, and other programs that try the local port are refused.
 - The encryption key is generated on first start and protected by Windows for your user account. Copying the data folder to another PC does not carry the logins over.
 - For a provider on your own network, start the app with the environment variable `ALLOW_PRIVATE_HOSTS=true`.
+
+## Fire TV app
+
+For Fire TVs and sticks that run Fire OS 6 or later (Android). Newer devices with Vega OS cannot install APKs.
+
+**Install:** on the TV, allow the Downloader app to install unknown apps (Settings → My Fire TV → Developer options), then enter this address in Downloader:
+
+```
+github.com/kidkolb/iptv-fantasy-player/releases/latest/download/IPTV-Player-FireTV.apk
+```
+
+To update, do the same again. Removing the app deletes its data.
+
+**Remote:** the arrows move and OK selects. While watching live TV, up and down change channel, OK shows the controls and Back returns to the list. In films, left and right skip 10 seconds.
+
+**How it differs:** there is no server. `web/src/tv/local.ts` runs the same provider and scoring code on the TV, and `android/` supplies encrypted storage, network access and Android's Media3 player, which uses the TV's own decoders. Logins are encrypted with a key held in Android's key store.
+
+**Build it:** needs the Android SDK and Java 17 or later.
+
+```bash
+npm run tv:build
+cd android && ./gradlew assembleRelease
+```
+
+`node dev/tv-preview.ts` shows the TV pages in a desktop browser, without video. `android/device-test.ts` uses the app on an emulator or device.
+
+**Signing:** Android installs an update only if it is signed with the same key as before. Releases use the PKCS12 file (alias `tv`, password `iptv-player`) stored, as base64, in the repository secret `TV_KEYSTORE`. Keep a copy of it, and never commit it.
 
 ## Try it with the mock provider
 

@@ -3,6 +3,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { APP_VERSION, NOTICES_URL } from '../../../shared/edition.ts';
 import { Donate } from '../components/Donate.tsx';
 import { useSession } from '../api.ts';
+import { TV } from '../tv/mode.ts';
 import privacy from '../legal/privacy.md?raw';
 import terms from '../legal/terms.md?raw';
 
@@ -32,7 +33,7 @@ export function About() {
           <summary>Show licenses</summary>
           {licenses.isError ? <p role="alert">{licenses.error.message}</p> : <pre tabIndex={0}>{licenses.data ?? 'Loading…'}</pre>}
         </details>
-        {desktop && <button type="button" onClick={() => window.open(NOTICES_URL)}>Browser engine licenses</button>}
+        {desktop && !TV && <button type="button" onClick={() => window.open(NOTICES_URL)}>Browser engine licenses</button>}
       </section>
     </main>
   );

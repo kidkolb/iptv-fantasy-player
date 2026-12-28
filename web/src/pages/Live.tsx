@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Item } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Guide } from '../components/Guide.tsx';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
 import { Player } from '../player/Player.tsx';
+import { TV } from '../tv/mode.ts';
 import { FAVORITES, useCatalog } from '../useCatalog.ts';
 
 export function Live() {
@@ -47,6 +48,7 @@ export function Live() {
               {c.list.map((ch) => (
                 <li key={ch.id} className="starred-row">
                   <Link to={hrefFor(ch.id)} className="channel" aria-current={ch.id === channelId ? 'true' : undefined}
+                    replace={TV && channelId !== null}
                     onClick={() => window.scrollTo({ top: 0 })}>
                     <span className="number">{ch.number}</span>
                     <Art src={ch.image} name={ch.name} className="logo" />
@@ -69,6 +71,7 @@ export function Live() {
 }
 
 function Stage({ accountId, channelId }: { accountId: string; channelId: string }) {
+  const navigate = useNavigate();
   const channel = useQuery({
     queryKey: ['item', accountId, 'live', channelId],
     queryFn: ({ signal }) => api<Item>(`/accounts/${accountId}/items/live/${channelId}`, { signal }),
@@ -77,7 +80,7 @@ function Stage({ accountId, channelId }: { accountId: string; channelId: string 
   if (channel.isError) return <ErrorNotice error={channel.error} retry={() => void channel.refetch()} />;
   return (
     <>
-      <Player path={`/accounts/${accountId}/play/live/${channelId}`} title={name} />
+      <Player path={`/accounts/${accountId}/play/live/${channelId}`} title={name} onClose={() => navigate(-1)} />
       <div className="stage-info">
         <div className="stage-title">
           <h2>{name}</h2>

@@ -15,6 +15,7 @@ import type { Config } from './config.ts';
 import { Sealer } from './crypto.ts';
 import { openDb } from './db.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
+import { fantasyStore, opener } from './fantasy-store.ts';
 import { Fantasy } from './fantasy.ts';
 import type { LeagueAccess } from './league.ts';
 import { FavoriteStore } from './favorites.ts';
@@ -317,7 +318,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
   });
 
-  registerFantasy(app, new Fantasy(db, http, opts.nflUrl, opts.leagues));
+  registerFantasy(app, new Fantasy(fantasyStore(db), opener(http), opts.nflUrl, opts.leagues));
   registerMedia(app, http, links, accounts);
 
   // ---- Web app ----
