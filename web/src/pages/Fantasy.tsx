@@ -72,11 +72,15 @@ export function Fantasy() {
           <input type="checkbox" checked={s.board} onChange={(e) => set({ board: e.target.checked })} />
           Show the scoreboard over the video
         </label>
+        <label className="check">
+          <input type="checkbox" checked={s.lineups} onChange={(e) => set({ lineups: e.target.checked })} />
+          Show both lineups down the sides of the video
+        </label>
         <div className="board-setting">
           <div className="board-preview" aria-hidden="true">
             <Bar home={{ ...sides[0], total: home?.total ?? 0 }} away={{ ...sides[1], total: away?.total ?? 0 }} opacity={s.opacity} />
           </div>
-          <OpacitySlider label="Scoreboard opacity" />
+          <OpacitySlider label="Opacity on screen" />
         </div>
         <label className="check">
           <input type="checkbox" checked={s.popups} onChange={(e) => set({ popups: e.target.checked })} />

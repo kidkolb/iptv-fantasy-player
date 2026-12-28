@@ -12,7 +12,9 @@ export interface FantasySettings {
   delay: number;
   /** The scoreboard over the video. */
   board: boolean;
-  /** Of the scoreboard's background, in percent. */
+  /** Both lineups down the sides of the video. */
+  lineups: boolean;
+  /** Of the background of the scoreboard and lineups, in percent. */
   opacity: number;
   /** Without a linked league: whether the user is the away team. */
   away: boolean;
@@ -28,7 +30,7 @@ export interface LeagueInfo {
   mine: string | null;
 }
 
-export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, opacity: 100, away: false, league: null };
+export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, away: false, league: null };
 
 /** ESPN's default full-PPR values. `allowed` already holds points, worked out from the tiers below. */
 export const WEIGHTS = {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
+import { SideLineups } from '../components/SideLineups.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
 import { usePlayer } from './usePlayer.ts';
@@ -39,7 +40,7 @@ export function Player({ path, title }: { path: string; title: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [smooth, setSmooth] = useState(loadSmooth);
   const { box, full, awake, wake, toggle } = useFullscreen();
-  const board = useFantasy().data?.board ?? false;
+  const { board = false, lineups = false } = useFantasy().data ?? {};
   const hasScores = useShownScores()?.home != null;
   const saveFantasy = useSaveFantasy();
   const { state, retry } = usePlayer(video, path, smooth);
@@ -48,11 +49,15 @@ export function Player({ path, title }: { path: string; title: string }) {
     <div className={`player ${awake ? 'awake' : ''}`} ref={box} onPointerMove={wake} onPointerDown={wake}>
       <video ref={video} controls controlsList={OWN_FULLSCREEN ? 'nofullscreen' : undefined} playsInline aria-label={title}
         onDoubleClick={OWN_FULLSCREEN ? toggle : undefined} />
+      <SideLineups />
       <Scoreboard />
       <div className="player-buttons">
-        {hasScores && board && <OpacitySlider label="Opacity" />}
+        {hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
         {hasScores && (
           <button type="button" aria-pressed={board} onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>
+        )}
+        {hasScores && (
+          <button type="button" className="lineups-button" aria-pressed={lineups} onClick={() => saveFantasy.mutate({ lineups: !lineups })}>{lineups ? 'Hide lineups' : 'Show lineups'}</button>
         )}
         {OWN_FULLSCREEN && <button type="button" onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</button>}
       </div>
