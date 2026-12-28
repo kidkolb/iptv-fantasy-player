@@ -117,8 +117,10 @@ try {
 
   check('one stream is open', await streams() === 1, await streams());
   shell('input keyevent 3'); // Home: the stream has to be let go, then come back.
-  await sleep(2000);
-  check('stream is let go in the background', await streams() === 0, await streams());
+  // Android tells an app that it left the screen once the next one has settled, up to 10 s later.
+  let took = 0;
+  while (took < 12 && await streams() > 0) { await sleep(500); took += 0.5; }
+  check('stream is let go in the background', took < 12, `after ${took} s`);
   await sleep(6000);
   check('stream stays let go', await streams() === 0, await streams());
   await page('window.seen.length = 0');
