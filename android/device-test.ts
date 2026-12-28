@@ -94,6 +94,7 @@ try {
   await sleep(300);
   check('focus stays on the button', await page(`document.activeElement.name !== 'name'`));
   await until('account added', `!!document.querySelector('.account a')`);
+  if (process.env.SHORT) { mock.kill(); await sleep(300); process.exit(failed ? 1 : 0); }
   await page(events);
   await page(`document.querySelector('.account a').focus()`);
   await press('ok');

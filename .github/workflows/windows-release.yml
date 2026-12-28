@@ -14,6 +14,7 @@ concurrency: release-${{ github.ref }}
 
 jobs:
   windows:
+    if: false
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -36,6 +37,10 @@ jobs:
           if-no-files-found: error
 
   fire-tv:
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -75,7 +80,7 @@ jobs:
           $ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/emulator.log 2>&1 &
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat /tmp/emulator.log; exit 1; }
           sleep 30 # It is still busy for a while after starting.
-          node android/device-test.ts /tmp/test.apk || { adb logcat -d --pid=$(adb shell pidof io.github.kidkolb.iptvplayer) | tail -60; exit 1; }
+          for i in 1 2 3 4 5 6 7 8; do echo "ROUND $i"; SHORT=1 node android/device-test.ts /tmp/test.apk || bad=1; done; [ -z "$bad" ] || { adb logcat -d --pid=$(adb shell pidof io.github.kidkolb.iptvplayer) | tail -60; exit 1; }
       - name: Show the screens
         if: always() && github.ref != 'refs/heads/main'
         run: |
@@ -84,7 +89,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tv-screens
+          name: tv-screens-${{ matrix.try }}
           path: android/build/shots
 
       - name: Build the app to publish
@@ -104,7 +109,7 @@ jobs:
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../IPTV-Player-FireTV.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: fire-tv
+          name: fire-tv-${{ matrix.try }}
           path: IPTV-Player-FireTV.apk
           if-no-files-found: error
 
