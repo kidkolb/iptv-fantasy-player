@@ -7,7 +7,6 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { FantasySettings } from '../shared/fantasy.ts';
 import type { ApiErrorBody, HideRequest, HideResult, Kind, PlayKind } from '../shared/types.ts';
-import { STORE } from '../shared/edition.ts';
 import { AccountStore, DEMO } from './accounts.ts';
 import { registerAuth, requireUser } from './auth.ts';
 import { Cache } from './cache.ts';
@@ -318,7 +317,8 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
   });
 
-  if (!STORE) registerFantasy(app, new Fantasy(db, http, opts.nflUrl, opts.leagues));
+  // Written out, so the bundler can see it and drop the ESPN code from the Store edition.
+  if (process.env.STORE_EDITION !== '1') registerFantasy(app, new Fantasy(db, http, opts.nflUrl, opts.leagues));
   registerMedia(app, http, links, accounts);
 
   // ---- Web app ----

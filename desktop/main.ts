@@ -43,8 +43,8 @@ async function startServer(): Promise<ServerReady> {
     child.once('message', (ready: ServerReady) => {
       resolve(ready);
       child.on('message', async (request: ShellRequest) => {
-        if (STORE) return;
-        const result = await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
+        const result = process.env.STORE_EDITION === '1' ? null
+          : await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
         child.postMessage({ id: request.id, result } satisfies ShellReply);
       });
     });
@@ -84,7 +84,8 @@ function createWindow(): BrowserWindow {
     },
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (!STORE && url === FANTASY_URL) openFantasy(window);
+    // Written out, so the bundler can see it and drop the ESPN code from the Store edition.
+    if (process.env.STORE_EDITION !== '1' && url === FANTASY_URL) openFantasy(window);
     if (url === NOTICES_URL) void shell.openPath(join(dirname(process.execPath), 'LICENSES.chromium.html'));
     return { action: 'deny' };
   });
