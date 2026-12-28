@@ -13,6 +13,12 @@ Copyright The Android Open Source Project
 Guava (Apache-2.0)
 Copyright The Guava Authors
 
+OkHttp and Okio (Apache-2.0)
+Copyright Square, Inc.
+
+Kotlin standard library (Apache-2.0)
+Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+
 `;
 
 export function licenses(root = '.', app: 'server' | 'tv' = 'server'): string {

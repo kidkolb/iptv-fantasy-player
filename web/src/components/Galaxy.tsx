@@ -19,11 +19,12 @@ function Sky() {
   useEffect(() => {
     paintClouds(clouds.current!);
     paintSpiral(spiral.current!);
-    const sky = animateStars(stars.current!);
+    let tooSlow = false;
+    const sky = animateStars(stars.current!, () => { tooSlow = true; update(); });
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => {
       const playing = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
-      const rest = playing || document.documentElement.classList.contains('tv-watching') || document.hidden || calm.matches;
+      const rest = playing || document.documentElement.classList.contains('tv-watching') || document.hidden || calm.matches || tooSlow;
       box.current?.classList.toggle('resting', rest);
       sky.run(!rest);
     };
@@ -128,7 +129,7 @@ function paintSpiral(canvas: HTMLCanvasElement) {
 interface Star { x: number; y: number; depth: number; size: number; tint: string; phase: number; pace: number; bright: boolean }
 
 /** Drifting, twinkling stars at different depths, with a shooting star now and then. */
-function animateStars(canvas: HTMLCanvasElement) {
+function animateStars(canvas: HTMLCanvasElement, slow: () => void) {
   const ctx = canvas.getContext('2d')!;
   const rnd = random(23);
   let w = 0, h = 0, stars: Star[] = [];
@@ -213,7 +214,11 @@ function animateStars(canvas: HTMLCanvasElement) {
     }
   }
 
+  let frames = 0, first = 0;
   const loop = (now: number) => {
+    // On a TV that cannot keep up, the sky holds still so that the remote stays quick.
+    if (TV && ++frames === 1) first = now;
+    if (TV && frames === 40 && (now - first) / 39 > 45) return slow();
     frame = requestAnimationFrame(loop);
     if (now - last < FRAME - 2) return;
     draw(Math.min(0.1, (now - last) / 1000));
@@ -225,7 +230,7 @@ function animateStars(canvas: HTMLCanvasElement) {
   resize();
   const run = (on: boolean) => {
     if (on === (frame !== 0)) return;
-    if (on) { last = performance.now(); frame = requestAnimationFrame(loop); }
+    if (on) { frames = 0; last = performance.now(); frame = requestAnimationFrame(loop); }
     else { cancelAnimationFrame(frame); frame = 0; }
   };
   return { run, stop: () => { run(false); removeEventListener('resize', resize); removeEventListener('pointermove', move); } };

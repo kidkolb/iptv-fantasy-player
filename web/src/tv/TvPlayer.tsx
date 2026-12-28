@@ -39,6 +39,7 @@ function usePlayback(path: string, smooth: boolean) {
   useEffect(() => {
     if (resume.current.path !== path) resume.current = { path, at: 0 };
     let over = false;
+    let asleep = false;
     let id = 0;
     let playback: Playback | null = null;
     let attempt = 1;
@@ -53,7 +54,7 @@ function usePlayback(path: string, smooth: boolean) {
       watchdog = setTimeout(() => fail({ code: 'provider_timeout', message: 'The stream stopped responding.' }), STALL_TIMEOUT);
     };
     function fail(f: Failure) {
-      if (over) return;
+      if (over || asleep) return;
       clearTimeout(watchdog);
       window.Tv.stop();
       id = 0;
@@ -70,7 +71,7 @@ function usePlayback(path: string, smooth: boolean) {
     async function start() {
       try {
         playback ??= await api<Playback>(path);
-        if (over) return;
+        if (over || asleep) return;
         const s = playback.sources[source]!;
         id = nextId++;
         speed = 1;
@@ -84,7 +85,14 @@ function usePlayback(path: string, smooth: boolean) {
       }
     }
     const off = onTv((e) => {
-      if (e.type === 'wake') return retry(); // The stream was let go when the TV went to another app.
+      if (e.type === 'sleep') { // Another app is in front: the stream is let go, and must not be asked for again.
+        id = 0;
+        asleep = true;
+        clearTimeout(watchdog);
+        clearTimeout(pending);
+        return;
+      }
+      if (e.type === 'wake') return retry();
       if (e.type !== 'player' || e.id !== id || !id) return;
       const live = playback?.live ?? true;
       if (e.state === 'error') return fail(failure(e));
@@ -108,7 +116,7 @@ function usePlayback(path: string, smooth: boolean) {
         if (next !== speed) window.Tv.speed(speed = next);
       }
     });
-    const stalled = setInterval(() => { if (!watchdog && buffering.current) watch(); }, 1_000);
+    const stalled = setInterval(() => { if (!watchdog && !asleep && buffering.current) watch(); }, 1_000);
     setState({ phase: 'loading' });
     void start();
     return () => {

@@ -19,6 +19,9 @@ const check = (name: string, good: boolean, detail: unknown = '') => {
   failed ||= !good;
 };
 
+/** How many channels the mock provider is sending right now. */
+const streams = async () => Number(await (await fetch('http://127.0.0.1:8090/open')).text());
+
 /** Runs code in the app's page, as the browser's developer tools would. */
 async function connect() {
   for (let i = 0; i < 60; i++) {
@@ -46,7 +49,7 @@ async function connect() {
   throw new Error('the page never opened');
 }
 
-const mock = spawn('node', ['dev/mock-provider.ts'], { stdio: 'ignore' });
+const mock = spawn('node', ['dev/mock-provider.ts'], { stdio: 'ignore', env: { ...process.env, MOCK_HOLD: '1' } });
 try {
   try { adb('uninstall', APP); } catch { /* Not installed. */ }
   adb('install', '-r', apk);
@@ -62,21 +65,31 @@ try {
 
   console.log('browser engine:', await page('navigator.userAgent'));
   await until('first screen', `document.body.innerText.includes('Add your IPTV account')`);
-  await sleep(1500);
+  await until('first box has focus', `document.activeElement.name === 'name'`);
   shot('1-start');
   check('page is 1280 wide', await page('innerWidth') === 1280, await page('innerWidth'));
   await press('down');
-  check('remote moves', await page('document.activeElement.name') === 'serverUrl', await page('document.activeElement.outerHTML'));
+  await until('remote moves', `document.activeElement.name === 'serverUrl'`);
   await press('ok');
+  const keyboard = () => /mInputShown=true/.test(shell('dumpsys input_method'));
+  for (let i = 0; i < 20 && !keyboard(); i++) await sleep(500);
+  check('keyboard opens', keyboard());
+  await sleep(2000);
+  shot('1-keyboard');
+  for (const c of '10.0.2.2:8090') shell(`input text ${c}`); // One at a time, as with a remote.
+  await until('typing reaches the box', `document.activeElement.value === '10.0.2.2:8090'`);
+  if (keyboard()) await press('back');
+  for (let i = 0; i < 20 && keyboard(); i++) await sleep(500);
+  check('Back closes only the keyboard', !keyboard() && await page(`document.activeElement.name === 'serverUrl'`));
+  await press('down');
+  await until('next box', `document.activeElement.name === 'username'`);
   await sleep(1500);
-  check('keyboard opens', /mInputShown=true/.test(shell('dumpsys input_method')));
-  shell('input text 10.0.2.2:8090');
-  await sleep(500);
-  check('typing reaches the box', await page('document.activeElement.value') === '10.0.2.2:8090', await page('document.activeElement.value'));
-  if (/mInputShown=true/.test(shell('dumpsys input_method'))) await press('back');
+  check('moving on does not open the keyboard', !keyboard());
   await page(`{ const set = (n, v) => { const e = document.querySelector('[name=' + n + ']'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); };
     set('name', 'Test'); set('username', 'demo'); set('password', 'demo-pass'); document.querySelector('[name=authorised]').click(); document.querySelector('form .primary').focus(); }`);
   await press('ok');
+  await sleep(300);
+  check('focus stays on the button', await page(`document.activeElement.name !== 'name'`));
   await until('account added', `!!document.querySelector('.account a')`);
   await page(events);
   await page(`document.querySelector('.account a').focus()`);
@@ -99,8 +112,20 @@ try {
   await page('window.seen.length = 0');
   await until('falls back to TS', `window.seen.some((e) => e.state === 'ready' && e.position > 500)`, 40);
 
+  check('one stream is open', await streams() === 1, await streams());
+  shell('input keyevent 3'); // Home: the stream has to be let go, then come back.
+  await sleep(2000);
+  check('stream is let go in the background', await streams() === 0, await streams());
+  await sleep(6000);
+  check('stream stays let go', await streams() === 0, await streams());
+  await page('window.seen.length = 0');
+  shell(`am start -n ${APP}/.MainActivity`);
+  await until('stream returns', `window.seen.some((e) => e.state === 'ready' && e.position > 500)`, 40);
+  check('still only one stream', await streams() === 1, await streams());
   await press('back', 'back');
   await until('back to the list', `!document.querySelector('.tv-player')`);
+  await sleep(1000);
+  check('stream is let go on the list', await streams() === 0, await streams());
   await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Movies').focus(); window.seen.length = 0; }`);
   await press('ok');
   await until('movies listed', `document.querySelectorAll('.posters a').length > 5`);
@@ -115,8 +140,6 @@ try {
   await until('skips ahead', `window.seen.some((e) => e.position > 9000)`, 10);
   await press('back', 'back');
 
-  shell('input keyevent 3');
-  await sleep(1500);
   shell(`am force-stop ${APP}`);
   shell(`monkey -p ${APP} -c android.intent.category.LEANBACK_LAUNCHER 1`);
   page = await connect();
@@ -124,9 +147,13 @@ try {
   check('no login readable on disk', !/demo-pass/.test(shell(`run-as ${APP} cat files/vault 2>/dev/null || true`)));
   await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Fantasy').click(); }`);
   await until('fantasy page', `document.body.innerText.includes('Show a touchdown')`);
+  await sleep(5000);
+  shot('6-fantasy');
   await page(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'Show a touchdown').click()`);
-  await sleep(2200);
-  shot('6-touchdown');
+  for (const n of [1, 2, 3, 4]) {
+    await sleep(700);
+    shot(`7-touchdown-${n}`);
+  }
   const crash = shell(`logcat -d -b crash | grep ${APP} | head -5 || true`);
   check('no crashes', crash === '', crash);
 } catch (err) {

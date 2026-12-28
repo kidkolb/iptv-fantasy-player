@@ -15,14 +15,20 @@ import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import okhttp3.Call;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -37,7 +43,10 @@ final class Video {
     private final SurfaceView surface;
     private final FrameLayout root;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final OkHttpClient client = new OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build();
     private ExoPlayer player;
+    private Requests requests;
     private int id;
 
     Video(MainActivity app, FrameLayout root, Listener listener) {
@@ -46,6 +55,34 @@ final class Video {
         this.listener = listener;
         surface = new SurfaceView(app);
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+    }
+
+    /**
+     * The requests of one stream. Releasing the player leaves a stalled request waiting for data until it
+     * times out, and it holds one of the subscription's connections all that time, so they are cut here.
+     */
+    private static final class Requests implements Call.Factory {
+        private final OkHttpClient client;
+        private final List<Call> calls = new ArrayList<>();
+        private boolean over;
+
+        Requests(OkHttpClient client) { this.client = client; }
+
+        @Override
+        public synchronized Call newCall(Request request) {
+            Call call = client.newCall(request);
+            calls.removeIf(Call::isCanceled);
+            if (calls.size() > 8) calls.remove(0); // Long finished: a stream has only a few at once.
+            calls.add(call);
+            if (over) call.cancel();
+            return call;
+        }
+
+        synchronized void end() {
+            over = true;
+            for (Call call : calls) call.cancel();
+            calls.clear();
+        }
     }
 
     void play(JSONObject r) {
@@ -58,10 +95,8 @@ final class Video {
                 .setBufferDurationsMs(Math.max(30_000, again), 60_000, start, again)
                 .setTargetBufferBytes(64 << 20) // TVs have little memory; this is still over 20 s of good HD.
                 .build();
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent("iptv-player/0.1")
-                .setConnectTimeoutMs(10_000).setReadTimeoutMs(20_000)
-                .setAllowCrossProtocolRedirects(true);
+        requests = new Requests(client);
+        OkHttpDataSource.Factory http = new OkHttpDataSource.Factory(requests).setUserAgent("iptv-player/0.1");
         DefaultExtractorsFactory formats = new DefaultExtractorsFactory()
                 .setConstantBitrateSeekingEnabled(true)
                 .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS);
@@ -113,6 +148,7 @@ final class Video {
         ExoPlayer old = player;
         player = null; // First, so the last events of the old stream go nowhere.
         old.release();
+        requests.end();
         app.keepAwake(false);
     }
 

@@ -25,18 +25,27 @@ const visible = (e: Element) => {
 const current = () => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body && scope().contains(document.activeElement)
   ? document.activeElement : null);
 
+const isText = (e: Element | null): e is HTMLInputElement => e instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(e.type);
+let latest: HTMLElement | null = null; // Where the focus was last put.
+
 export function focusOn(e: Element | null | undefined) {
   if (!(e instanceof HTMLElement)) return;
+  latest = e;
+  if (isText(e)) { // Passing over a box must not open the keyboard; OK does.
+    e.dataset.keys ??= e.inputMode;
+    e.inputMode = 'none';
+  }
   e.focus({ preventScroll: true });
   if (!e.closest('.top')) e.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 
-function start() {
+/** The menu is only a fallback for a key press: on its own it would win while a page is still loading. */
+function start(menu = true) {
   const root = scope();
   if (root.matches('.tv-player')) return;
   const last = lastOn.get(location.pathname);
   const back = last && [...root.querySelectorAll('main a[href]')].find((a) => a.getAttribute('href') === last);
-  focusOn(back || START.map((s) => [...root.querySelectorAll(s)].find((e) => !e.closest(SKIP) && visible(e))).find(Boolean));
+  focusOn(back || START.filter((s) => menu || s !== '.top a').map((s) => [...root.querySelectorAll(s)].find((e) => !e.closest(SKIP) && visible(e))).find(Boolean));
 }
 
 const across = (key: Key) => key === 'left' || key === 'right';
@@ -128,7 +137,11 @@ function press() {
   const e = current();
   if (!e) return start();
   if (e instanceof HTMLSelectElement) return openMenu(e);
-  if (e instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(e.type)) return window.Tv.keyboard();
+  if (isText(e)) {
+    e.inputMode = e.dataset.keys ?? '';
+    setTimeout(() => window.Tv.keyboard(), 60); // Once the browser has noticed.
+    return;
+  }
   if (e instanceof HTMLAnchorElement) lastOn.set(location.pathname, e.getAttribute('href')!);
   e.click();
 }
@@ -144,7 +157,7 @@ function back() {
 }
 
 /** Call when something other than a press decides which link was used last. */
-export const remember = (href: string) => lastOn.set(location.pathname, href);
+export const remember = (href: string) => { latest = null; lastOn.set(location.pathname, href); };
 
 export function startRemote() {
   onTv((e) => {
@@ -161,6 +174,12 @@ export function startRemote() {
     else if (key === 'back') back();
   });
   // New pages and lists arrive without focus.
-  setInterval(() => { if (!current() && !document.querySelector('.notice .spinner')) start(); }, 250);
+  setInterval(() => {
+    if (current() || document.querySelector('.tv-player') || document.querySelector('.notice .spinner')) return;
+    // A button that is busy loses the focus. Wait for it, instead of jumping elsewhere.
+    if (latest?.isConnected && scope().contains(latest) && visible(latest)) {
+      if (!latest.matches(':disabled')) focusOn(latest);
+    } else start(false);
+  }, 250);
 }
 export { move, press };

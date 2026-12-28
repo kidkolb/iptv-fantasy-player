@@ -68,13 +68,15 @@ export interface MockOptions {
   fixtures?: string;
   /** The address to put in replies, when callers know the server by another name. */
   publicUrl?: string;
+  /** Keep .ts channels open after the clip, as a real channel does. GET /open tells how many are. */
+  hold?: boolean;
 }
 
-export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl }: MockOptions = {}): Promise<MockProvider> {
+export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl, hold = false }: MockOptions = {}): Promise<MockProvider> {
   const folder = fixtures ?? fileURLToPath(new URL('./fixtures', import.meta.url));
   const fixture = (name: string) => join(folder, name);
   const requests: string[] = [];
-  const state = { url: '' };
+  const state = { url: '', open: 0 };
 
   function file(req: IncomingMessage, res: ServerResponse, name: string, type: string) {
     const { size } = statSync(fixture(name));
@@ -141,6 +143,8 @@ export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl 
 
     if (url.pathname === '/player_api.php') return api(res, url.searchParams);
 
+    if (hold && url.pathname === '/open') return void res.end(String(state.open));
+
     const art = /^\/art\/(poster\d\.jpg)$/.exec(url.pathname);
     if (art) return file(req, res, art[1]!, 'image/jpeg');
 
@@ -153,6 +157,12 @@ export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl 
       if (id === '3') return fail(404);
       if (id === '4') return fail(403);
       if (id === '5') return; // Never answers.
+      if (ext === 'ts' && hold) {
+        state.open++;
+        res.on('close', () => { state.open--; });
+        res.writeHead(200, { 'content-type': 'video/mp2t' });
+        return void createReadStream(fixture('clip.ts')).pipe(res, { end: false });
+      }
       if (ext === 'ts') return file(req, res, 'clip.ts', 'video/mp2t');
       if (id === '2') return fail(500);
       // Like real panels: redirect to an edge address whose entries include the login.
@@ -182,7 +192,7 @@ export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl 
 
 if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
   // No top-level await: the desktop app bundles this file in a format without it.
-  void startMockProvider(Number(process.env.MOCK_PORT ?? 8090)).then(({ url }) => {
+  void startMockProvider(Number(process.env.MOCK_PORT ?? 8090), { hold: process.env.MOCK_HOLD === '1' }).then(({ url }) => {
     console.log(`Mock provider: ${url}\nLogins: ${Object.entries(USERS).map(([u, v]) => `${u} / ${v.password}`).join(', ')}`);
   });
 }
