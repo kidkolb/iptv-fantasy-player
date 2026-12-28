@@ -1,4 +1,4 @@
-import { onTv, type Key } from './native.ts';
+import { onTv, type Key, type TypeRequest } from './native.ts';
 
 // Moves around the app with a remote. Works on the page as it is, so the pages need no TV versions.
 
@@ -31,7 +31,7 @@ let latest: HTMLElement | null = null; // Where the focus was last put.
 export function focusOn(e: Element | null | undefined) {
   if (!(e instanceof HTMLElement)) return;
   latest = e;
-  if (isText(e)) { // Passing over a box must not open the keyboard; OK does.
+  if (isText(e)) { // The page itself never opens the keyboard: see TextBox.java.
     e.dataset.keys ??= e.inputMode;
     e.inputMode = 'none';
   }
@@ -133,15 +133,20 @@ function openMenu(select: HTMLSelectElement) {
   focusOn(box.querySelector('[aria-pressed="true"]') ?? box.querySelector('button'));
 }
 
+let typing: HTMLInputElement | null = null;
+function typeInto(e: HTMLInputElement) {
+  const keys = e.dataset.keys;
+  const kind = e.type === 'password' ? 'password' : keys === 'url' ? 'url' : keys === 'numeric' ? 'number' : e.autocapitalize === 'none' ? 'exact' : 'text';
+  const label = e.getAttribute('aria-label') ?? e.labels?.[0]?.firstChild?.textContent ?? e.placeholder;
+  typing = e;
+  window.Tv.type(JSON.stringify({ label: label.trim(), value: e.value, max: Math.max(0, e.maxLength), kind } satisfies TypeRequest));
+}
+
 function press() {
   const e = current();
   if (!e) return start();
   if (e instanceof HTMLSelectElement) return openMenu(e);
-  if (isText(e)) {
-    e.inputMode = e.dataset.keys ?? '';
-    setTimeout(() => window.Tv.keyboard(), 60); // Once the browser has noticed.
-    return;
-  }
+  if (isText(e)) return typeInto(e);
   if (e instanceof HTMLAnchorElement) lastOn.set(location.pathname, e.getAttribute('href')!);
   e.click();
 }
@@ -161,6 +166,13 @@ export const remember = (href: string) => { latest = null; lastOn.set(location.p
 
 export function startRemote() {
   onTv((e) => {
+    if (e.type === 'text') {
+      const box = typing;
+      typing = null;
+      if (!box?.isConnected) return;
+      if (box.value !== e.value) setValue(box, e.value);
+      return focusOn(box);
+    }
     if (e.type !== 'key') return;
     const { key } = e;
     if (!document.querySelector('.tv-menu') && handler?.(key)) return;

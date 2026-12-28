@@ -77,13 +77,23 @@ try {
   const keyboard = () => /mInputShown=true/.test(shell('dumpsys input_method'));
   for (let i = 0; i < 20 && !keyboard(); i++) await sleep(500);
   check('keyboard opens', keyboard());
-  await sleep(2000);
+  await sleep(4000);
+  check('keyboard stays open', keyboard());
   shot('1-keyboard');
-  for (const c of '10.0.2.2:8090') shell(`input text ${c}`); // One at a time, as with a remote.
-  await until('typing reaches the box', `document.activeElement.value === '10.0.2.2:8090'`);
-  if (keyboard()) await press('back');
+  const typed = async (text: string) => { for (const c of text) shell(`input text ${c}`); await sleep(1000); }; // One at a time, as with a remote.
+  await typed('10.0.2.2:');
+  check('keyboard stays open while typing', keyboard());
+  await press('back'); // Closes the keyboard; the box stays, and OK opens it again.
   for (let i = 0; i < 20 && keyboard(); i++) await sleep(500);
-  check('Back closes only the keyboard', !keyboard() && await page(`document.activeElement.name === 'serverUrl'`));
+  await press('ok');
+  for (let i = 0; i < 20 && !keyboard(); i++) await sleep(500);
+  check('keyboard opens again', keyboard());
+  await typed('8090');
+  shot('1-typed');
+  shell('input keyevent 66');
+  await until('typing reaches the box', `document.activeElement.name === 'serverUrl' && document.activeElement.value === '10.0.2.2:8090'`);
+  for (let i = 0; i < 20 && keyboard(); i++) await sleep(500);
+  check('keyboard closes when done', !keyboard());
   await press('down');
   await until('next box', `document.activeElement.name === 'username'`);
   await sleep(1500);

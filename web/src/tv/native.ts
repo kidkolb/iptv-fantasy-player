@@ -15,12 +15,18 @@ export interface Native {
   pause(paused: boolean): void;
   seek(ms: number): void;
   speed(rate: number): void;
-  keyboard(): void;
+  /** Opens a box to type in, given as a TypeRequest. A 'text' event follows when it closes. */
+  type(request: string): void;
   /** Opens ESPN's own site over the app. */
   espn(): void;
   /** The league last opened there, as JSON, or an empty string. */
   espnFound(): string;
   exit(): void;
+}
+
+export interface TypeRequest {
+  label: string; value: string; max: number;
+  kind: 'text' | 'exact' | 'url' | 'password' | 'number';
 }
 
 export interface PlayerEvent {
@@ -31,7 +37,7 @@ export interface PlayerEvent {
   code?: 'http' | 'timeout' | 'network' | 'format' | 'unsupported'; status?: number;
 }
 export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'playpause' | 'play' | 'pause' | 'rewind' | 'forward' | 'channelup' | 'channeldown' | 'menu';
-export type TvEvent = PlayerEvent | { type: 'key'; key: Key } | { type: 'sleep' } | { type: 'wake' };
+export type TvEvent = PlayerEvent | { type: 'key'; key: Key } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
 
 declare global {
   interface Window { Tv: Native; tvEvent: (e: TvEvent) => void }

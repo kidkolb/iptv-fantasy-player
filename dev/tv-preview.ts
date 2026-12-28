@@ -21,7 +21,7 @@ const fake = `<script>
       timer = setInterval(() => { if (now?.playing) now.at += 500; send('ready'); }, 500); },
     stop: () => { log.push(['stop']); clearInterval(timer); now = null; },
     pause: (p) => { if (now) now.playing = !p; send('ready'); }, seek: (ms) => { if (now) now.at = ms; send('ready'); },
-    speed: say('speed'), keyboard: say('keyboard'), espn: say('espn'), espnFound: () => '', exit: say('exit'),
+    speed: say('speed'), type: (r) => { const q = JSON.parse(r); log.push(['type', q]); const value = prompt(q.label, q.value); window.tvEvent({ type: 'text', value: value ?? q.value }); }, espn: say('espn'), espnFound: () => '', exit: say('exit'),
   };
   const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back' };
   addEventListener('keydown', (e) => {

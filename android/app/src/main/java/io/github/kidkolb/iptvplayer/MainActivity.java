@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private Video video;
     private EspnWindow espn;
+    private TextBox typing;
     private boolean slept;
 
     @Override
@@ -95,9 +96,21 @@ public final class MainActivity extends Activity {
         }
     }
 
-    void showKeyboard() {
-        web.requestFocus();
-        getSystemService(InputMethodManager.class).showSoftInput(web, 0);
+    void type(JSONObject request) {
+        if (typing != null || isFinishing()) return;
+        typing = new TextBox(this, request, (text) -> {
+            typing = null;
+            web.requestFocus();
+            // The page has a text box selected, so the system may hand the keyboard over to it.
+            for (int ms : new int[] {150, 600}) root.postDelayed(() -> {
+                if (typing == null) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
+            }, ms);
+            try {
+                send(new JSONObject().put("type", "text").put("value", text));
+            } catch (org.json.JSONException impossible) {
+                throw new AssertionError(impossible);
+            }
+        });
     }
 
     void openEspn() {
@@ -127,7 +140,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** The on-screen keyboard sees keys before this, so typing is not disturbed. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (espn != null) return espn.key(event) || super.dispatchKeyEvent(event);
@@ -165,6 +177,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         video.stop();
+        if (typing != null) typing.close();
         if (espn != null) espn.close();
         web.destroy();
         super.onDestroy();
