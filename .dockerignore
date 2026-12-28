@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-desktop
+release
+data
+.env
+.git
+tests
+dev
+desktop
