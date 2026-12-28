@@ -12,7 +12,8 @@ export interface FantasySettings {
   delay: number;
   /** The scoreboard over the video. */
   board: boolean;
-  seeThrough: boolean;
+  /** Of the scoreboard's background, in percent. */
+  opacity: number;
   /** Without a linked league: whether the user is the away team. */
   away: boolean;
   /** A linked ESPN league replaces the lineups entered by hand. */
@@ -27,7 +28,7 @@ export interface LeagueInfo {
   mine: string | null;
 }
 
-export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, seeThrough: false, away: false, league: null };
+export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, opacity: 100, away: false, league: null };
 
 /** ESPN's default full-PPR values. `allowed` already holds points, worked out from the tiers below. */
 export const WEIGHTS = {
@@ -47,7 +48,28 @@ export interface PlayerScore {
   /** Such as "Final" or "10:43 - 2nd"; empty when the team has no game this week. */
   game: string;
 }
-export type ScoredPlayer = FantasyPlayer & PlayerScore;
+export type ScoredPlayer = FantasyPlayer & PlayerScore & { slot: string };
+
+/** Lineup places from top to bottom, as ESPN lists them. */
+const SLOTS = ['QB', 'RB', 'WR', 'TE', 'RB/WR', 'WR/TE', 'FLEX', 'OP', 'D/ST', 'K'];
+const STARTERS: Record<string, number> = { QB: 1, RB: 2, WR: 2, TE: 1, 'D/ST': 1, K: 1 };
+
+/** Gives players picked by hand a place: the usual starters first, the rest as flex. */
+export function assignSlots<T extends { pos: string }>(players: T[]): (T & { slot: string })[] {
+  const used: Record<string, number> = {};
+  return players.map((p) => {
+    used[p.pos] = (used[p.pos] ?? 0) + 1;
+    return { ...p, slot: used[p.pos]! <= (STARTERS[p.pos] ?? 0) ? p.pos : p.pos === 'QB' ? 'OP' : 'FLEX' };
+  });
+}
+
+/** Lines both teams up place by place; a side with fewer players in a place gets a gap. */
+export function pairUp<T extends { slot: string }>(home: T[], away: T[]): { slot: string; home?: T; away?: T }[] {
+  return SLOTS.flatMap((slot) => {
+    const [h, a] = [home, away].map((side) => side.filter((p) => p.slot === slot)) as [T[], T[]];
+    return Array.from({ length: Math.max(h.length, a.length) }, (_, i) => ({ slot, home: h[i], away: a[i] }));
+  });
+}
 export interface FantasySide { name: string; mine: boolean; total: number; players: ScoredPlayer[] }
 export interface FantasyScores {
   /** Null when there is nothing to show: no lineups yet, or no matchup this week. */

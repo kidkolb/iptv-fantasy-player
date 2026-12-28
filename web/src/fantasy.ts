@@ -13,8 +13,16 @@ export function useSaveFantasy() {
     mutationFn: (part: Partial<FantasySettings>) => api('/fantasy', { method: 'PUT', body: part }),
     onMutate: (part) => client.setQueryData<FantasySettings>(['fantasy'], (s) => s && { ...s, ...part }),
     onError: () => client.invalidateQueries({ queryKey: ['fantasy'] }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['fantasy-scores'] }),
+    onSuccess: (_r, part) => {
+      if ('mine' in part || 'theirs' in part || 'away' in part || 'league' in part) void client.invalidateQueries({ queryKey: ['fantasy-scores'] });
+    },
   });
+}
+
+/** Shows a change on screen without saving it yet. */
+export function usePreviewFantasy() {
+  const client = useQueryClient();
+  return (part: Partial<FantasySettings>) => client.setQueryData<FantasySettings>(['fantasy'], (s) => s && { ...s, ...part });
 }
 
 const lineupKey = (s: FantasySettings | undefined) => (s?.league
@@ -26,7 +34,7 @@ export const useScores = (s: FantasySettings | undefined) =>
     queryKey: ['fantasy-scores', lineupKey(s)],
     queryFn: () => api<FantasyScores>('/fantasy/scores'),
     enabled: !!s && (!!s.league || s.mine.length + s.theirs.length > 0),
-    staleTime: 5_000,
+    staleTime: 2_000,
     placeholderData: (old) => old, // A changed lineup keeps the old scores up until the new ones arrive.
     refetchInterval: (q) => (q.state.data?.refresh ?? 60) * 1000,
   });

@@ -1,7 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 import type { DatabaseSync } from 'node:sqlite';
 import {
-  allowedPoints, DEFAULT_SETTINGS, pointsFor, round, WEIGHTS,
+  allowedPoints, assignSlots, DEFAULT_SETTINGS, pointsFor, round, WEIGHTS,
   type FantasyPlayer, type FantasyScores, type FantasySettings, type FantasySide, type LeagueInfo, type PlayerScore, type Stat, type Stats,
 } from '../shared/fantasy.ts';
 import { AppError } from './errors.ts';
@@ -13,7 +13,7 @@ import { readAll, type Upstream } from './upstream.ts';
 export const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 
 const SECOND = 1000;
-const LIVE = 8 * SECOND;
+const LIVE = 4 * SECOND; // As often as ESPN refreshes the feed.;
 const FINISHED = 10 * 60 * SECOND;
 const ROSTERS = 12 * 60 * 60 * SECOND;
 const POSITIONS: Record<string, string> = { QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE', PK: 'K', K: 'K' };
@@ -41,7 +41,9 @@ export class Fantasy {
 
   settings(userId: number): FantasySettings {
     const row = this.#db.prepare('SELECT data FROM fantasy WHERE user_id = ?').get(userId) as { data: string } | undefined;
-    return row ? { ...DEFAULT_SETTINGS, ...JSON.parse(row.data) } : DEFAULT_SETTINGS;
+    if (!row) return DEFAULT_SETTINGS;
+    const { seeThrough, ...saved } = JSON.parse(row.data); // 0.6 had a tick box instead of the slider.
+    return { ...DEFAULT_SETTINGS, ...(seeThrough && { opacity: 60 }), ...saved };
   }
 
   save(userId: number, change: Partial<FantasySettings>) {
@@ -91,7 +93,7 @@ export class Fantasy {
       weights = leagueWeights(league);
     } else {
       const manual = (name: string, mine: boolean, players: FantasyPlayer[]): LeagueSide =>
-        ({ name, mine, total: 0, players: players.map((p) => ({ ...p, official: null })) });
+        ({ name, mine, total: 0, players: assignSlots(players).map((p) => ({ ...p, official: null })) });
       const you = manual('You', true, settings.mine);
       const them = manual('Opponent', false, settings.theirs);
       sides = settings.away ? { home: them, away: you } : { home: you, away: them };
@@ -130,7 +132,7 @@ export class Fantasy {
     const soon = relevant.some((g) => g.state === 'pre' && g.start - Date.now() < 15 * 60 * SECOND);
     return {
       home: finish(sides.home), away: finish(sides.away), note,
-      refresh: relevant.some((g) => g.state === 'in') ? 10 : soon ? 30 : 300,
+      refresh: relevant.some((g) => g.state === 'in') ? 5 : soon ? 30 : 300,
     };
   }
 

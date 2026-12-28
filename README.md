@@ -221,7 +221,7 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 ### Fantasy matchup
 
-**Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video (home left, away right, with a Hide scores button), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 10 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
+**Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video (home left, away right, with a Hide scores button and an opacity slider), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 5 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
 
 **Linking an ESPN league** fills in both lineups and uses ESPN's own team totals, with players scored live by the league's points (yardage bonuses are not included in the value shown for a single play, only in the totals).
 

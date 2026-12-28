@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { FantasyPlayer, FantasySettings, FantasySide, Stats } from '../../../shared/fantasy.ts';
+import { assignSlots, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
 import { FANTASY_URL } from '../../../shared/links.ts';
 import { api } from '../api.ts';
 import { LinkLeague } from '../components/LinkLeague.tsx';
+import { OpacitySlider } from '../components/OpacitySlider.tsx';
+import { Bar } from '../components/Scoreboard.tsx';
 import { ErrorNotice, Loading, SearchBox } from '../components/ui.tsx';
 import { showPopup, useFantasy, useSaveFantasy, useScores } from '../fantasy.ts';
 
 const MAX = 20;
+const LIVE_REFRESH = 5; // What the server asks for while a game is on.
 
 export function Fantasy() {
   const query = useFantasy();
@@ -49,11 +52,11 @@ export function Fantasy() {
       ) : <LinkLeague link={(league) => set({ league })} />}
 
       {(!s.league || (home && away)) && (
+        <Matchup sides={sides} home={home} away={away} settings={s} set={set} updatedAt={scores.dataUpdatedAt} live={scores.data?.refresh === LIVE_REFRESH} />
+      )}
+      {!s.league && (
         <div className="lineups">
-          {sides.map((side, n) => (
-            <Lineup key={side.mine ? 'mine' : 'theirs'} place={n === 0 ? 'Home' : 'Away'} name={side.name} mine={side.mine}
-              side={n === 0 ? home : away} settings={s} set={set} />
-          ))}
+          {sides.map((side) => <AddPlayer key={side.mine ? 'mine' : 'theirs'} mine={side.mine} settings={s} set={set} />)}
         </div>
       )}
       {!s.league && (
@@ -69,10 +72,12 @@ export function Fantasy() {
           <input type="checkbox" checked={s.board} onChange={(e) => set({ board: e.target.checked })} />
           Show the scoreboard over the video
         </label>
-        <label className="check">
-          <input type="checkbox" checked={s.seeThrough} onChange={(e) => set({ seeThrough: e.target.checked })} />
-          Make the scoreboard see-through
-        </label>
+        <div className="board-setting">
+          <div className="board-preview" aria-hidden="true">
+            <Bar home={{ ...sides[0], total: home?.total ?? 0 }} away={{ ...sides[1], total: away?.total ?? 0 }} opacity={s.opacity} />
+          </div>
+          <OpacitySlider label="Scoreboard opacity" />
+        </div>
         <label className="check">
           <input type="checkbox" checked={s.popups} onChange={(e) => set({ popups: e.target.checked })} />
           Show scores and big plays, with the football animation for plays worth 5 points or more
@@ -101,13 +106,64 @@ export function Fantasy() {
   );
 }
 
-function Lineup({ place, name, mine, side, settings, set }: {
-  place: string; name: string; mine: boolean; side: FantasySide | null; settings: FantasySettings; set: (c: Partial<FantasySettings>) => void;
+type Change = (c: Partial<FantasySettings>) => void;
+type Row = FantasyPlayer & { slot: string; score?: ScoredPlayer };
+
+/** Both teams side by side, place by place from quarterback to kicker, as in ESPN's app. */
+function Matchup({ sides, home, away, settings, set, updatedAt, live }: {
+  sides: Pick<FantasySide, 'name' | 'mine'>[]; home: FantasySide | null; away: FantasySide | null;
+  settings: FantasySettings; set: Change; updatedAt: number; live: boolean;
 }) {
+  const manual = !settings.league;
+  const rows = (side: FantasySide | null, mine: boolean): Row[] => (manual
+    ? assignSlots(settings[mine ? 'mine' : 'theirs']).map((p) => ({ ...p, score: side?.players.find((x) => x.id === p.id) }))
+    : (side?.players ?? []).map((p) => ({ ...p, score: p })));
+  const remove = (mine: boolean) => (id: string) => {
+    const list = mine ? 'mine' : 'theirs';
+    set({ [list]: settings[list].filter((x) => x.id !== id) });
+  };
+  const [h, a] = [sides[0]!, sides[1]!];
+  return (
+    <section className="matchup-table" aria-label="Lineups">
+      <div className="matchup-head">
+        <div><h2>{h.name}</h2><p className="muted">Home{!manual && h.mine && ', you'}</p></div>
+        <b>{(home?.total ?? 0).toFixed(1)}</b>
+        <b>{(away?.total ?? 0).toFixed(1)}</b>
+        <div><h2>{a.name}</h2><p className="muted">Away{!manual && a.mine && ', you'}</p></div>
+      </div>
+      <ol>
+        {pairUp(rows(home, h.mine), rows(away, a.mine)).map((row, i) => (
+          <li key={`${row.slot}${i}`}>
+            <PlayerCell player={row.home} remove={manual ? remove(h.mine) : undefined} />
+            <b>{row.home && (row.home.score?.points ?? 0).toFixed(1)}</b>
+            <span className="slot">{row.slot}</span>
+            <b>{row.away && (row.away.score?.points ?? 0).toFixed(1)}</b>
+            <PlayerCell player={row.away} remove={manual ? remove(a.mine) : undefined} />
+          </li>
+        ))}
+      </ol>
+      {updatedAt > 0 && (
+        <p className="muted">Updated {new Date(updatedAt).toLocaleTimeString()}. {live ? 'Updates every 5 seconds.' : 'No game is on for these players; updates every 5 seconds once one is.'}</p>
+      )}
+    </section>
+  );
+}
+
+function PlayerCell({ player: p, remove }: { player: Row | undefined; remove?: (id: string) => void }) {
+  if (!p) return <div className="muted">Empty</div>;
+  return (
+    <div>
+      <p>{p.name} <span className="muted">{[p.score?.team || p.team, p.slot !== p.pos && p.pos].filter(Boolean).join(' ')}</span></p>
+      <p className="muted">{p.score ? p.score.game || 'No game this week' : 'Loading…'}</p>
+      {p.score && <p className="muted">{describe(p.score.stats)}</p>}
+      {remove && <button type="button" className="link" aria-label={`Remove ${p.name}`} onClick={() => remove(p.id)}>Remove</button>}
+    </div>
+  );
+}
+
+function AddPlayer({ mine, settings, set }: { mine: boolean; settings: FantasySettings; set: Change }) {
   const [q, setQ] = useState('');
   const list = mine ? 'mine' : 'theirs';
-  const manual = !settings.league;
-  const players: FantasyPlayer[] = manual ? settings[list] : side?.players ?? [];
   const taken = new Set([...settings.mine, ...settings.theirs].map((p) => p.id));
   const found = useQuery({
     queryKey: ['fantasy-search', q],
@@ -115,33 +171,14 @@ function Lineup({ place, name, mine, side, settings, set }: {
     enabled: q.length >= 2,
   });
   const add = (p: FantasyPlayer) => {
-    set({ [list]: [...players, p] });
+    set({ [list]: [...settings[list], p] });
     setQ('');
   };
+  if (settings[list].length >= MAX) return <div />;
   return (
-    <section aria-label={name}>
-      <div className="lineup-head">
-        <h2>{name} <span className="muted">{place}{!manual && mine && ', you'}</span></h2>
-        <b>{(side?.total ?? 0).toFixed(1)}</b>
-      </div>
-      <ul className="lineup">
-        {players.map((p) => {
-          const score = side?.players.find((x) => x.id === p.id);
-          return (
-            <li key={p.id}>
-              <span className="muted">{p.pos}</span>
-              <div>
-                <p>{p.name} <span className="muted">{score?.team || p.team}</span></p>
-                <p className="muted">{score ? [score.game || 'No game this week', describe(score.stats)].filter(Boolean).join(' · ') : 'Loading…'}</p>
-              </div>
-              <b>{(score?.points ?? 0).toFixed(1)}</b>
-              {manual && <button type="button" aria-label={`Remove ${p.name}`} onClick={() => set({ [list]: players.filter((x) => x.id !== p.id) })}>×</button>}
-            </li>
-          );
-        })}
-      </ul>
-      {manual && players.length < MAX && <SearchBox value={q} onChange={setQ} label={`Add a player to ${mine ? 'your' : 'their'} lineup`} />}
-      {manual && q.length >= 2 && (
+    <section aria-label={mine ? 'Add to your lineup' : 'Add to their lineup'}>
+      <SearchBox value={q} onChange={setQ} label={`Add a player to ${mine ? 'your' : 'their'} lineup`} />
+      {q.length >= 2 && (
         <ul className="found">
           {found.isPending && <li className="muted">Searching…</li>}
           {found.isError && <li className="form-error">{found.error.message}</li>}

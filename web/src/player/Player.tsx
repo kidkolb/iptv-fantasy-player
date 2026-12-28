@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
@@ -49,6 +50,7 @@ export function Player({ path, title }: { path: string; title: string }) {
         onDoubleClick={OWN_FULLSCREEN ? toggle : undefined} />
       <Scoreboard />
       <div className="player-buttons">
+        {hasScores && board && <OpacitySlider label="Opacity" />}
         {hasScores && (
           <button type="button" aria-pressed={board} onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>
         )}

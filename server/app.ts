@@ -68,7 +68,7 @@ const fantasyBody = {
     minYards: { type: 'integer', minimum: 1, maximum: 100 },
     delay: { type: 'integer', minimum: 0, maximum: 300 },
     board: { type: 'boolean' },
-    seeThrough: { type: 'boolean' },
+    opacity: { type: 'integer', minimum: 0, maximum: 100 },
     away: { type: 'boolean' },
     league: {
       type: ['object', 'null'],

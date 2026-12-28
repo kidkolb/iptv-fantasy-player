@@ -36,9 +36,12 @@ export function leagueInfo(leagueId: string, league: Json, member: string | null
 }
 
 const POSITIONS: Record<number, string> = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'D/ST' };
+const SLOTS: Record<number, string> = {
+  0: 'QB', 1: 'QB', 2: 'RB', 3: 'RB/WR', 4: 'WR', 5: 'WR/TE', 6: 'TE', 7: 'OP', 16: 'D/ST', 17: 'K', 23: 'FLEX',
+};
 const NOT_STARTING = new Set([20, 21]); // Bench and injured reserve.
 
-export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null })[] }
+export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null; slot: string })[] }
 
 /** This week's matchup of one team, or null in a bye week or before the season. */
 export function matchup(league: Json, teamId: string): { home: LeagueSide; away: LeagueSide } | null {
@@ -65,7 +68,7 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
         if (!pos || !Number.isInteger(id)) return [];
         return [{
           id: id < 0 ? `dst-${-id - 16_000}` : String(id), name: String(p.fullName), pos, team: '',
-          teamId: String(p.proTeamId), official: official(e),
+          teamId: String(p.proTeamId), official: official(e), slot: SLOTS[e.lineupSlotId] ?? 'FLEX',
         }];
       }),
     };

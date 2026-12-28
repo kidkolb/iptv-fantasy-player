@@ -7,7 +7,7 @@ import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { statsFor } from '../server/fantasy.ts';
 import { leagueInfo, leagueWeights, matchup } from '../server/league.ts';
-import { allowedPoints, change, pointsFor, type FantasyPlayer, type FantasyScores, type FantasySide, type ScoredPlayer, type Stats } from '../shared/fantasy.ts';
+import { allowedPoints, assignSlots, change, pairUp, pointsFor, type FantasyPlayer, type FantasyScores, type FantasySide, type ScoredPlayer, type Stats } from '../shared/fantasy.ts';
 import { isBig, popupFor } from '../web/src/fantasy.ts';
 import { signedIn } from './helpers.ts';
 
@@ -66,6 +66,15 @@ describe('fantasy scoring', () => {
     assert.equal(allowedPoints(46, 600), -12);
   });
 
+  it('lines both teams up from quarterback to kicker', () => {
+    const team = (...pos: string[]) => assignSlots(pos.map((p, i) => ({ pos: p, id: `${p}${i}` })));
+    const rows = pairUp(team('K', 'RB', 'WR', 'RB', 'QB', 'RB', 'D/ST', 'TE'), team('QB', 'WR', 'WR', 'WR'));
+    assert.deepEqual(rows.map((r) => [r.slot, r.home?.id, r.away?.id]), [
+      ['QB', 'QB4', 'QB0'], ['RB', 'RB1', undefined], ['RB', 'RB3', undefined], ['WR', 'WR2', 'WR1'], ['WR', undefined, 'WR2'],
+      ['TE', 'TE7', undefined], ['FLEX', 'RB5', 'WR3'], ['D/ST', 'D/ST6', undefined], ['K', 'K0', undefined],
+    ]);
+  });
+
   it('reports big plays and scores, not small gains or corrections', () => {
     const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '' });
     const base = at({ rushYds: 40 });
@@ -77,7 +86,7 @@ describe('fantasy scoring', () => {
 
   it('puts both sides of one play in a single pop-up with the matchup totals', () => {
     const side = (p: FantasyPlayer, stats: Stats, total = pointsFor(stats)): FantasySide => ({
-      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '' }],
+      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', slot: p.pos }],
     });
     const look = (home: FantasySide, away: FantasySide): FantasyScores => ({ home, away, note: null, refresh: 10 });
     const before = look(side(QB, { passYds: 100 }), side(WR, {}));
@@ -176,7 +185,7 @@ describe('fantasy API', () => {
       assert.deepEqual(await search('ants'), ['dst-1']);
       assert.deepEqual(await search('guard'), []);
 
-      const settings = { mine: [QB], theirs: [WR], popups: true, minYards: 5, delay: 30, board: true, seeThrough: false, away: false, league: null };
+      const settings = { mine: [QB], theirs: [WR], popups: true, minYards: 5, delay: 30, board: true, opacity: 80, away: false, league: null };
       assert.equal((await call('PUT', '/api/fantasy', settings)).statusCode, 200);
       assert.deepEqual((await call('GET', '/api/fantasy')).json(), settings);
       const read = async () => {
@@ -184,7 +193,7 @@ describe('fantasy API', () => {
         return { home: [home.name, home.total], away: [away.name, away.total], note, refresh, players: [...home.players, ...away.players] as ScoredPlayer[] };
       };
       const first = await read();
-      assert.deepEqual([first.home, first.away, first.refresh, first.players[0]!.game], [['You', 17.6], ['Opponent', 23.1], 10, '5:00 - 2nd']);
+      assert.deepEqual([first.home, first.away, first.refresh, first.players[0]!.game], [['You', 17.6], ['Opponent', 23.1], 5, '5:00 - 2nd']);
       assert.ok(!asked.includes('/summary?event=501'));
       await call('PUT', '/api/fantasy', { away: true }); // Only what is sent changes.
       assert.deepEqual((await read()).home, ['Opponent', 23.1]);
