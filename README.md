@@ -228,6 +228,8 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 - *Desktop app:* **Link ESPN league** opens ESPN's site in its own window. Sign-in happens on ESPN's page, so the app never sees the password. Once a league page is open, the app reads that league with the same sign-in. The sign-in cookies stay in that window's separate store, in the app data folder that the uninstaller can remove, and are sent only to ESPN.
 - *Web app:* public leagues only, by address. It never asks for ESPN credentials or cookies.
 
+**Big plays** worth 5 points or more, and touchdowns, get a full-screen animation. Try them with the buttons on the Fantasy page. Devices set to reduce motion show only the score card.
+
 **Without a league,** starters are picked by hand and scored with ESPN's default full-PPR values, listed in `shared/fantasy.ts`. Against ESPN's published points for 61 games, all 1,712 offensive players and kickers matched, and 118 of 122 defenses.
 
 **Sources:** `site.api.espn.com` (live stats) and `lm-api-reads.fantasy.espn.com` (leagues), which ESPN's own pages use. ESPN does not document or guarantee them. If they change, only this feature is affected.

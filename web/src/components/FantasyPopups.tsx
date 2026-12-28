@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { IMPACT, PlayStage, type Scene } from './PlayStage.tsx';
 import { isBig, onPopup, useWatchScores, type Popup } from '../fantasy.ts';
 
 const SHOWN = 8_000;
+const sceneOf = (p: Popup): Scene | null => (!isBig(p) ? null : /touchdown/i.test(p.items[0]!.text) ? 'touchdown' : 'big');
 
 /** Shows plays over whatever is on, full screen included. */
 export function FantasyPopups() {
@@ -21,6 +23,7 @@ export function FantasyPopups() {
   }, []);
 
   const current = queue[0];
+  const scene = current ? sceneOf(current.popup) : null;
   const next = () => setQueue((q) => q.slice(1));
   useEffect(() => {
     if (!current) return;
@@ -29,7 +32,7 @@ export function FantasyPopups() {
   }, [current]);
 
   return createPortal(
-    <div className={`fantasy-popups ${current && isBig(current.popup) ? 'big' : ''}`} role="status">
+    <div className={`fantasy-popups ${scene ? `big ${scene}` : ''}`} style={scene ? { '--hit': `${IMPACT[scene]}s` } as CSSProperties : undefined} role="status">
       {current && <Card key={current.id} popup={current.popup} close={next} />}
     </div>,
     screen ?? document.body,
@@ -39,20 +42,21 @@ export function FantasyPopups() {
 const points = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
 
 function Card({ popup, close }: { popup: Popup; close: () => void }) {
-  const big = isBig(popup);
+  const scene = sceneOf(popup);
+  const big = scene !== null;
   // Show the old score first, so the change is visible.
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setSettled(true), big ? 2_400 : 1_200);
+    const t = setTimeout(() => setSettled(true), scene ? IMPACT[scene] * 1000 + 1_300 : 1_200);
     return () => clearTimeout(t);
-  }, [big]);
+  }, [scene]);
   const score = settled ? popup.after : popup.before;
   const best = popup.items[0]!;
   return (
     <>
-      {big && <Football toRight={best.side === 1} />}
+      {scene && <PlayStage scene={scene} toRight={best.side === 1} mine={best.mine} />}
+      {scene && <Marquee text={scene === 'touchdown' ? 'Touchdown!' : 'Big play!'} mine={best.mine} />}
       <button type="button" className={`fantasy-card ${big ? 'big' : ''}`} onClick={close} title="Dismiss">
-        {big && <span className="headline">{/touchdown/i.test(best.text) ? 'Touchdown!' : 'Big play!'}</span>}
         {popup.items.slice(0, 3).map((i) => (
           <span key={i.id} className={`play ${i.mine ? 'mine' : 'theirs'}`}>
             <strong>{i.name}{!i.mine && ' (opponent)'}</strong>
@@ -73,26 +77,14 @@ function Card({ popup, close }: { popup: Popup; close: () => void }) {
   );
 }
 
-/** A spiral thrown across the screen towards the side that scored. */
-const Football = ({ toRight }: { toRight: boolean }) => (
-  <div className={`throw ${toRight ? 'to-right' : ''}`} aria-hidden="true">
-    <div className="arc">
-      <svg viewBox="0 0 120 72">
-        <defs>
-          <linearGradient id="leather" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#c8743a" /><stop offset="0.55" stopColor="#8f4720" /><stop offset="1" stopColor="#54260f" />
-          </linearGradient>
-          <clipPath id="ball"><path d="M2 36C22 6 44 2 60 2s38 4 58 34C98 66 76 70 60 70S22 66 2 36Z" /></clipPath>
-        </defs>
-        <g clipPath="url(#ball)">
-          <rect width="120" height="72" fill="url(#leather)" />
-          <path d="M24 0q-9 36 0 72M96 0q9 36 0 72" fill="none" stroke="#fff" strokeWidth="6" />
-          {/* The laces pass over the ball again and again, which reads as a spiral. */}
-          <g className="laces" stroke="#fff" strokeWidth="3.5" strokeLinecap="round">
-            <path d="M40 36h40M46 29v14M55 29v14M64 29v14M73 29v14" />
-          </g>
-        </g>
-      </svg>
-    </div>
+/** The words, one letter after another. Screen readers get the word once. */
+const Marquee = ({ text, mine }: { text: string; mine: boolean }) => (
+  <div className={`marquee ${mine ? '' : 'theirs'}`}>
+    <span className="visually-hidden">{text}</span>
+    <span aria-hidden="true">
+      {text.split(' ').map((word, w) => (
+        <span className="word" key={w}>{[...word].map((c, i) => <span className="letter" key={i} style={{ '--i': i + w * 3 } as CSSProperties}>{c}</span>)}</span>
+      ))}
+    </span>
   </div>
 );

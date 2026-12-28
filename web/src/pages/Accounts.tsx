@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import type { Account, AccountStatus, SessionInfo } from '../../../shared/types.ts';
 import { api, setSession, useAccounts, useSession } from '../api.ts';
 import { Donate } from '../components/Donate.tsx';
+import { setGalaxy, useGalaxy } from '../galaxy.ts';
 import { ErrorNotice, Loading } from '../components/ui.tsx';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -36,10 +37,24 @@ export function Accounts() {
         ? <AccountForm onDone={none ? undefined : () => setAdding(false)} />
         : <button type="button" onClick={() => setAdding(true)}>Add account</button>}
       {desktop && !demo && <TryDemo />}
+      <Appearance />
       {!desktop && <SignInSettings />}
       {!none && <Donate />}
       <p className="muted"><Link to="/about">About, privacy and terms</Link></p>
     </main>
+  );
+}
+
+function Appearance() {
+  const on = useGalaxy();
+  return (
+    <section className="appearance">
+      <h2>Appearance</h2>
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={(e) => setGalaxy(e.target.checked)} />
+        <span>Galaxy background<br /><small>The stars hold still while a video plays, so playback stays smooth.</small></span>
+      </label>
+    </section>
   );
 }
 

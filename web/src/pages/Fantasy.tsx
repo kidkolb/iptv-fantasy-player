@@ -103,6 +103,7 @@ export function Fantasy() {
         </div>
         <div className="actions">
           <button type="button" onClick={() => preview(9.4, 'Touchdown catch, 24 receiving yards')}>Show a touchdown</button>
+          <button type="button" onClick={() => preview(6.1, '41 receiving yards')}>Show a big play</button>
           <button type="button" onClick={() => preview(1.2, '12 rushing yards')}>Show a smaller play</button>
         </div>
       </section>
