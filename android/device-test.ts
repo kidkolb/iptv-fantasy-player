@@ -57,12 +57,15 @@ try {
   let page = await connect();
   const until = async (name: string, test: string, seconds = 30) => {
     for (let i = 0; i < seconds * 2; i++) { if (await page(test).catch(() => false)) { check(name, true); return true; } await sleep(500); }
-    check(name, false, await page('document.body.innerText.slice(0, 400)'));
+    check(name, false, await page('document.body.innerText.slice(0, 1500)'));
+    console.log('focus:', await page(`document.activeElement.outerHTML.slice(0, 200) + ' hidden=' + document.hidden + ' keys=' + JSON.stringify(window.keysSeen)`));
+    console.log(shell('dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true'));
     shot(`failed-${name.replace(/\W+/g, '-')}`);
     return false;
   };
   const events = `window.seen ??= []; { const old = window.tvEvent; if (!window.hooked) { window.hooked = true; window.tvEvent = (e) => { if (e.type === 'player') window.seen.push(e); old(e); }; } } true`;
 
+  await page(`{ window.keysSeen = []; const old = window.tvEvent; window.tvEvent = (e) => { if (e.type === 'key') window.keysSeen.push(e.key); old(e); }; } true`);
   console.log('browser engine:', await page('navigator.userAgent'));
   await until('first screen', `document.body.innerText.includes('Add your IPTV account')`);
   await until('first box has focus', `document.activeElement.name === 'name'`);
