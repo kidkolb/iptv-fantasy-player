@@ -8,11 +8,26 @@ export interface FantasySettings {
   popups: boolean;
   /** A play counts as big from this many yards. */
   minYards: number;
-  /** Holds pop-ups back, because streams run behind the live stats. */
+  /** Holds scores and pop-ups back, because streams run behind the live stats. */
   delay: number;
+  /** The scoreboard over the video. */
+  board: boolean;
+  seeThrough: boolean;
+  /** Without a linked league: whether the user is the away team. */
+  away: boolean;
+  /** A linked ESPN league replaces the lineups entered by hand. */
+  league: { leagueId: string; teamId: string; name: string } | null;
 }
 
-export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0 };
+export interface LeagueInfo {
+  leagueId: string;
+  name: string;
+  teams: { id: string; name: string }[];
+  /** The visitor's own team, when it can be told. */
+  mine: string | null;
+}
+
+export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, seeThrough: false, away: false, league: null };
 
 /** ESPN's default full-PPR values. `allowed` already holds points, worked out from the tiers below. */
 export const WEIGHTS = {
@@ -26,23 +41,28 @@ export type Stats = Partial<Record<Stat, number>>;
 
 export interface PlayerScore {
   points: number;
+  /** Worked out from `stats`. Differs from `points` when that is ESPN's own figure. */
+  calc: number;
   stats: Stats;
   /** Such as "Final" or "10:43 - 2nd"; empty when the team has no game this week. */
   game: string;
 }
+export type ScoredPlayer = FantasyPlayer & PlayerScore;
+export interface FantasySide { name: string; mine: boolean; total: number; players: ScoredPlayer[] }
 export interface FantasyScores {
-  players: Record<string, PlayerScore>;
+  /** Null when there is nothing to show: no lineups yet, or no matchup this week. */
+  home: FantasySide | null;
+  away: FantasySide | null;
+  /** Something the user should know, such as an expired ESPN sign-in. */
+  note: string | null;
   /** Seconds until it is worth asking again. */
   refresh: number;
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
+export const round = (n: number) => Math.round(n * 100) / 100;
 
-export const pointsFor = (stats: Stats) =>
-  round((Object.keys(stats) as Stat[]).reduce((sum, k) => sum + stats[k]! * WEIGHTS[k], 0));
-
-export const total = (players: FantasyPlayer[], scores: FantasyScores) =>
-  round(players.reduce((sum, p) => sum + (scores.players[p.id]?.points ?? 0), 0));
+export const pointsFor = (stats: Stats, weights: Record<Stat, number> = WEIGHTS) =>
+  round((Object.keys(stats) as Stat[]).reduce((sum, k) => sum + stats[k]! * weights[k], 0));
 
 const tier = (n: number, tiers: [number, number][], rest: number) => tiers.find(([max]) => n <= max)?.[1] ?? rest;
 export const allowedPoints = (points: number, yards: number) =>
@@ -65,5 +85,5 @@ export function change(before: PlayerScore, after: PlayerScore, minYards: number
     ...ALWAYS.filter(([k]) => gained(k) > 0).map(([k, label]) => (gained(k) > 1 ? `${label} ×${gained(k)}` : label)),
     ...YARDS.filter(([k]) => gained(k) >= minYards).map(([k, label]) => `${gained(k)} ${label} yards`),
   ];
-  return parts.length ? { text: parts.join(', '), points: round(after.points - before.points) } : null;
+  return parts.length ? { text: parts.join(', '), points: round(after.calc - before.calc) } : null;
 }

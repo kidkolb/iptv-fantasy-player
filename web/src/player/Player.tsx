@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Scoreboard } from '../components/Scoreboard.tsx';
+import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
 import { usePlayer } from './usePlayer.ts';
 
@@ -36,13 +38,22 @@ export function Player({ path, title }: { path: string; title: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [smooth, setSmooth] = useState(loadSmooth);
   const { box, full, awake, wake, toggle } = useFullscreen();
+  const board = useFantasy().data?.board ?? false;
+  const hasScores = useShownScores()?.home != null;
+  const saveFantasy = useSaveFantasy();
   const { state, retry } = usePlayer(video, path, smooth);
   return (
     <>
     <div className={`player ${awake ? 'awake' : ''}`} ref={box} onPointerMove={wake} onPointerDown={wake}>
       <video ref={video} controls controlsList={OWN_FULLSCREEN ? 'nofullscreen' : undefined} playsInline aria-label={title}
         onDoubleClick={OWN_FULLSCREEN ? toggle : undefined} />
-      {OWN_FULLSCREEN && <button type="button" className="fullscreen" onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</button>}
+      <Scoreboard />
+      <div className="player-buttons">
+        {hasScores && (
+          <button type="button" aria-pressed={board} onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>
+        )}
+        {OWN_FULLSCREEN && <button type="button" onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</button>}
+      </div>
       {state.phase === 'error' ? (
         <div className="player-overlay solid" role="alert">
           <p>{state.message}</p>

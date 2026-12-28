@@ -2,11 +2,23 @@
 import { enableCompileCache } from 'node:module';
 import { buildApp } from '../server/app.ts';
 
-export interface ServerStart { secret: string; dataDir: string; webDir: string; cacheDir: string; allowPrivateHosts: boolean }
+export interface ServerStart { secret: string; dataDir: string; webDir: string; cacheDir: string; allowPrivateHosts: boolean; nflUrl?: string }
+/** Asks the main process, which holds the visitor's ESPN sign-in, to read something. */
+export type ShellRequest = { id: number; ask: 'league'; path: string } | { id: number; ask: 'found' };
+export interface ShellReply { id: number; result: unknown }
 export interface ServerReady { port: number; cookie: { name: string; value: string } }
 
 // A steady port keeps the browser cache valid between launches; any free one is used if it is taken.
 const PREFERRED_PORT = 47831;
+
+const waiting = new Map<number, (result: any) => void>();
+let lastId = 0;
+function shell<T>(request: { ask: 'league'; path: string } | { ask: 'found' }): Promise<T> {
+  return new Promise((resolve) => {
+    waiting.set(++lastId, resolve);
+    process.parentPort.postMessage({ ...request, id: lastId } satisfies ShellRequest);
+  });
+}
 
 process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
   enableCompileCache(data.cacheDir);
@@ -21,7 +33,16 @@ process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
     trustProxy: false,
     sessionDays: 3650,
     upstreamTimeoutMs: 15_000,
-  }, { webDir: data.webDir, desktop: true });
+  }, { webDir: data.webDir, desktop: true, nflUrl: data.nflUrl,
+    leagues: {
+      get: (path) => shell<{ status: number; text: string }>({ ask: 'league', path }),
+      found: () => shell<{ leagueId: string; teamId: string | null; member: string | null } | null>({ ask: 'found' }),
+    },
+  });
+  process.parentPort.on('message', (event: { data: ShellReply }) => {
+    waiting.get(event.data.id)?.(event.data.result);
+    waiting.delete(event.data.id);
+  });
 
   await app.listen({ host: '127.0.0.1', port: PREFERRED_PORT })
     .catch(() => app.listen({ host: '127.0.0.1', port: 0 }));

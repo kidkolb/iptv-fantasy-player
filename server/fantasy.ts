@@ -1,7 +1,11 @@
 import { gunzipSync } from 'node:zlib';
 import type { DatabaseSync } from 'node:sqlite';
-import { allowedPoints, DEFAULT_SETTINGS, pointsFor, type FantasyPlayer, type FantasyScores, type FantasySettings, type Stats } from '../shared/fantasy.ts';
+import {
+  allowedPoints, DEFAULT_SETTINGS, pointsFor, round, WEIGHTS,
+  type FantasyPlayer, type FantasyScores, type FantasySettings, type FantasySide, type LeagueInfo, type PlayerScore, type Stat, type Stats,
+} from '../shared/fantasy.ts';
 import { AppError } from './errors.ts';
+import { leagueInfo, leaguePath, LEAGUES, leagueWeights, matchup, type LeagueAccess, type LeagueSide } from './league.ts';
 import { readAll, type Upstream } from './upstream.ts';
 
 // Live NFL stats from the feed behind ESPN's public scoreboard. It needs no login, but ESPN does not
@@ -9,7 +13,7 @@ import { readAll, type Upstream } from './upstream.ts';
 export const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 
 const SECOND = 1000;
-const LIVE = 7 * SECOND;
+const LIVE = 8 * SECOND;
 const FINISHED = 10 * 60 * SECOND;
 const ROSTERS = 12 * 60 * 60 * SECOND;
 const POSITIONS: Record<string, string> = { QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE', PK: 'K', K: 'K' };
@@ -25,9 +29,11 @@ export class Fantasy {
   #db: DatabaseSync;
   #http: Upstream;
   #base: string;
-  #cache = new Map<string, { at: number; value?: Json; pending?: Promise<Json> }>();
+  #leagues: LeagueAccess;
+  #cache = new Map<string, { at: number; value?: Json; pending?: Promise<Json>; failed?: boolean }>();
 
-  constructor(db: DatabaseSync, http: Upstream, base = ESPN) {
+  constructor(db: DatabaseSync, http: Upstream, base = ESPN, leagues?: LeagueAccess) {
+    this.#leagues = leagues ?? { get: (path) => this.#open(LEAGUES + path) };
     this.#db = db;
     this.#http = http;
     this.#base = base;
@@ -38,8 +44,22 @@ export class Fantasy {
     return row ? { ...DEFAULT_SETTINGS, ...JSON.parse(row.data) } : DEFAULT_SETTINGS;
   }
 
-  save(userId: number, settings: FantasySettings) {
-    this.#db.prepare('INSERT INTO fantasy VALUES (?, ?) ON CONFLICT DO UPDATE SET data = excluded.data').run(userId, JSON.stringify(settings));
+  save(userId: number, change: Partial<FantasySettings>) {
+    const data = JSON.stringify({ ...this.settings(userId), ...change });
+    this.#db.prepare('INSERT INTO fantasy VALUES (?, ?) ON CONFLICT DO UPDATE SET data = excluded.data').run(userId, data);
+  }
+
+  /** Looks a league up before linking it. Without an id, uses the one open in the ESPN window. */
+  async look(leagueId?: string): Promise<LeagueInfo | null> {
+    const found = leagueId ? { leagueId, teamId: null, member: null } : await this.#leagues.found?.();
+    if (!found) return null;
+    const { season } = await this.#week();
+    const res = await this.#leagues.get(leaguePath(season, found.leagueId, null));
+    if (res.status === 200) return leagueInfo(found.leagueId, JSON.parse(res.text), found.member, found.teamId);
+    if (!leagueId) return null; // Still signing in.
+    throw res.status === 401 || res.status === 403
+      ? new AppError(400, 'bad_request', 'ESPN says this league is private. Link it from the Windows app, or ask the league manager to make it public.')
+      : new AppError(404, 'not_found', 'ESPN does not have this league for the current season.');
   }
 
   async search(q: string): Promise<FantasyPlayer[]> {
@@ -52,35 +72,83 @@ export class Fantasy {
   }
 
   async scores(userId: number): Promise<FantasyScores> {
-    const { mine, theirs } = this.settings(userId);
-    const lineup = [...mine, ...theirs];
-    if (!lineup.length) return { players: {}, refresh: 300 };
+    const settings = this.settings(userId);
+    const nothing: FantasyScores = { home: null, away: null, note: null, refresh: 300 };
+    if (!settings.league && !settings.mine.length && !settings.theirs.length) return nothing;
 
-    const board = await this.#get('/scoreboard', 20 * SECOND);
+    const { board, season, week } = await this.#week();
+    let sides: { home: LeagueSide; away: LeagueSide };
+    let weights: Record<Stat, number> = WEIGHTS;
+    let note: string | null = null;
+    if (settings.league) {
+      const { leagueId, teamId } = settings.league;
+      const key = `league ${userId} ${leagueId}`;
+      const league = await this.#cached(key, LIVE, () => this.#league(leaguePath(season, leagueId, week)));
+      if (this.#cache.get(key)?.failed) note = 'ESPN is not answering for your league, so totals may be behind. If this lasts, link the league again.';
+      const found = matchup(league, teamId);
+      if (!found) return { ...nothing, note: 'Your team has no matchup this week.' };
+      sides = found;
+      weights = leagueWeights(league);
+    } else {
+      const manual = (name: string, mine: boolean, players: FantasyPlayer[]): LeagueSide =>
+        ({ name, mine, total: 0, players: players.map((p) => ({ ...p, official: 0 })) });
+      const you = manual('You', true, settings.mine);
+      const them = manual('Opponent', false, settings.theirs);
+      sides = settings.away ? { home: them, away: you } : { home: you, away: them };
+    }
+    const lineup = [...sides.home.players, ...sides.away.players];
+
     const games = list(board?.events).map((e) => {
       const c = e?.competitions?.[0];
       const type = (c?.status ?? e?.status)?.type;
       return {
         id: String(e?.id), state: String(type?.state), label: String(type?.shortDetail ?? ''), start: Date.parse(e?.date),
-        teams: list(c?.competitors).map((t) => String(t?.team?.id ?? t?.id)),
+        teams: new Map<string, string>(list(c?.competitors).map((t) => [String(t?.team?.id ?? t?.id), String(t?.team?.abbreviation ?? '')])),
       };
     }).filter((g) => /^\d+$/.test(g.id));
 
-    const players: FantasyScores['players'] = {};
+    const scored = new Map<string, Omit<PlayerScore, 'points'> & { team: string }>();
     await Promise.all(games.map(async (g) => {
-      const here = lineup.filter((p) => g.teams.includes(p.teamId));
+      const here = lineup.filter((p) => g.teams.has(p.teamId));
       if (!here.length) return;
       const summary = g.state === 'pre' ? null : await this.#get(`/summary?event=${g.id}`, g.state === 'in' ? LIVE : FINISHED);
       for (const p of here) {
         const stats = summary ? statsFor(p, summary) : {};
-        players[p.id] = { stats, points: pointsFor(stats), game: g.label };
+        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, team: g.teams.get(p.teamId) || p.team });
       }
     }));
-    for (const p of lineup) players[p.id] ??= { stats: {}, points: 0, game: '' };
+    const finish = (side: LeagueSide): FantasySide => {
+      const players = side.players.map(({ official, ...p }) => {
+        const s = scored.get(p.id) ?? { stats: {}, calc: 0, game: '', team: p.team };
+        return { ...p, ...s, points: settings.league ? official : s.calc };
+      });
+      return { name: side.name, mine: side.mine, players, total: round(settings.league ? side.total : players.reduce((n, p) => n + p.points, 0)) };
+    };
 
-    const relevant = games.filter((g) => lineup.some((p) => g.teams.includes(p.teamId)));
+    const relevant = games.filter((g) => lineup.some((p) => g.teams.has(p.teamId)));
     const soon = relevant.some((g) => g.state === 'pre' && g.start - Date.now() < 15 * 60 * SECOND);
-    return { players, refresh: relevant.some((g) => g.state === 'in') ? 8 : soon ? 30 : 300 };
+    return {
+      home: finish(sides.home), away: finish(sides.away), note,
+      refresh: relevant.some((g) => g.state === 'in') ? 10 : soon ? 30 : 300,
+    };
+  }
+
+  async #week(): Promise<{ board: Json; season: number; week: number | null }> {
+    const board = await this.#get('/scoreboard', 20 * SECOND);
+    const REGULAR = 2;
+    return {
+      board,
+      season: Number(board?.season?.year) || new Date().getFullYear(),
+      week: board?.season?.type === REGULAR ? Number(board?.week?.number) || null : null,
+    };
+  }
+
+  async #league(path: string): Promise<Json> {
+    const res = await this.#leagues.get(path).catch(() => null);
+    if (res?.status === 200) return JSON.parse(res.text);
+    throw new AppError(502, 'scores_unavailable', res?.status === 401 || res?.status === 403
+      ? 'ESPN needs you to sign in again. Link your league again on the Fantasy page.'
+      : 'ESPN’s league scores are not available right now. Try again in a minute.');
   }
 
   async #players(): Promise<FantasyPlayer[]> {
@@ -116,12 +184,14 @@ export class Fantasy {
     entry.pending = load().then(
       (value) => {
         entry.value = value;
+        entry.failed = false;
         entry.at = Date.now();
         // Last week's games are not asked for again.
         for (const [k, e] of this.#cache) if (!e.pending && Date.now() - e.at > ROSTERS) this.#cache.delete(k);
         return value;
       },
       (err: unknown) => {
+        entry.failed = true;
         if (entry.value !== undefined) return entry.value;
         throw err;
       },
@@ -129,15 +199,18 @@ export class Fantasy {
     return entry.pending;
   }
 
+  async #open(url: string): Promise<{ status: number; text: string }> {
+    const res = await this.#http.open(new URL(url), { headers: { 'accept-encoding': 'gzip' }, signal: AbortSignal.timeout(15_000) });
+    const body = await readAll(res.body, 8 * 1024 * 1024);
+    const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(body, { maxOutputLength: 32 * 1024 * 1024 }) : body;
+    return { status: res.status, text: text.toString('utf8') };
+  }
+
   async #fetch(path: string): Promise<Json> {
     try {
-      const res = await this.#http.open(new URL(this.#base + path), {
-        headers: { 'accept-encoding': 'gzip' }, signal: AbortSignal.timeout(15_000),
-      });
-      const body = await readAll(res.body, 8 * 1024 * 1024);
+      const res = await this.#open(this.#base + path);
       if (res.status !== 200) throw new Error('bad status');
-      const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(body, { maxOutputLength: 16 * 1024 * 1024 }) : body;
-      return JSON.parse(text.toString('utf8'));
+      return JSON.parse(res.text);
     } catch {
       throw new AppError(502, 'scores_unavailable', 'Live NFL stats are not available right now. Try again in a minute.');
     }
@@ -158,19 +231,27 @@ export function statsFor(player: FantasyPlayer, summary: Json): Stats {
     add('sack', first(stat('sacksYardsLost')));
     add('int', num(stat('interceptions')));
     add('fumRec', num(stat('fumblesLost')));
+    let notAllowed = 0; // Points the other team's defense scored are not held against this one.
     for (const p of scoring) {
-      if (String(p?.team?.id) !== player.teamId) continue;
-      if (p?.type?.text === 'Safety') add('safety', 1);
-      else if (/(interception|fumble|kickoff|punt) return|return of blocked/i.test(p?.text)
-        || (/fumble recovery in end zone/i.test(p?.text) && !/\(own\)/i.test(p?.type?.text))) add('defTd', 1);
+      const own = String(p?.team?.id) === player.teamId;
+      const text = String(p?.text);
+      if (/return of blocked/i.test(text) && own) add('block', 1);
+      if (p?.type?.text === 'Safety') {
+        if (own) add('safety', 1);
+        else notAllowed += 2;
+      } else if (/(interception|fumble) return|return of blocked/i.test(text)
+        || (/fumble recovery in end zone/i.test(text) && !/\(own\)/i.test(p?.type?.text))) {
+        if (own) add('defTd', 1);
+        else if (!/blocked|kickoff|punt/i.test(`${text} ${p?.type?.text}`)) notAllowed += 6; // Kicking plays do count.
+      } else if (own && /(kickoff|punt) return/i.test(text)) add('defTd', 1);
     }
     const drives = [...list(summary?.drives?.previous), summary?.drives?.current];
     // A drive can be listed as both current and previous.
     const plays = new Map(drives.flatMap((d) => list(d?.plays)).map((p) => [p?.id, p]));
     for (const p of plays.values()) {
-      if (String(p?.start?.team?.id) !== player.teamId && /(punt|goal|extra point) is blocked/i.test(p?.text)) add('block', 1);
+      if (String(p?.start?.team?.id) !== player.teamId && /(punt|goal|extra point) is blocked/i.test(p?.text) && !/blocked (punt|field goal) touchdown/i.test(p?.type?.text)) add('block', 1);
     }
-    if (other && score !== undefined) add('allowed', allowedPoints(num(score), num(stat('totalYards'))));
+    if (other && score !== undefined) add('allowed', allowedPoints(num(score) - notAllowed, num(stat('totalYards'))));
     return s;
   }
 

@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, utilityProcess } from 'electron';
 import { FANTASY_URL } from '../shared/links.ts';
-import { openFantasy } from './fantasy.ts';
-import type { ServerReady, ServerStart } from './server.ts';
+import { findLeague, openFantasy, readLeague } from './fantasy.ts';
+import type { ServerReady, ServerStart, ShellReply, ShellRequest } from './server.ts';
 
 app.setName('IPTV Player');
 const userData = join(app.getPath('appData'), 'IPTV Player'); // The uninstaller removes this same folder.
@@ -38,7 +38,13 @@ async function startServer(): Promise<ServerReady> {
   const secret = await loadSecret();
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(join(__dirname, 'server.cjs'), [], { serviceName: 'IPTV Player server', stdio: 'inherit' });
-    child.once('message', resolve);
+    child.once('message', (ready: ServerReady) => {
+      resolve(ready);
+      child.on('message', async (request: ShellRequest) => {
+        const result = await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
+        child.postMessage({ id: request.id, result } satisfies ShellReply);
+      });
+    });
     child.once('exit', () => {
       reject(new Error('The local server stopped.'));
       if (!quitting) fatal();
@@ -50,6 +56,7 @@ async function startServer(): Promise<ServerReady> {
       webDir: join(app.getAppPath(), 'dist'),
       cacheDir: join(userData, 'Code Cache', 'server'),
       allowPrivateHosts: process.env.ALLOW_PRIVATE_HOSTS === 'true',
+      nflUrl: app.isPackaged ? undefined : process.env.NFL_URL,
     };
     child.postMessage(start);
   });

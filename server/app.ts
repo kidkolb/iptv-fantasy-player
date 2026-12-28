@@ -16,6 +16,7 @@ import { Sealer } from './crypto.ts';
 import { openDb } from './db.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
 import { Fantasy } from './fantasy.ts';
+import type { LeagueAccess } from './league.ts';
 import { FavoriteStore } from './favorites.ts';
 import { HiddenStore } from './hidden.ts';
 import { MediaLinks, registerMedia } from './media.ts';
@@ -40,6 +41,7 @@ const accountBody = {
   },
 };
 
+const LEAGUE_ID = { type: 'string', pattern: '^\\d{1,15}$' };
 const lineup = {
   type: 'array',
   maxItems: 20,
@@ -58,7 +60,6 @@ const lineup = {
 };
 const fantasyBody = {
   type: 'object',
-  required: ['mine', 'theirs', 'popups', 'minYards', 'delay'],
   additionalProperties: false,
   properties: {
     mine: lineup,
@@ -66,12 +67,23 @@ const fantasyBody = {
     popups: { type: 'boolean' },
     minYards: { type: 'integer', minimum: 1, maximum: 100 },
     delay: { type: 'integer', minimum: 0, maximum: 300 },
+    board: { type: 'boolean' },
+    seeThrough: { type: 'boolean' },
+    away: { type: 'boolean' },
+    league: {
+      type: ['object', 'null'],
+      required: ['leagueId', 'teamId', 'name'],
+      additionalProperties: false,
+      properties: { leagueId: LEAGUE_ID, teamId: { type: 'string', pattern: '^\\d{1,4}$' }, name: { type: 'string', maxLength: 100 } },
+    },
   },
 };
 
 export interface AppOptions {
   /** Where NFL stats come from; tests point this at a local server. */
   nflUrl?: string;
+  /** Reads ESPN leagues with the visitor's own sign-in; only the desktop shell has one. */
+  leagues?: LeagueAccess;
   logStream?: { write(s: string): void };
   /** Folder with the built web app. Defaults to dist/ in the project. */
   webDir?: string;
@@ -101,7 +113,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
   const hidden = new HiddenStore(db);
   const favorites = new FavoriteStore(db);
-  const fantasy = new Fantasy(db, http, opts.nflUrl);
+  const fantasy = new Fantasy(db, http, opts.nflUrl, opts.leagues);
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
   const catalog = new Catalog(xtream, new Cache(300_000), links, hidden, favorites);
   app.addHook('onClose', async () => {
@@ -298,9 +310,15 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
 
   // ---- Fantasy ----
   app.get('/api/fantasy', async (req) => fantasy.settings(requireUser(req).id));
-  app.put<{ Body: FantasySettings }>('/api/fantasy', { schema: { body: fantasyBody } }, async (req) => {
+  app.put<{ Body: Partial<FantasySettings> }>('/api/fantasy', { schema: { body: fantasyBody } }, async (req) => {
     fantasy.save(requireUser(req).id, req.body);
     return { ok: true };
+  });
+  app.post<{ Body: { leagueId?: string } }>('/api/fantasy/league', {
+    schema: { body: { type: 'object', additionalProperties: false, properties: { leagueId: LEAGUE_ID } } },
+  }, async (req) => {
+    requireUser(req);
+    return { league: await fantasy.look(req.body.leagueId) };
   });
   app.get('/api/fantasy/scores', async (req) => fantasy.scores(requireUser(req).id));
   app.get<{ Querystring: { q: string } }>('/api/fantasy/players', {

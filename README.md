@@ -221,14 +221,16 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 ### Fantasy matchup
 
-**Fantasy** holds your starting lineup and your opponent's. While games are on, the server reads the stats of the games your players are in every 8 seconds, works out full-PPR points, and the app shows a pop-up over the video, full screen included, for scores, turnovers and gains of 5 yards or more (adjustable). Points come from the box score, not from reading play descriptions.
+**Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video (home left, away right, with a Hide scores button), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 10 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
 
-- **Source:** the feed behind ESPN's public scoreboard (`site.api.espn.com`). It needs no login, but ESPN does not document or guarantee it. If it changes or stops, only this screen is affected. The server must be able to reach that address.
-- **Scoring:** ESPN's default full-PPR values, listed in `shared/fantasy.ts`. Custom league scoring is not supported, defenses can differ slightly from the official points allowed, and a touchdown an offensive player scores on a recovered fumble is not counted.
-- **Delay:** streams run behind live, so pop-ups can be held back by up to 2 minutes.
-- Lineups are entered by hand and stay until changed. ESPN has no public API for reading a league.
+**Linking an ESPN league** fills in both lineups and uses ESPN's own totals and the league's points per play (yardage bonuses are not included in the value shown for a single play, only in the totals).
 
-**Open ESPN Fantasy** opens ESPN's own site: in the desktop app, a small window that stays above the player; in the web app, a new tab. Sign-in happens on ESPN's page. The app does not read the page or handle the password, and the window keeps its cookies apart from the player's, in the app data folder that the uninstaller can remove.
+- *Desktop app:* **Link ESPN league** opens ESPN's site in its own window. Sign-in happens on ESPN's page, so the app never sees the password. Once a league page is open, the app reads that league with the same sign-in. The sign-in cookies stay in that window's separate store, in the app data folder that the uninstaller can remove, and are sent only to ESPN.
+- *Web app:* public leagues only, by address. It never asks for ESPN credentials or cookies.
+
+**Without a league,** starters are picked by hand and scored with ESPN's default full-PPR values, listed in `shared/fantasy.ts`. Against ESPN's published points for 61 games, all 1,712 offensive players and kickers matched, and 118 of 122 defenses.
+
+**Sources:** `site.api.espn.com` (live stats) and `lm-api-reads.fantasy.espn.com` (leagues), which ESPN's own pages use. ESPN does not document or guarantee them. If they change, only this feature is affected.
 
 ## Provider behaviour assumed
 
