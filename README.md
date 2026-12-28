@@ -265,6 +265,10 @@ What this does not protect against:
 
 Use this only with subscriptions and content you have the right to access.
 
+## Support the project
+
+The app is free. If you like it, you can leave a tip: [cash.app/$pencerkolb5](https://cash.app/$pencerkolb5). Donations are optional, unlock nothing, and do not pay for any channels or streams.
+
 ## Contributing
 
 Bug reports and pull requests are welcome. Before opening one, run `npm run check`. Never post provider addresses, logins or playlists in an issue; use the [mock provider](#try-it-with-the-mock-provider) to show a problem. Changes that add content or providers, or get around payment or copy protection, will not be accepted.

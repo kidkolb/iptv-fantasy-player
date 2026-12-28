@@ -387,3 +387,6 @@ dt { color: var(--muted); }
 .about pre { max-height: 24rem; overflow: auto; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.8125rem; white-space: pre-wrap; }
 .about details + button { margin-top: 0.75rem; }
 .try-demo { display: grid; gap: 0.5rem; }
+.donate { display: grid; gap: 0.5rem; }
+.donate .button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-weight: 550; text-decoration: none; }
+.donate .button:hover { background: var(--raised); }

@@ -20,7 +20,7 @@ If you believe a provider is streaming your work without permission, contact tha
 
 ## Price and license
 
-The app is free and has no purchases. Its source code is available under the MIT license. The open-source packages it includes have their own licenses, listed below.
+The app is free and has no purchases. Donations are voluntary, unlock nothing, and are not payment for any channel, stream or support. Its source code is available under the MIT license. The open-source packages it includes have their own licenses, listed below.
 
 ## No warranty
 

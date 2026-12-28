@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, shell, utilityProcess } from 'electron';
 import { NOTICES_URL } from '../shared/edition.ts';
-import { FANTASY_URL } from '../shared/links.ts';
+import { DONATE_URL, FANTASY_URL } from '../shared/links.ts';
 import { findLeague, openFantasy, readLeague } from './fantasy.ts';
 import type { ServerReady, ServerStart, ShellReply, ShellRequest } from './server.ts';
 
@@ -83,6 +83,7 @@ function createWindow(): BrowserWindow {
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url === FANTASY_URL) openFantasy(window);
+    if (url === DONATE_URL) void shell.openExternal(DONATE_URL);
     if (url === NOTICES_URL) void shell.openPath(join(dirname(process.execPath), 'LICENSES.chromium.html'));
     return { action: 'deny' };
   });

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { APP_VERSION, NOTICES_URL } from '../../../shared/edition.ts';
+import { Donate } from '../components/Donate.tsx';
 import { useSession } from '../api.ts';
 import privacy from '../legal/privacy.md?raw';
 import terms from '../legal/terms.md?raw';
@@ -22,6 +23,7 @@ export function About() {
     <main className="page narrow about">
       <h1>About IPTV Player</h1>
       <p>Version {APP_VERSION}. A free player for TV subscriptions you already have. It includes no channels of its own.</p>
+      <Donate />
       <section id="privacy"><h2>Privacy policy</h2><Text source={privacy} /></section>
       <section id="terms"><h2>Terms of use</h2><Text source={terms} /></section>
       <section>

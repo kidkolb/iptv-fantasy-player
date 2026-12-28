@@ -20,6 +20,7 @@ Your provider login is used only to sign in to that provider, load its channels 
 
 - **Your TV provider.** The app sends your username and password to the server address you enter, and asks it for the items you open. As with any internet connection, the provider can see your IP address, and its own privacy policy applies. Its channel lists may point to artwork or video on other servers, which then also see your IP address.
 - **ESPN, only if you use Fantasy.** The app asks ESPN for scores and lineups. If you link a league, you sign in on ESPN's own page. The app never sees your password; ESPN's sign-in cookies are kept on this device and sent only to ESPN. ESPN can see your IP address, and its own privacy policy applies. Unlink the league and clear your lineup on the Fantasy page to stop this.
+- **Cash App, only if you donate.** The donate button opens Cash App in your browser, where its own privacy policy applies. The app sends it nothing about you. The publisher sees what Cash App shows people who receive a payment, such as your name there.
 - **Nobody else.** The publisher does not receive, sell or share your information.
 
 ## How it is protected

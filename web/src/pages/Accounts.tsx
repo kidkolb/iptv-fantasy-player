@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import type { Account, AccountStatus, SessionInfo } from '../../../shared/types.ts';
 import { api, setSession, useAccounts, useSession } from '../api.ts';
+import { Donate } from '../components/Donate.tsx';
 import { ErrorNotice, Loading } from '../components/ui.tsx';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -36,6 +37,7 @@ export function Accounts() {
         : <button type="button" onClick={() => setAdding(true)}>Add account</button>}
       {desktop && !demo && <TryDemo />}
       {!desktop && <SignInSettings />}
+      {!none && <Donate />}
       <p className="muted"><Link to="/about">About, privacy and terms</Link></p>
     </main>
   );
