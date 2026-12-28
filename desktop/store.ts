@@ -10,4 +10,4 @@ for (const dir of ['dist', 'dist-desktop']) {
     if (/\.(js|cjs|css|html|txt)$/.test(f) && /espn/i.test(readFileSync(join(dir, f), 'utf8'))) throw new Error(`ESPN code left in ${dir}/${f}`);
   }
 }
-if (!process.argv.includes('--check')) run('npx electron-builder --win --x64 --config desktop/store-builder.cjs');
+if (!process.argv.includes('--check')) run('npx electron-builder --win appx --x64 --config desktop/store-builder.cjs');

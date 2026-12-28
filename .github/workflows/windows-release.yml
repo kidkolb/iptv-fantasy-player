@@ -3,6 +3,10 @@
 name: Windows release
 on:
   workflow_dispatch:
+    inputs:
+      store_only:
+        description: Only build and test the Microsoft Store package, without publishing
+        type: boolean
   push:
     branches: [main]
     paths: [package.json, desktop/store.json, .github/workflows/windows-release.yml]
@@ -26,8 +30,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist:win
+        if: ${{ !inputs.store_only }}
 
       - name: Install, open and uninstall the app
+        if: ${{ !inputs.store_only }}
         shell: pwsh
         run: ./desktop/smoke-test.ps1
 
@@ -38,6 +44,7 @@ jobs:
         run: ./desktop/store-test.ps1
 
       - name: Publish
+        if: ${{ !inputs.store_only }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

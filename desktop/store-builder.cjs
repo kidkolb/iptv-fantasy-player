@@ -4,7 +4,6 @@ const store = require('./store.json');
 module.exports = {
   extends: 'electron-builder.yml',
   directories: { output: 'release/store' },
-  win: { target: [{ target: 'appx', arch: ['x64'] }] },
   appx: {
     artifactName: 'Microsoft-Store-upload-${version}.${ext}',
     applicationId: 'IPTVPlayer',
