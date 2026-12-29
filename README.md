@@ -178,7 +178,7 @@ For Fire TVs and sticks that run Fire OS 6 or later (Android). Newer devices wit
 **Install:** on the TV, allow the Downloader app to install unknown apps (Settings → My Fire TV → Developer options), then enter this address in Downloader:
 
 ```
-github.com/kidkolb/iptv-fantasy-player/releases/latest/download/IPTV-Player-FireTV.apk
+is.gd/kolbtv
 ```
 
 To update, do the same again. Removing the app deletes its data.
