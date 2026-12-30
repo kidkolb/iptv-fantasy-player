@@ -19,7 +19,7 @@ for (let i = 0; i < 60; i++) {
   if (text === 'Update to 99.0.0') break;
   await sleep(500);
 }
-if (text !== 'Update to 99.0.0') throw new Error(`No update offered: "${text}"`);
+if (text !== 'Update to 99.0.0') throw new Error(`No update offered: "${text}", ${await run(`fetch('/api/update').then(async (r) => r.status + ' ' + await r.text())`)}`);
 console.log('ok: update offered');
 await run(`document.querySelector('.top .update').click()`);
 ws.close();

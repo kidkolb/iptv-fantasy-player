@@ -50,6 +50,7 @@ if ($newer) {
   }) } | ConvertTo-Json -Depth 5 | Set-Content "$folder/latest.json"
   $files = Start-Process python '-m', 'http.server', '8092', '--bind', '127.0.0.1', '--directory', "`"$folder`"" -PassThru -WindowStyle Hidden
   try {
+    Wait-For 'newer version is served' { (Invoke-RestMethod http://127.0.0.1:8092/latest.json).tag_name -eq 'v99.0.0' } | Out-Null
     $env:IPTV_PLAYER_TEST_UPDATE = 'http://127.0.0.1:8092/latest.json'
     Start-Process "$app\IPTV Player.exe" '--remote-debugging-port=9333'
     Wait-For 'app opens again' { (Invoke-RestMethod http://127.0.0.1:9333/json) | Where-Object { $_.type -eq 'page' -and $_.url -like '*/accounts' } } | Out-Null

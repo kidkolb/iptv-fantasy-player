@@ -8,7 +8,7 @@ const REPO = 'kidkolb/iptv-fantasy-player';
 const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const FILES = `https://github.com/${REPO}/releases/download/`;
 const EVERY = 6 * 60 * 60_000;
-const AGAIN = 30 * 60_000; // After a failed check.
+const AGAIN = 5 * 60_000; // After a failed check.
 const MAX = 400 << 20;
 
 export interface UpdaterOptions {
