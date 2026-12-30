@@ -9,9 +9,11 @@ const tv: Plugin = {
   name: 'tv',
   enforce: 'pre',
   resolveId(id) {
+    if (id.endsWith('/films/index.ts')) return '\0no-films'; // Too heavy for a TV, and never asked for.
     // Same pages, but video plays in the TV's own player.
     return id.endsWith('/player/Player.tsx') ? resolve('web/src/tv/TvPlayer.tsx') : null;
   },
+  load: (id) => (id === '\0no-films' ? 'export {}' : null),
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: licenses('.', 'tv') });
   },

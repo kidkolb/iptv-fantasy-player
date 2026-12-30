@@ -40,7 +40,7 @@ export function licenses(root = '.', app: 'server' | 'tv' = 'server'): string {
     seen.set(id, `${id} (${pkg.license ?? 'see below'})\n\n${body}`);
     for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
   };
-  for (const name of [...(app === 'tv' ? [] : Object.keys(read(root).dependencies)), ...WEB]) visit(name, root);
+  for (const name of [...(app === 'tv' ? [] : [...Object.keys(read(root).dependencies), 'three']), ...WEB]) visit(name, root);
   const native = app === 'tv' ? TV_LIBRARIES + readFileSync(join(root, 'android/APACHE-2.0.txt'), 'utf8') + `\n\n${'-'.repeat(72)}\n\n` : '';
   return native + [...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text).join(`\n\n${'-'.repeat(72)}\n\n`) + '\n';
 }

@@ -190,6 +190,11 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .fantasy-popups.big { inset: 0; width: auto; overflow: hidden; }
 .fantasy-card.big { position: absolute; left: 50%; bottom: 6.5rem; width: min(32rem, calc(100vw - 2rem)); translate: -50% 0; animation: slam 0.45s calc(var(--hit) + 0.45s) cubic-bezier(0.2, 1.5, 0.4, 1) backwards; border-top: 5px solid var(--accent-fill); }
 .play-stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+.film { opacity: 0; }
+.film.on { opacity: 1; animation: film-fade var(--length) linear both; background: radial-gradient(ellipse at 50% 55%, rgb(3 6 18 / 0.8), rgb(3 6 18 / 0.5) 60%, rgb(3 6 18 / 0.2)); }
+.film.on.touchdown { background: #03060f; animation-name: film-iris; }
+@keyframes film-fade { from, to { opacity: 0; } 5%, 94% { opacity: 1; } }
+@keyframes film-iris { from, to { clip-path: circle(0); } 7%, 94% { clip-path: circle(75%); } }
 .marquee { position: absolute; inset-inline: 0; top: 26%; text-align: center; font-size: clamp(2.75rem, 11.5vw, 11rem); line-height: 0.95; font-weight: 900; font-stretch: 125%; font-style: italic; text-transform: uppercase; letter-spacing: -0.02em; animation: leave 0.6s calc(var(--hit) + 3.6s) ease-in both; }
 .marquee .word { display: inline-block; white-space: nowrap; margin-inline: 0.12em; }
 .marquee .letter {

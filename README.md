@@ -259,6 +259,8 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Big plays** worth 5 points or more, and touchdowns, get a full-screen animation. Try them with the buttons on the Fantasy page. Devices set to reduce motion show only the score card.
 
+In the Windows app they are 3D films in the style of a bowling alley: ten for touchdowns, which fill the window, and ten shorter ones for big plays, which leave the video visible behind them. They come in random order, and all ten are shown before any repeats. They are in `web/src/films`, drawn with [three.js](https://threejs.org); every character and letter is built in code. PCs that cannot draw 3D with their graphics card get the flat animation instead.
+
 **In the Windows app** there is more:
 
 - **Watch a player:** click a player in the lineups, on the Fantasy page or over the video, to open the channel with that game. The app finds it from channel names, the guide, the network and the local station of either city (`server/games.ts`). When it is not sure it asks, and remembers the answer for that game.
