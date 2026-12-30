@@ -29,6 +29,10 @@ export function Live() {
     column.current?.scrollTo({ top: 0 });
   }, [view]);
 
+  // A list that was open before is drawn whole at first, to find the way back to where it was left.
+  const listed = useRef(!c.items.isSuccess);
+  useEffect(() => { listed.current = true; }, []);
+
   const rest = new URLSearchParams(params);
   rest.delete('ch');
   rest.delete('game');
@@ -58,13 +62,13 @@ export function Live() {
           : c.total === 0 ? <NoMatches favorites={c.onFavorites} searching={c.q !== ''} what="channels" />
           : (
             <>
-              {c.pages.map((items, i) => (
-                <Channels key={`${view} ${i}`} accountId={accountId} items={items} rest={String(rest)} onMenu={menus.onItem}
+              {c.pages.flatMap(strips).map((items, i) => (
+                <Channels key={`${view} ${i}`} later={i > 1 && listed.current} accountId={accountId} items={items} rest={String(rest)} onMenu={menus.onItem}
                   current={items.some((ch) => ch.id === channelId) ? channelId : null} replace={TV && channelId !== null} />
               ))}
             </>
           )}
-        {c.items.hasNextPage && <MoreButton busy={c.items.isFetchingNextPage} onMore={() => void c.items.fetchNextPage()} />}
+        {c.items.hasNextPage && <MoreButton ahead={5000} busy={c.items.isFetchingNextPage} onMore={() => void c.items.fetchNextPage()} />}
         {c.items.isSuccess && <RefreshLink refresh={c.refresh} />}
       </section>
       <section className="stage" aria-label="Now watching">
@@ -75,15 +79,24 @@ export function Live() {
   );
 }
 
-/** One page of the list. Left alone while nothing about it changes, and empty while far out of sight, so that a list can get very long. */
-const Channels = memo(function Channels({ accountId, items, rest, current, replace, onMenu }: {
-  accountId: string; items: Item[]; rest: string; current: string | null; replace: boolean; onMenu: (e: MouseEvent, item: Item, href: string) => void;
+/** A page is drawn a few rows at a time: all at once holds up a TV that is scrolling. */
+const STRIP = 12;
+const cut = new WeakMap<Item[], Item[][]>();
+function strips(page: Item[]): Item[][] {
+  let all = cut.get(page);
+  if (!all) cut.set(page, all = Array.from({ length: Math.ceil(page.length / STRIP) }, (_, i) => page.slice(i * STRIP, (i + 1) * STRIP)));
+  return all;
+}
+
+/** Some rows of the list. Left alone while nothing about them changes, and empty while far out of sight, so that a list can get very long. */
+const Channels = memo(function Channels({ accountId, items, later, rest, current, replace, onMenu }: {
+  accountId: string; items: Item[]; later: boolean; rest: string; current: string | null; replace: boolean; onMenu: (e: MouseEvent, item: Item, href: string) => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const [height, setHeight] = useState<number | null>(null); // Only when empty.
+  const [height, setHeight] = useState<string | null>(later ? `${items.length * 3.75}rem` : null); // Only when empty.
   useEffect(() => {
     const e = list.current!;
-    const seen = new IntersectionObserver((all) => setHeight(all.at(-1)!.isIntersecting ? null : (h) => h ?? e.offsetHeight), { rootMargin: '1500px', root: scroller(e) });
+    const seen = new IntersectionObserver((all) => setHeight(all.at(-1)!.isIntersecting ? null : (h) => h ?? `${e.offsetHeight}px`), { rootMargin: '1000px', root: scroller(e) });
     seen.observe(e);
     return () => seen.disconnect();
   }, []);

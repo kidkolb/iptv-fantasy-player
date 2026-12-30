@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router';
 import type { Category, Item, Kind, Page } from '../../shared/types.ts';
 import { api } from './api.ts';
 
-const PAGE = 60;
+/** Rows of channels are only drawn near the screen, so more of them can be fetched ahead. */
+const PAGE = 60, CHANNELS = 180;
 /** Stands in for a category id in the URL. */
 export const FAVORITES = '*favorites';
 
@@ -13,6 +14,7 @@ export function useCatalog(accountId: string, kind: Kind, manage = false) {
   const category = params.get('cat') ?? '';
   const q = params.get('q') ?? '';
   const client = useQueryClient();
+  const size = kind === 'live' && !manage ? CHANNELS : PAGE;
 
   const set = (key: 'cat' | 'q', value: string) => setParams((prev) => {
     const next = new URLSearchParams(prev);
@@ -29,7 +31,7 @@ export function useCatalog(accountId: string, kind: Kind, manage = false) {
     queryKey: ['catalog', accountId, kind, 'items', manage, category, q],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
-      const query = new URLSearchParams({ offset: String(pageParam), limit: String(PAGE) });
+      const query = new URLSearchParams({ offset: String(pageParam), limit: String(size) });
       if (category === FAVORITES) query.set('favorites', 'true');
       else if (category) query.set('category', category);
       if (manage) query.set('manage', 'true');

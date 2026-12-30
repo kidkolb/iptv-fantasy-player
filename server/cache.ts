@@ -55,12 +55,14 @@ export class Cache {
   #set(key: string, value: unknown, policy: CachePolicy) {
     this.#remove(key);
     const weight = Array.isArray(value) ? value.length + 1 : 10;
-    if (weight > this.#maxWeight) return;
     const now = Date.now();
     this.#entries.set(key, { value, weight, freshUntil: now + policy.ttlMs, staleUntil: now + policy.ttlMs + policy.staleMs });
     this.#weight += weight;
-    for (const oldest of this.#entries.keys()) {
-      if (this.#weight <= this.#maxWeight) break;
+    for (const [oldest, e] of this.#entries) {
+      if (this.#weight <= this.#maxWeight || oldest === key) break;
+      // A list too large for the limit stays until another large one comes: without it, every page of it would
+      // load the whole list again.
+      if (e.weight > this.#maxWeight && weight < this.#maxWeight / 2) continue;
       this.#remove(oldest);
     }
   }

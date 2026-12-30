@@ -100,8 +100,11 @@ function neighbours(from: Element): Element[] {
   const entry = from.closest('.channels li, .posters li, .category-list > *');
   if (!entry) return [];
   const found = [entry], far = entry.closest('.posters') ? 8 : 1; // More than a row of posters.
-  for (let e = entry.previousElementSibling, n = 0; e && n < far; e = e.previousElementSibling, n++) found.unshift(e);
-  for (let e = entry.nextElementSibling, n = 0; e && n < far; e = e.nextElementSibling, n++) found.push(e);
+  // A long list is in several parts, one after another.
+  const before = (e: Element) => e.previousElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.previousElementSibling?.querySelector(':scope > li:last-child') : null);
+  const after = (e: Element) => e.nextElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.nextElementSibling?.querySelector(':scope > li') : null);
+  for (let e = before(entry), n = 0; e && n < far; e = before(e), n++) found.unshift(e);
+  for (let e = after(entry), n = 0; e && n < far; e = after(e), n++) found.push(e);
   return found.flatMap((e) => (e.matches(FOCUSABLE) ? e : [...e.querySelectorAll(FOCUSABLE)]));
 }
 

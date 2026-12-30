@@ -104,6 +104,17 @@ describe('cache', () => {
     assert.deepEqual(await cache.get('k', policy, load), [1]);
   });
 
+  it('keeps a list larger than the limit until another large one comes', async () => {
+    const cache = new Cache(25);
+    const long = { ttlMs: 10_000, staleMs: 0 };
+    let loads = 0;
+    const get = (k: string, size: number) => cache.get(k, long, async () => { loads++; return Array(size).fill(k); });
+    await get('huge', 100); await get('small', 1); await get('small 2', 1); await get('huge', 100);
+    assert.equal(loads, 3);
+    await get('other', 90); await get('huge', 100);
+    assert.equal(loads, 5);
+  });
+
   it('evicts the least recently used entry and forgets by prefix', async () => {
     const cache = new Cache(25);
     const long = { ttlMs: 10_000, staleMs: 0 };

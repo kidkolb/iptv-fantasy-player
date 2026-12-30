@@ -101,10 +101,10 @@ export function localBackend(on: Device) {
   };
 
   const xtream = new Xtream({ json });
-  const catalog = new Catalog(xtream, new Cache(150_000), {
+  const catalog = new Catalog(xtream, new Cache(300_000), {
     image: (_user, url) => `/native/image?u=${encodeURIComponent(url)}`,
     media: (_user, _account, url) => url, // Goes straight to the player on this device.
-  }, hidden, favorites);
+  }, hidden, favorites, { ttlMs: 12 * 3_600_000, staleMs: 24 * 3_600_000 }); // Reading a long list again takes a TV seconds, so not while someone is watching.
   const fantasy = new Fantasy(
     { load: () => saved.fantasy, save: (_user, data) => { saved.fantasy = data; save(); } },
     (url) => get('/native/get?u=', url, 15_000),

@@ -49,8 +49,12 @@ export class Catalog {
   #links: Links;
   #hidden: Hidden;
   #favorites: Favorites;
+  #lists: CachePolicy;
+  /** The list asked for last, which is nearly always asked for again, for its next page. */
+  #last: { from: unknown[]; matches: CatalogItem[]; hidden: number } | null = null;
 
-  constructor(xtream: Xtream, cache: Cache, links: Links, hidden: Hidden, favorites: Favorites) {
+  constructor(xtream: Xtream, cache: Cache, links: Links, hidden: Hidden, favorites: Favorites, lists: CachePolicy = POLICY.lists) {
+    this.#lists = lists;
     this.#favorites = favorites;
     this.#hidden = hidden;
     this.#xtream = xtream;
@@ -77,7 +81,7 @@ export class Catalog {
   }
 
   #items(a: OpenAccount, kind: Kind, refresh = false) {
-    return this.#cache.get(this.#key(a, `${kind}:items`), POLICY.lists, async () =>
+    return this.#cache.get(this.#key(a, `${kind}:items`), this.#lists, async () =>
       parseCatalog(await this.#xtream.items(a.credentials, kind), kind === 'series' ? 'series_id' : 'stream_id'), refresh);
   }
 
@@ -86,7 +90,7 @@ export class Catalog {
   }
 
   #categories(a: OpenAccount, kind: Kind, refresh = false) {
-    return this.#cache.get(this.#key(a, `${kind}:categories`), POLICY.lists, async () =>
+    return this.#cache.get(this.#key(a, `${kind}:categories`), this.#lists, async () =>
       parseCategories(await this.#xtream.categories(a.credentials, kind)), refresh);
   }
 
@@ -117,14 +121,25 @@ export class Catalog {
     const all = await this.#items(a, kind);
     const hidden = this.#hidden.get(a.id, kind);
     const favorites = this.#favorites.get(a.id, kind);
+    // All of these are replaced, never changed, so the same ones mean the same list.
+    const from = [all, hidden, favorites, query.category, query.q, query.manage, query.favorites];
+    if (!this.#last || from.some((x, i) => x !== this.#last!.from[i])) this.#last = { from, ...this.#match(all, hidden, favorites, query) };
+    const { matches, hidden: count } = this.#last;
+    return {
+      total: matches.length,
+      hidden: count,
+      items: matches.slice(query.offset, query.offset + query.limit).map((i) => this.#publicItem(userId, a, kind, i)),
+    };
+  }
+
+  #match(all: CatalogItem[], hidden: HiddenSets, favorites: ReadonlySet<string>, query: ItemQuery) {
     // Favorites are shown even when hidden, so it is possible to hide everything else.
     const matches = query.favorites ? inOrder(filterItems(all, query), favorites) : filterItems(all, query).filter((i) =>
       query.manage ? inVisibleCategory(i, hidden) : isVisible(i, hidden));
     const anyHidden = hidden.items.size > 0 || hidden.categories.size > 0;
     return {
-      total: matches.length,
+      matches,
       hidden: anyHidden ? all.reduce((n, i) => n + (isVisible(i, hidden) ? 0 : 1), 0) : 0,
-      items: matches.slice(query.offset, query.offset + query.limit).map((i) => this.#publicItem(userId, a, kind, i)),
     };
   }
 

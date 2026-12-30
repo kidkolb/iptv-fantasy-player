@@ -113,15 +113,15 @@ export function scroller(e: HTMLElement) {
 }
 
 /** Loads the next page when scrolled near, and stays usable as a plain button. */
-export function MoreButton({ busy, onMore }: { busy: boolean; onMore: () => void }) {
+export function MoreButton({ busy, onMore, ahead = 1200 }: { busy: boolean; onMore: () => void; ahead?: number }) {
   const ref = useRef<HTMLButtonElement>(null);
   const latest = useRef(onMore);
   latest.current = onMore;
   useEffect(() => {
     if (busy) return;
-    const seen = new IntersectionObserver((e) => e[0]?.isIntersecting && latest.current(), { rootMargin: '1200px', root: scroller(ref.current!) });
+    const seen = new IntersectionObserver((e) => e[0]?.isIntersecting && latest.current(), { rootMargin: `${ahead}px`, root: scroller(ref.current!) });
     seen.observe(ref.current!);
     return () => seen.disconnect();
-  }, [busy]);
+  }, [busy, ahead]);
   return <button ref={ref} type="button" className="more" disabled={busy} onClick={onMore}>{busy ? 'Loading…' : 'Show more'}</button>;
 }
