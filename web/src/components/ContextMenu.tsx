@@ -1,0 +1,114 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router';
+import type { Category, HideTarget, Item, Kind } from '../../../shared/types.ts';
+import { useFavorite, useFavoriteCategory, useHide } from '../useActions.ts';
+
+interface Choice { label: string; run: () => void }
+interface Open { x: number; y: number; title: string; choices: Choice[]; from: HTMLElement }
+
+/** The menu opened by a right-click, or by the Menu key on whatever has the focus. */
+function Menu({ open, onClose }: { open: Open; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState({ left: open.x, top: open.y });
+
+  useLayoutEffect(() => {
+    const { width, height } = ref.current!.getBoundingClientRect();
+    setAt({ left: Math.max(8, Math.min(open.x, innerWidth - width - 8)), top: Math.max(8, Math.min(open.y, innerHeight - height - 8)) });
+    ref.current!.querySelector('button')?.focus({ preventScroll: true });
+  }, [open]);
+
+  useEffect(() => {
+    const outside = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    addEventListener('pointerdown', outside, true);
+    addEventListener('scroll', outside, true);
+    addEventListener('resize', onClose);
+    addEventListener('blur', onClose);
+    return () => {
+      removeEventListener('pointerdown', outside, true);
+      removeEventListener('scroll', outside, true);
+      removeEventListener('resize', onClose);
+      removeEventListener('blur', onClose);
+    };
+  }, [onClose]);
+
+  const leave = () => { onClose(); open.from.focus({ preventScroll: true }); };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); return leave(); }
+    const all = [...ref.current!.querySelectorAll('button')];
+    const i = all.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 + all.length : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    all[next % all.length]!.focus();
+  };
+
+  return createPortal(
+    <div ref={ref} className="context-menu" role="menu" aria-label={open.title} style={at} onKeyDown={onKeyDown} onContextMenu={(e) => e.preventDefault()}>
+      <p aria-hidden="true">{open.title}</p>
+      {open.choices.map((c) => <button key={c.label} type="button" role="menuitem" tabIndex={-1} onClick={() => { leave(); c.run(); }}>{c.label}</button>)}
+    </div>,
+    document.body,
+  );
+}
+
+const WORDS = { live: ['channel', 'channels'], movies: ['movie', 'movies'], series: ['series', 'series'] } as const;
+
+/** Right-click menus for the entries and categories of a section. Render `view` once. */
+export function useMenus(accountId: string, kind: Kind, list: { category: string; setCategory: (id: string) => void }) {
+  const navigate = useNavigate();
+  const star = useFavorite(accountId, kind);
+  const pin = useFavoriteCategory(accountId, kind);
+  const hide = useHide(accountId, kind);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null);
+  const close = useRef(() => setOpen(null)).current;
+  const [one, many] = WORDS[kind];
+
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 8_000);
+    return () => clearTimeout(t);
+  }, [note]);
+
+  const failed = (e: Error) => setNote({ text: e.message });
+  const hideOne = (target: HideTarget, id: string, name: string) => hide.mutate({ target, hide: true, ids: [id] }, {
+    onError: failed,
+    onSuccess: () => {
+      if (target === 'categories' && list.category === id) list.setCategory('');
+      setNote({ text: `${name} is hidden.`, undo: () => { setNote(null); hide.mutate({ target, hide: false, ids: [id] }, { onError: failed }); } });
+    },
+  });
+  const show = (e: MouseEvent, title: string, choices: Choice[]) => {
+    e.preventDefault();
+    const from = e.currentTarget as HTMLElement;
+    const box = from.getBoundingClientRect();
+    // From the keyboard there is no pointer, so the menu opens at the entry.
+    const keyboard = e.clientX === 0 && e.clientY === 0;
+    setOpen({ x: keyboard ? box.left + 24 : e.clientX, y: keyboard ? box.bottom : e.clientY, title, from: from.matches('a, button') ? from : from.querySelector<HTMLElement>('a') ?? from,
+      choices: [...choices, { label: `Hide or show ${many}…`, run: () => navigate('manage') }] });
+  };
+  const starred = (on: boolean) => (on ? 'Remove from favorites' : 'Add to favorites');
+
+  return {
+    onItem: (item: Item, href: string) => (e: MouseEvent) => show(e, item.name, [
+      { label: kind === 'live' ? 'Watch' : 'Open', run: () => navigate(href) },
+      { label: starred(item.favorite), run: () => star.mutate({ id: item.id, favorite: !item.favorite }, { onError: failed }) },
+      { label: `Hide this ${one}`, run: () => hideOne('items', item.id, item.name) },
+    ]),
+    onCategory: (c: Category) => (e: MouseEvent) => show(e, c.name, [
+      { label: 'Open', run: () => list.setCategory(c.id) },
+      { label: starred(c.favorite), run: () => pin.mutate({ id: c.id, favorite: !c.favorite }, { onError: failed }) },
+      { label: 'Hide this category', run: () => hideOne('categories', c.id, c.name) },
+    ]),
+    view: (
+      <>
+        {open && <Menu open={open} onClose={close} />}
+        {createPortal(
+          <div role="status" className="toast-area">
+            {note && <p className="toast">{note.text}{note.undo && <button type="button" className="link" onClick={note.undo}>Undo</button>}</p>}
+          </div>, document.body)}
+      </>
+    ),
+  };
+}

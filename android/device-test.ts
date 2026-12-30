@@ -1,7 +1,10 @@
 // Installs the app on a connected device or emulator and uses it with remote keys against the mock
-// provider. Needs a build with -PwebDebug. Run from the project folder: node android/device-test.ts <apk>
+// provider. Needs a build with -PwebDebug, and a second one with -PtestVersion=99.0.0 to update to.
+// Run from the project folder: node android/device-test.ts <apk> <newer apk>
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const APP = 'io.github.kidkolb.iptvplayer';
@@ -49,6 +52,10 @@ async function connect() {
   throw new Error('the page never opened');
 }
 
+const updates = mkdtempSync(join(tmpdir(), 'updates-'));
+copyFileSync(process.argv[3]!, join(updates, '99.0.0.apk'));
+writeFileSync(join(updates, 'latest.json'), JSON.stringify({ tag_name: 'v99.0.0', assets: [{ name: 'IPTV-Player-FireTV.apk' }] }));
+const releases = spawn('python3', ['-m', 'http.server', '8091', '--bind', '127.0.0.1', '--directory', updates], { stdio: 'ignore' });
 const mock = spawn('node', ['dev/mock-provider.ts'], { stdio: 'ignore', env: { ...process.env, MOCK_HOLD: '1' } });
 try {
   try { adb('uninstall', APP); } catch { /* Not installed. */ }
@@ -169,6 +176,39 @@ try {
     await sleep(700);
     shot(`7-touchdown-${n}`);
   }
+
+  // Updating, the way a viewer does it.
+  const version = () => /versionName=(\S+)/.exec(shell(`dumpsys package ${APP}`))?.[1];
+  const button = `document.querySelector('.top .update')`;
+  await until('update offered', `${button}?.textContent === 'Update to 99.0.0'`);
+  await page(`${button}.focus()`);
+  shot('8-update');
+  await press('ok');
+  await until('permission explained', `!!document.querySelector('.tv-menu')`);
+  await sleep(3000);
+  shot('8-permission');
+  shell(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
+  shell(`am force-stop ${APP}`);
+  shell(`am start -n ${APP}/.MainActivity`);
+  page = await connect();
+  await until('update offered again', `!!${button}`);
+  await page(`${button}.focus()`);
+  await press('ok');
+  // The question comes from Android, so it is answered through its own screen.
+  let asked = '';
+  for (let i = 0; i < 30 && !/text="(Update|Install)"/i.test(asked); i++) { await sleep(1000); asked = shell('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; cat /sdcard/ui.xml || true'); }
+  shot('8-asked');
+  const at = /text="(?:Update|Install)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(asked);
+  check('Android asks to update', !!at, asked.slice(0, 600));
+  if (at) shell(`input tap ${(Number(at[1]) + Number(at[3])) / 2} ${(Number(at[2]) + Number(at[4])) / 2}`);
+  for (let i = 0; i < 40 && version() !== '99.0.0'; i++) await sleep(1000);
+  check('newer version installed', version() === '99.0.0', version());
+  await sleep(2000);
+  shell(`am start -n ${APP}/.MainActivity`);
+  page = await connect();
+  await until('account is still there after the update', `document.querySelectorAll('.channels a.channel').length > 20 || !!document.querySelector('.tv-player')`);
+  check('no update offered when up to date', await page(`!${button}`));
+
   const crash = shell(`logcat -d -b crash | grep ${APP} | head -5 || true`);
   check('no crashes', crash === '', crash);
 } catch (err) {
@@ -176,5 +216,6 @@ try {
   shot('failed');
 } finally {
   mock.kill();
+  releases.kill();
 }
 process.exit(failed ? 1 : 0);

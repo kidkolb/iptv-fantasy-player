@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
+import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { useCatalog } from '../useCatalog.ts';
 import { AllHidden, ManageLink, RefreshLink } from './Live.tsx';
@@ -8,6 +9,7 @@ import { AllHidden, ManageLink, RefreshLink } from './Live.tsx';
 export function Library({ kind }: { kind: 'movies' | 'series' }) {
   const { accountId = '' } = useParams();
   const c = useCatalog(accountId, kind);
+  const menus = useMenus(accountId, kind, c);
   const title = kind === 'movies' ? 'Movies' : 'Series';
 
   if (c.items.isSuccess && c.total === 0 && c.hidden > 0 && !c.filtered) return <main className="page"><AllHidden what={title.toLowerCase()} /></main>;
@@ -24,7 +26,8 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
 
   return (
     <main className="library">
-      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} />
+      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} />
+      {menus.view}
       <section aria-label={title}>
         <div className="library-head">
           <h1>{title}</h1>
@@ -37,7 +40,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
           : (
             <ul className="posters">
               {c.list.map((m) => (
-                <li key={m.id}>
+                <li key={m.id} onContextMenu={menus.onItem(m, m.id)}>
                   <Link to={m.id}>
                     <Art src={m.image} name={m.name} className="poster" />
                     <span className="name">{m.name}</span>

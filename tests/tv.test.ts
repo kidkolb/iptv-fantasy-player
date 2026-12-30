@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import { newer } from '../web/src/tv/version.ts';
 
 // The TV backend, with the Android side imitated.
 const LOGIN = { user_info: { auth: 1, status: 'Active', allowed_output_formats: ['m3u8', 'ts'] } };
@@ -73,4 +74,13 @@ describe('TV backend', () => {
     assert.doesNotMatch(store, /good|jo/);
     await assert.rejects(api('GET', `/accounts/${id}/live`), { code: 'not_found' });
   });
+});
+
+it('TV update check', () => {
+  const release = (tag_name: string, name = 'IPTV-Player-FireTV.apk') => ({ tag_name, assets: [{ name }] });
+  assert.equal(newer(release('v1.10.0'), '1.9.9'), '1.10.0');
+  assert.equal(newer(release('v2.0.0'), '1.9.9'), '2.0.0');
+  for (const tag of ['v1.9.9', 'v1.9.8', 'v0.10.10', 'nightly', 'v2.0.0-beta']) assert.equal(newer(release(tag), '1.9.9'), null, tag);
+  assert.equal(newer(release('v2.0.0', 'IPTV-Player-Setup-2.0.0.exe'), '1.9.9'), null);
+  for (const odd of [null, {}, { tag_name: 'v2.0.0' }, 'x']) assert.equal(newer(odd, '1.9.9'), null);
 });

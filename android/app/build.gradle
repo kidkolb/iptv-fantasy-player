@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 // One version number for every edition of the app.
-def version = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def version = project.findProperty('testVersion') ?: new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def (major, minor, patch) = version.tokenize('.')*.toInteger()
 
 android {
@@ -15,6 +15,11 @@ android {
         versionName version
         // Lets the device test look inside the pages. Never set for a published build.
         buildConfigField 'boolean', 'WEB_DEBUG', project.hasProperty('webDebug') ? 'true' : 'false'
+        // Where updates come from. The device test serves its own from the computer it runs on.
+        def test = project.hasProperty('webDebug')
+        def repo = 'kidkolb/iptv-fantasy-player'
+        buildConfigField 'String', 'UPDATE_CHECK', test ? '"http://10.0.2.2:8091/latest.json"' : "\"https://api.github.com/repos/$repo/releases/latest\""
+        buildConfigField 'String', 'UPDATE_FILE', test ? '"http://10.0.2.2:8091/{version}.apk"' : "\"https://github.com/$repo/releases/download/v{version}/IPTV-Player-FireTV.apk\""
     }
     signingConfigs {
         release {

@@ -25,6 +25,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private Video video;
+    private Updater updater;
     private EspnWindow espn;
     private TextBox typing;
     private boolean slept;
@@ -36,6 +37,7 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         video = new Video(this, root, this::send);
+        updater = new Updater(this);
         openPages();
     }
 
@@ -81,6 +83,10 @@ public final class MainActivity extends Activity {
 
     Video video() {
         return video;
+    }
+
+    Updater updater() {
+        return updater;
     }
 
     /** Hands an event to the pages. The argument is always JSON. */
@@ -177,6 +183,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         video.stop();
+        updater.close();
         if (typing != null) typing.close();
         if (espn != null) espn.close();
         web.destroy();

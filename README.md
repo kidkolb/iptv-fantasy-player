@@ -181,7 +181,7 @@ For Fire TVs and sticks that run Fire OS 6 or later (Android). Newer devices wit
 is.gd/kolbtv
 ```
 
-To update, do the same again. Removing the app deletes its data.
+**Update:** when there is a new version, an **Update** button appears in the menu. The first time, the TV asks you to allow IPTV Player to install apps. Entering the address in Downloader again works too. Both keep your data, as long as the signing key is the same (see below). Removing the app deletes its data.
 
 **Remote:** the arrows move and OK selects. While watching live TV, up and down change channel, OK shows the controls and Back returns to the list. In films, left and right skip 10 seconds.
 
@@ -246,7 +246,7 @@ No player can fix video that arrives more slowly than it plays; what it can do i
 
 ### Favorites
 
-The star on a channel, movie or series adds it to **★ Favorites**, at the top of the category list. Favorites belong to an account, stay visible when their category is hidden, and are cleared if the account's server address changes.
+The star on a channel, movie or series adds it to **★ Favorites**, at the top of the category list. In the Windows and web apps, right-click a channel, movie, series or category to favorite, hide or open it. Favorite categories move to the top of the list. Favorites belong to an account, stay visible when their category is hidden, and are cleared if the account's server address changes.
 
 ### Fantasy matchup
 

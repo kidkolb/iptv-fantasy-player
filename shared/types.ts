@@ -33,8 +33,8 @@ export type Kind = 'live' | 'movies' | 'series';
 
 export type HideTarget = 'categories' | 'items';
 
-/** `hidden` is only ever true in the manage view, which lists hidden entries too. */
-export interface Category { id: string; name: string; count: number; hidden: boolean }
+/** `hidden` is only ever true in the manage view, which lists hidden entries too. Favorites come first in the other. */
+export interface Category { id: string; name: string; count: number; hidden: boolean; favorite: boolean }
 
 export interface Item {
   id: string;

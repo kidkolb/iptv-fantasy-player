@@ -5,6 +5,7 @@ import { Cache } from '../../../server/cache.ts';
 import { Catalog } from '../../../server/catalog.ts';
 import { AppError, badRequest, notFound, statusError } from '../../../server/errors.ts';
 import { ESPN, Fantasy } from '../../../server/fantasy.ts';
+import type { FavoriteList } from '../../../server/favorites.ts';
 import type { HiddenSets } from '../../../server/hidden.ts';
 import { normaliseServerUrl, Xtream, type Credentials } from '../../../server/xtream.ts';
 
@@ -15,7 +16,7 @@ type ByKind<T> = Partial<Record<Kind, T>>;
 interface Saved {
   accounts: OpenAccount[];
   hidden: Record<string, ByKind<Record<HideTarget, string[]>>>;
-  favorites: Record<string, ByKind<string[]>>;
+  favorites: Record<string, Partial<Record<FavoriteList, string[]>>>;
   fantasy: string | null;
 }
 
@@ -85,13 +86,13 @@ export function localBackend() {
   const stars = new WeakMap<string[], ReadonlySet<string>>();
   const NO_STARS: string[] = [];
   const favorites = {
-    get(account: string, kind: Kind) {
+    get(account: string, kind: FavoriteList) {
       const list = saved.favorites[account]?.[kind] ?? NO_STARS;
       let s = stars.get(list);
       if (!s) stars.set(list, s = new Set(list));
       return s;
     },
-    set(account: string, kind: Kind, id: string, favorite: boolean) {
+    set(account: string, kind: FavoriteList, id: string, favorite: boolean) {
       const rest = (saved.favorites[account]?.[kind] ?? []).filter((x) => x !== id);
       (saved.favorites[account] ??= {})[kind] = favorite ? [...rest, id] : rest;
       save();
@@ -180,7 +181,7 @@ export function localBackend() {
     }
     const kind = a as Kind;
     if (b === 'categories') return catalog.categories(own, kind, q.get('manage') === 'true');
-    if (b === 'favorites') { catalog.setFavorite(own, kind, body.id, body.favorite); return { ok: true }; }
+    if (b === 'favorites') { catalog.setFavorite(own, kind, body.id, body.favorite, body.target); return { ok: true }; }
     if (b === 'hidden') return { changed: await catalog.setHidden(own, kind, body) };
     if (b === 'refresh') { await catalog.refresh(own, kind); return { ok: true }; }
     return catalog.items(ME, own, kind, {

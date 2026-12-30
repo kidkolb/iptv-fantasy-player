@@ -1,4 +1,4 @@
-import type { Category, Item, Kind, Page, Playback, PlayKind, HideRequest, Programme, MovieDetail, SeriesDetail, AccountStatus } from '../shared/types.ts';
+import type { Category, HideTarget, Item, Kind, Page, Playback, PlayKind, HideRequest, Programme, MovieDetail, SeriesDetail, AccountStatus } from '../shared/types.ts';
 import type { OpenAccount } from './accounts.ts';
 import type { Cache, CachePolicy } from './cache.ts';
 import { notFound } from './errors.ts';
@@ -93,9 +93,13 @@ export class Catalog {
     const counts = new Map<string, number>();
     const hidden = this.#hidden.get(a.id, kind);
     for (const item of items) if (manage || isVisible(item, hidden)) for (const id of item.categoryIds) counts.set(id, (counts.get(id) ?? 0) + 1);
-    return categories
-      .map((c) => ({ ...c, count: counts.get(c.id) ?? 0, hidden: hidden.categories.has(c.id) }))
+    const favorites = this.#favorites.get(a.id, `${kind}:categories`);
+    const shown = categories
+      .map((c) => ({ ...c, count: counts.get(c.id) ?? 0, hidden: hidden.categories.has(c.id), favorite: favorites.has(c.id) }))
       .filter((c) => c.count > 0 && (manage || !c.hidden));
+    if (manage || favorites.size === 0) return shown;
+    const order = [...favorites];
+    return [...shown.filter((c) => c.favorite).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)), ...shown.filter((c) => !c.favorite)];
   }
 
   #publicItem(userId: number, a: OpenAccount, kind: Kind, i: CatalogItem): Item {
@@ -122,8 +126,8 @@ export class Catalog {
     };
   }
 
-  setFavorite(a: OpenAccount, kind: Kind, id: string, favorite: boolean) {
-    this.#favorites.set(a.id, kind, id, favorite);
+  setFavorite(a: OpenAccount, kind: Kind, id: string, favorite: boolean, target: HideTarget = 'items') {
+    this.#favorites.set(a.id, target === 'items' ? kind : `${kind}:categories`, id, favorite);
   }
 
   /** Hides or shows many entries at once. A filter matches exactly what the manage view lists for it. */

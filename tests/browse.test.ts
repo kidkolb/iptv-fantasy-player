@@ -34,6 +34,19 @@ describe('browsing', () => {
     }
   });
 
+  it('puts favorite categories first, apart from favorite items', async () => {
+    const { call, base } = await withAccount();
+    const list = async () => (await call('GET', `${base}/live/categories`)).json() as { id: string; favorite: boolean }[];
+    const before = await list();
+    const last = before.at(-1)!.id;
+    const pin = (favorite: boolean) => call('POST', `${base}/live/favorites`, { id: last, favorite, target: 'categories' });
+    assert.equal((await pin(true)).statusCode, 200);
+    assert.deepEqual((await list()).map((c) => [c.id, c.favorite]), [[last, true], ...before.slice(0, -1).map((c) => [c.id, false])]);
+    assert.equal((await call('GET', `${base}/live?favorites=true`)).json().total, 0);
+    await pin(false);
+    assert.deepEqual(await list(), before);
+  });
+
   it('keeps favorites in order, per section, even when their category is hidden', async () => {
     const { call, base } = await withAccount();
     const star = (kind: string, id: string, favorite: boolean) => call('POST', `${base}/${kind}/favorites`, { id, favorite });

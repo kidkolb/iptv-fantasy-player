@@ -6,6 +6,7 @@ html { scrollbar-width: none; }
 :focus, :focus-visible { outline: 3px solid #ffd36b; outline-offset: 2px; }
 .top { padding-inline: 2rem; }
 .top a:focus { outline-offset: -6px; color: var(--text); border-radius: 14px; }
+.top .update { color: #1b1400; background: var(--accent); border-color: transparent; font-weight: 600; font-variant-numeric: tabular-nums; }
 .live { grid-template-columns: 17rem minmax(0, 1fr); height: calc(100vh - var(--header)); padding-inline: 1rem; }
 .live .stage { display: none; }
 .library .category-list { max-height: calc(100vh - var(--header)); }
@@ -42,3 +43,4 @@ html { scrollbar-width: none; }
 .tv-menu > div { display: grid; gap: 0.25rem; width: 26rem; max-height: 80vh; overflow-y: auto; padding: 1rem; background: #10163a; border: 1px solid var(--line); border-radius: 14px; }
 .tv-menu button { text-align: start; background: none; border-color: transparent; }
 .tv-menu button[aria-pressed='true'] { border-color: var(--accent); }
+.tv-menu p { padding: 0.5rem 0.5rem 1rem; line-height: 1.5; }

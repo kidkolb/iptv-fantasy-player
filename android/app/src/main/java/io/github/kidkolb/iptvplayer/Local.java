@@ -52,6 +52,7 @@ final class Local {
             switch (path) {
                 case "/native/get": return fetch(uri.getQueryParameter("u"), null);
                 case "/native/image": return image(uri.getQueryParameter("u"));
+                case "/native/update": return fetch(BuildConfig.UPDATE_CHECK, null);
                 case "/native/league": return league(uri.getQueryParameter("p"));
                 default: return page(path);
             }

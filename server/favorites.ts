@@ -1,7 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Kind } from '../shared/types.ts';
 
-/** Starred items per account, oldest first. Callers check that the account is theirs. */
+/** Items are kept per section, and favorite categories next to them. */
+export type FavoriteList = Kind | `${Kind}:categories`;
+
+/** Starred entries per account, oldest first. Callers check that the account is theirs. */
 export class FavoriteStore {
   #db: DatabaseSync;
   #cache = new Map<string, ReadonlySet<string>>();
@@ -10,7 +13,7 @@ export class FavoriteStore {
     this.#db = db;
   }
 
-  get(accountId: string, kind: Kind): ReadonlySet<string> {
+  get(accountId: string, kind: FavoriteList): ReadonlySet<string> {
     const key = `${accountId}:${kind}`;
     let ids = this.#cache.get(key);
     if (!ids) {
@@ -22,7 +25,7 @@ export class FavoriteStore {
     return ids;
   }
 
-  set(accountId: string, kind: Kind, id: string, favorite: boolean) {
+  set(accountId: string, kind: FavoriteList, id: string, favorite: boolean) {
     this.#db.prepare(favorite
       ? 'INSERT INTO favorites (account_id, kind, ref) VALUES (?, ?, ?) ON CONFLICT DO NOTHING'
       : 'DELETE FROM favorites WHERE account_id = ? AND kind = ? AND ref = ?').run(accountId, kind, id);
@@ -36,6 +39,6 @@ export class FavoriteStore {
   }
 
   forget(accountId: string) {
-    for (const kind of ['live', 'movies', 'series']) this.#cache.delete(`${accountId}:${kind}`);
+    for (const key of [...this.#cache.keys()]) if (key.startsWith(`${accountId}:`)) this.#cache.delete(key);
   }
 }

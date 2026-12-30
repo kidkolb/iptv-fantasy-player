@@ -1,10 +1,10 @@
-Last updated: December 28, 2026
+Last updated: December 30, 2026
 
 This policy covers the IPTV Player app for Windows and Fire TV, made by Spencer Long Johnson Kolb ("the publisher").
 
 ## In short
 
-The publisher receives no information about you. There are no ads, no analytics and no tracking. What you enter is kept on your own device and sent only to the TV provider you choose. The optional fantasy football feature also contacts ESPN.
+The publisher receives no information about you. There are no ads, no analytics and no tracking. What you enter is kept on your own device and sent only to the TV provider you choose. The optional fantasy football feature also contacts ESPN, and the Fire TV app checks GitHub for new versions.
 
 ## What the app stores on your device
 
@@ -21,6 +21,7 @@ Your provider login is used only to sign in to that provider, load its channels 
 - **Your TV provider.** The app sends your username and password to the server address you enter, and asks it for the items you open. As with any internet connection, the provider can see your IP address, and its own privacy policy applies. Its channel lists may point to artwork or video on other servers, which then also see your IP address.
 - **ESPN, only if you use Fantasy.** The app asks ESPN for scores and lineups. If you link a league, you sign in on ESPN's own page. The app never sees your password; ESPN's sign-in cookies are kept on this device and sent only to ESPN. ESPN can see your IP address, and its own privacy policy applies. Unlink the league and clear your lineup on the Fantasy page to stop this.
 - **Cash App, only if you donate.** The donate button opens Cash App in your browser (on Fire TV, the address is only shown), where its own privacy policy applies. The app sends it nothing about you. The publisher sees what Cash App shows people who receive a payment, such as your name there.
+- **GitHub, on Fire TV.** The app asks GitHub every few hours, while it is open, whether there is a newer version, and downloads it from there if you choose Update. GitHub can see your IP address, and its own privacy policy applies. The app sends it nothing about you.
 - **Nobody else.** The publisher does not receive, sell or share your information.
 
 ## How it is protected

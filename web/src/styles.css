@@ -110,6 +110,12 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .category-list span:first-child { overflow-wrap: anywhere; }
 .count, .number { color: var(--muted); font-weight: 450; font-variant-numeric: tabular-nums; }
 .category-select { display: none; }
+.context-menu { position: fixed; z-index: 30; display: grid; min-width: 13rem; max-width: 20rem; padding: 0.375rem; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
+.context-menu p { padding: 0.375rem 0.75rem; font-size: 0.8125rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context-menu button { text-align: start; background: none; border-color: transparent; font-weight: 450; }
+.context-menu button:hover, .context-menu button:focus { background: color-mix(in srgb, var(--accent) 22%, transparent); outline: none; }
+.toast-area { position: fixed; z-index: 29; inset: auto 0 1.25rem; display: grid; justify-items: center; pointer-events: none; }
+.toast { display: flex; gap: 1rem; align-items: center; padding: 0.625rem 1rem; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); pointer-events: auto; }
 .more { margin: 1rem auto; display: block; }
 .refresh { padding: 0.5rem 0.75rem 1rem; font-size: 0.875rem; }
 

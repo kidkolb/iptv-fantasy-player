@@ -21,6 +21,8 @@ export interface Native {
   espn(): void;
   /** The league last opened there, as JSON, or an empty string. */
   espnFound(): string;
+  /** Downloads and installs a version, given as 1.2.3. 'update' events follow. */
+  update(version: string): void;
   exit(): void;
 }
 
@@ -36,8 +38,9 @@ export interface PlayerEvent {
   /** With an error: what went wrong, and the provider's HTTP status if it sent one. */
   code?: 'http' | 'timeout' | 'network' | 'format' | 'unsupported'; status?: number;
 }
+export interface UpdateEvent { type: 'update'; state: 'downloading' | 'permission' | 'asked' | 'cancelled' | 'key' | 'failed'; percent: number }
 export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'playpause' | 'play' | 'pause' | 'rewind' | 'forward' | 'channelup' | 'channeldown' | 'menu';
-export type TvEvent = PlayerEvent | { type: 'key'; key: Key } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
+export type TvEvent = PlayerEvent | UpdateEvent | { type: 'key'; key: Key } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
 
 declare global {
   interface Window { Tv: Native; tvEvent: (e: TvEvent) => void }

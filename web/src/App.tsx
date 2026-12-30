@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccounts, useSession } from './api.ts';
 import { FantasyPopups } from './components/FantasyPopups.tsx';
@@ -13,6 +13,9 @@ import { Manage } from './pages/Manage.tsx';
 import { Movie, Series } from './pages/Title.tsx';
 
 const LAST = 'last-account'; // An opaque account id, not a credential.
+
+/** Something more for the menu, given by the TV app. */
+export const MenuExtra = createContext<ReactNode>(null);
 
 function Shell() {
   const session = useSession();
@@ -51,6 +54,7 @@ function Header() {
         </nav>
       )}
       <div className="who">
+        {useContext(MenuExtra)}
         {accounts.length > 1 && current && (
           <select aria-label="Account" value={current} onChange={(e) => navigate(`/a/${e.target.value}/${section}`)}>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

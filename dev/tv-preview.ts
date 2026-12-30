@@ -22,6 +22,7 @@ const fake = `<script>
     stop: () => { log.push(['stop']); clearInterval(timer); now = null; },
     pause: (p) => { if (now) now.playing = !p; send('ready'); }, seek: (ms) => { if (now) now.at = ms; send('ready'); },
     speed: say('speed'), type: (r) => { const q = JSON.parse(r); log.push(['type', q]); const value = prompt(q.label, q.value); window.tvEvent({ type: 'text', value: value ?? q.value }); }, espn: say('espn'), espnFound: () => '', exit: say('exit'),
+    update: (v) => { log.push(['update', v]); let percent = 0; const t = setInterval(() => { percent += 20; window.tvEvent({ type: 'update', state: percent > 100 ? 'key' : 'downloading', percent }); if (percent > 100) clearInterval(t); }, 200); },
   };
   const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back' };
   addEventListener('keydown', (e) => {
@@ -36,6 +37,9 @@ const fake = `<script>
 
 createServer(async (req, res) => {
   const url = new URL(req.url!, 'http://localhost');
+  if (url.pathname === '/native/update') {
+    return res.writeHead(200, { 'content-type': 'text/plain' }).end(JSON.stringify({ tag_name: 'v99.0.0', assets: [{ name: 'IPTV-Player-FireTV.apk' }] }));
+  }
   if (url.pathname.startsWith('/native/')) {
     const target = url.pathname === '/native/league'
       ? `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl${url.searchParams.get('p')}` : url.searchParams.get('u')!;

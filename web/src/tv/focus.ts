@@ -133,6 +133,28 @@ function openMenu(select: HTMLSelectElement) {
   focusOn(box.querySelector('[aria-pressed="true"]') ?? box.querySelector('button'));
 }
 
+/** A message with an OK button. */
+export function say(text: string) {
+  const before = current();
+  document.querySelector('.tv-menu')?.dispatchEvent(new Event('close'));
+  const menu = document.createElement('div');
+  menu.className = 'tv-menu';
+  menu.setAttribute('role', 'alertdialog');
+  const box = document.createElement('div');
+  const p = document.createElement('p');
+  p.textContent = text;
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.textContent = 'OK';
+  box.append(p, ok);
+  menu.append(box);
+  const close = () => { menu.remove(); focusOn(before); };
+  ok.onclick = close;
+  menu.addEventListener('close', close);
+  document.body.append(menu);
+  focusOn(ok);
+}
+
 let typing: HTMLInputElement | null = null;
 function typeInto(e: HTMLInputElement) {
   const keys = e.dataset.keys;

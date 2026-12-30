@@ -5,11 +5,12 @@ import './tv.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { FANTASY_URL } from '../../../shared/links.ts';
-import { App } from '../App.tsx';
+import { App, MenuExtra } from '../App.tsx';
 import { queryClient, useLocal } from '../api.ts';
 import { Galaxy } from '../components/Galaxy.tsx';
 import { startRemote } from './focus.ts';
 import { localBackend } from './local.ts';
+import { Update } from './Update.tsx';
 
 useLocal(localBackend());
 startRemote();
@@ -26,6 +27,8 @@ document.addEventListener('click', (e) => {
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queryClient}>
     <Galaxy />
-    <App />
+    <MenuExtra value={<Update />}>
+      <App />
+    </MenuExtra>
   </QueryClientProvider>,
 );

@@ -6,7 +6,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { FantasySettings } from '../shared/fantasy.ts';
-import type { ApiErrorBody, HideRequest, HideResult, Kind, PlayKind } from '../shared/types.ts';
+import type { ApiErrorBody, HideRequest, HideResult, HideTarget, Kind, PlayKind } from '../shared/types.ts';
 import { AccountStore, DEMO } from './accounts.ts';
 import { registerAuth, requireUser } from './auth.ts';
 import { Cache } from './cache.ts';
@@ -238,13 +238,13 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     schema: { params: params({ kind: KIND }), querystring: params({ manage }) },
   }, async (req) => catalog.categories(open(req).account, req.params.kind, req.query.manage));
 
-  app.post<P<{ kind: Kind }> & { Body: { id: string; favorite: boolean } }>('/api/accounts/:id/:kind/favorites', {
+  app.post<P<{ kind: Kind }> & { Body: { id: string; favorite: boolean; target?: HideTarget } }>('/api/accounts/:id/:kind/favorites', {
     schema: {
       params: params({ kind: KIND }),
-      body: { type: 'object', required: ['id', 'favorite'], additionalProperties: false, properties: { id: ID, favorite: { type: 'boolean' } } },
+      body: { type: 'object', required: ['id', 'favorite'], additionalProperties: false, properties: { id: ID, favorite: { type: 'boolean' }, target: { type: 'string', enum: ['categories', 'items'] } } },
     },
   }, async (req) => {
-    catalog.setFavorite(open(req).account, req.params.kind, req.body.id, req.body.favorite);
+    catalog.setFavorite(open(req).account, req.params.kind, req.body.id, req.body.favorite, req.body.target);
     return { ok: true };
   });
 

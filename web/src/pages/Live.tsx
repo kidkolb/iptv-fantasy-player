@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Item } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Guide } from '../components/Guide.tsx';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
@@ -14,6 +15,7 @@ export function Live() {
   const [params] = useSearchParams();
   const channelId = params.get('ch');
   const c = useCatalog(accountId, 'live');
+  const menus = useMenus(accountId, 'live', c);
 
   const hrefFor = (id: string) => {
     const next = new URLSearchParams(params);
@@ -36,7 +38,8 @@ export function Live() {
   return (
     <main className={`live ${channelId ? 'watching' : ''}`}>
       <h1 className="visually-hidden">Live TV</h1>
-      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} />
+      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} />
+      {menus.view}
       <section className="channels" aria-label="Channels">
         <SearchBox label="Search channels" value={c.q} onChange={c.setSearch} />
         <ManageLink hidden={c.hidden} what="channels" />
@@ -46,7 +49,7 @@ export function Live() {
           : (
             <ul>
               {c.list.map((ch) => (
-                <li key={ch.id} className="starred-row">
+                <li key={ch.id} className="starred-row" onContextMenu={menus.onItem(ch, hrefFor(ch.id))}>
                   <Link to={hrefFor(ch.id)} className="channel" aria-current={ch.id === channelId ? 'true' : undefined}
                     replace={TV && channelId !== null}
                     onClick={() => window.scrollTo({ top: 0 })}>

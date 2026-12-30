@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Category } from '../../../shared/types.ts';
 import { FAVORITES } from '../useCatalog.ts';
 
@@ -68,14 +68,18 @@ export function SearchBox({ value, onChange, label }: { value: string; onChange:
 }
 
 /** A side list on wide screens and a native select on narrow ones; CSS shows one of the two. */
-export function Categories({ items, value, onChange }: { items: Category[]; value: string; onChange: (id: string) => void }) {
+export function Categories({ items, value, onChange, onMenu }: {
+  items: Category[]; value: string; onChange: (id: string) => void; onMenu: (c: Category) => (e: MouseEvent) => void;
+}) {
   return (
     <>
       <nav className="category-list" aria-label="Categories">
-        {[{ id: '', name: 'All', count: null }, { id: FAVORITES, name: '★ Favorites', count: null }, ...items].map((c) => (
-          <button key={c.id} type="button" aria-pressed={c.id === value} onClick={() => onChange(c.id)}>
-            <span>{c.name}</span>
-            {c.count !== null && <span className="count">{c.count}</span>}
+        <button type="button" aria-pressed={value === ''} onClick={() => onChange('')}><span>All</span></button>
+        <button type="button" aria-pressed={value === FAVORITES} onClick={() => onChange(FAVORITES)}><span>★ Favorites</span></button>
+        {items.map((c) => (
+          <button key={c.id} type="button" aria-pressed={c.id === value} onClick={() => onChange(c.id)} onContextMenu={onMenu(c)}>
+            <span>{c.favorite && '★ '}{c.name}</span>
+            <span className="count">{c.count}</span>
           </button>
         ))}
       </nav>
