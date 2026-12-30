@@ -29,6 +29,7 @@ final class Bridge {
         app.runOnUiThread(() -> app.type(r));
     }
 
+    @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
     @JavascriptInterface public void update(String version) { app.runOnUiThread(() -> app.updater().start(version)); }
     @JavascriptInterface public void stop() { app.runOnUiThread(() -> app.video().stop()); }
     @JavascriptInterface public void pause(boolean paused) { app.runOnUiThread(() -> app.video().pause(paused)); }

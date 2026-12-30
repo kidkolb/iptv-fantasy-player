@@ -2,10 +2,12 @@
 import { enableCompileCache } from 'node:module';
 import { startMockProvider } from '../dev/mock-provider.ts';
 import { buildApp } from '../server/app.ts';
+import type { UpdateState } from '../shared/update.ts';
 
 export interface ServerStart { secret: string; dataDir: string; webDir: string; demoDir: string; cacheDir: string; allowPrivateHosts: boolean; nflUrl?: string }
-/** Asks the main process, which holds the visitor's ESPN sign-in, to read something. */
-export type ShellRequest = { id: number; ask: 'league'; path: string } | { id: number; ask: 'found' };
+/** Asks the main process, which holds the visitor's ESPN sign-in and installs updates. */
+type Ask = { ask: 'league'; path: string } | { ask: 'found' | 'update' | 'startUpdate' };
+export type ShellRequest = { id: number } & Ask;
 export interface ShellReply { id: number; result: unknown }
 export interface ServerReady { port: number; cookie: { name: string; value: string } }
 
@@ -14,7 +16,7 @@ const PREFERRED_PORT = 47831;
 
 const waiting = new Map<number, (result: any) => void>();
 let lastId = 0;
-function shell<T>(request: { ask: 'league'; path: string } | { ask: 'found' }): Promise<T> {
+function shell<T>(request: Ask): Promise<T> {
   return new Promise((resolve) => {
     waiting.set(++lastId, resolve);
     process.parentPort.postMessage({ ...request, id: lastId } satisfies ShellRequest);
@@ -37,6 +39,7 @@ process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
     upstreamTimeoutMs: 15_000,
   }, { webDir: data.webDir, desktop: true, nflUrl: data.nflUrl,
     demo: () => demo ??= startMockProvider(0, { demo: true, fixtures: data.demoDir, publicUrl: 'http://demo.invalid' }).then((m) => m.url),
+    update: { status: () => shell<UpdateState>({ ask: 'update' }), start: () => shell({ ask: 'startUpdate' }) },
     leagues: {
       get: (path) => shell<{ status: number; text: string }>({ ask: 'league', path }),
       found: () => shell<{ leagueId: string; teamId: string | null; member: string | null } | null>({ ask: 'found' }),

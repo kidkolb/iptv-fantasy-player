@@ -5,13 +5,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { queryClient } from './api.ts';
 import { Galaxy } from './components/Galaxy.tsx';
-import { App } from './App.tsx';
+import { Update } from './components/Update.tsx';
+import { App, MenuExtra } from './App.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <Galaxy />
-      <App />
+      <MenuExtra value={<Update />}>
+        <App />
+      </MenuExtra>
     </QueryClientProvider>
   </StrictMode>,
 );

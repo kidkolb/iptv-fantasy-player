@@ -17,6 +17,7 @@ import { openDb } from './db.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
 import { fantasyStore, opener } from './fantasy-store.ts';
 import { Fantasy } from './fantasy.ts';
+import type { UpdateState } from '../shared/update.ts';
 import type { LeagueAccess } from './league.ts';
 import { FavoriteStore } from './favorites.ts';
 import { HiddenStore } from './hidden.ts';
@@ -91,6 +92,8 @@ export interface AppOptions {
   logStream?: { write(s: string): void };
   /** Folder with the built web app. Defaults to dist/ in the project. */
   webDir?: string;
+  /** Updates of the desktop app, which the shell carries out. */
+  update?: { status(): Promise<UpdateState>; start(): Promise<unknown> };
   /** Single-user desktop mode: the shell obtains a session from app.localSession(), with no password. */
   desktop?: boolean;
 }
@@ -318,6 +321,11 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
   });
 
+  const { update } = opts;
+  if (update) {
+    app.get('/api/update', async (req) => { requireUser(req); return update.status(); });
+    app.post('/api/update', async (req) => { requireUser(req); await update.start(); return { ok: true }; });
+  }
   registerFantasy(app, new Fantasy(fantasyStore(db), opener(http), opts.nflUrl, opts.leagues));
   registerMedia(app, http, links, accounts);
 

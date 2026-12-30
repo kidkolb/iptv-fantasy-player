@@ -1,6 +1,7 @@
 # Installs the built app on this PC, checks that its window loads, then uninstalls it. Used by CI.
 $ErrorActionPreference = 'Stop'
 $setup = (Get-Item release/IPTV-Player-Setup-*.exe).FullName
+$newer = (Get-Item release-next/IPTV-Player-Setup-99.0.0.exe -ErrorAction SilentlyContinue).FullName # To test updating.
 $app = "$env:LOCALAPPDATA\Programs\IPTV Player"
 $data = "$env:APPDATA\IPTV Player"
 if ((Test-Path $app) -or (Test-Path $data)) { throw 'IPTV Player is already on this PC; refusing to touch it.' }
@@ -34,8 +35,37 @@ Wait-For 'visible window' { Get-Process 'IPTV Player' | Where-Object { $_.MainWi
 $status = (Invoke-WebRequest "$(([uri]$page.url).GetLeftPart('Authority'))/api/accounts" -SkipHttpErrorCheck).StatusCode
 if ($status -ne 401) { throw "Another program could read the local server: $status" }
 
-Get-Process 'IPTV Player' | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $_.CloseMainWindow() | Out-Null }
-Wait-For 'app closes fully' { -not (Get-Process 'IPTV Player' -ErrorAction SilentlyContinue) } | Out-Null
+function Close-App {
+  Get-Process 'IPTV Player' | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+  Wait-For 'app closes fully' { -not (Get-Process 'IPTV Player' -ErrorAction SilentlyContinue) } | Out-Null
+}
+Close-App
+
+if ($newer) {
+  $folder = Split-Path $newer
+  @{ tag_name = 'v99.0.0'; assets = @(@{
+    name = Split-Path $newer -Leaf; size = (Get-Item $newer).Length
+    digest = 'sha256:' + (Get-FileHash $newer -Algorithm SHA256).Hash.ToLower()
+    browser_download_url = "http://127.0.0.1:8092/$(Split-Path $newer -Leaf)"
+  }) } | ConvertTo-Json -Depth 5 | Set-Content "$folder/latest.json"
+  $files = Start-Process python '-m', 'http.server', '8092', '--bind', '127.0.0.1', '--directory', "`"$folder`"" -PassThru -WindowStyle Hidden
+  try {
+    $env:IPTV_PLAYER_TEST_UPDATE = 'http://127.0.0.1:8092/latest.json'
+    Start-Process "$app\IPTV Player.exe" '--remote-debugging-port=9333'
+    Wait-For 'app opens again' { (Invoke-RestMethod http://127.0.0.1:9333/json) | Where-Object { $_.type -eq 'page' -and $_.url -like '*/accounts' } } | Out-Null
+    node desktop/update-test.ts
+    if ($LASTEXITCODE) { throw 'The update could not be started.' }
+    Wait-For 'update installed' { (Get-Item "$app\IPTV Player.exe").VersionInfo.ProductVersion -like '99.0.0*' } | Out-Null
+    Wait-For 'new version opens by itself' { Get-Process 'IPTV Player' | Where-Object { $_.MainWindowTitle -eq 'IPTV Player' } } | Out-Null
+    Close-App
+    Start-Process "$app\IPTV Player.exe" '--remote-debugging-port=9333'
+    Wait-For 'account kept after the update' { (Invoke-RestMethod http://127.0.0.1:9333/json) | Where-Object { $_.type -eq 'page' -and $_.url -like '*/a/*/live' } } | Out-Null
+    Close-App
+  } finally {
+    Stop-Process $files -ErrorAction SilentlyContinue
+    $env:IPTV_PLAYER_TEST_UPDATE = $null
+  }
+}
 if (-not (Test-Path "$data\data\iptv.db")) { throw 'No data was saved.' }
 
 Start-Process "$app\Uninstall IPTV Player.exe" '/S' -Wait

@@ -5,7 +5,7 @@
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
-; The template keeps a copy of the installer for an auto-updater this app does not have.
+; The template keeps a copy of the installer for electron-updater, which this app does not use.
 !macro removeInstallerCopy
   RMDir /r "$LOCALAPPDATA\${APP_PACKAGE_NAME}-updater"
 !macroend

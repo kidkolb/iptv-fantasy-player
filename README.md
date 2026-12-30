@@ -158,7 +158,7 @@ npm run desktop
 ### Install, update, uninstall
 
 - **Install:** run the `.exe`. It installs for the current Windows user, without administrator rights, in `%LOCALAPPDATA%\Programs\IPTV Player`.
-- **Update:** run a newer installer over the old one. Settings and data are kept. There is no automatic update.
+- **Update:** when there is a new version, an **Update** button appears in the menu. It downloads the installer from this project's releases, checks it against GitHub's checksum, installs it and opens the app again. Running a newer installer over the old one works too. Settings and data are kept either way.
 - **Uninstall:** Windows Settings → Apps → IPTV Player → Uninstall. It asks which you want:
   - **Keep my settings and data** (the default) removes the app and its shortcuts. Reinstalling brings your accounts back.
   - **Remove my settings and data too** also deletes `%APPDATA%\IPTV Player`: saved accounts, logins and cached artwork.

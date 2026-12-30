@@ -6,6 +6,7 @@ data/
 .DS_Store
 dist-desktop/
 release/
+release-next
 dist-tv/
 android/.gradle/
 android/build/

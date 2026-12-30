@@ -21,6 +21,8 @@ export interface Native {
   espn(): void;
   /** The league last opened there, as JSON, or an empty string. */
   espnFound(): string;
+  /** Of the installed app. */
+  version(): string;
   /** Downloads and installs a version, given as 1.2.3. 'update' events follow. */
   update(version: string): void;
   exit(): void;

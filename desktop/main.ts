@@ -1,12 +1,14 @@
 // Windows desktop shell. It runs the same server and web app as the hosted version, on loopback.
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { app, BrowserWindow, dialog, Menu, nativeTheme, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, net, safeStorage, session, shell, utilityProcess } from 'electron';
 import { NOTICES_URL } from '../shared/edition.ts';
 import { DONATE_URL, FANTASY_URL } from '../shared/links.ts';
 import { findLeague, openFantasy, readLeague } from './fantasy.ts';
 import type { ServerReady, ServerStart, ShellReply, ShellRequest } from './server.ts';
+import { Updater } from './update.ts';
 
 app.setName('IPTV Player');
 const userData = join(app.getPath('appData'), 'IPTV Player'); // The uninstaller removes this same folder.
@@ -34,15 +36,43 @@ async function loadSecret(): Promise<string> {
   return save(randomBytes(48).toString('base64'));
 }
 
+/** Runs a downloaded installer without questions. It waits for this app to close and opens the new one. */
+function install(file: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const setup = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' });
+    setup.once('error', reject);
+    setup.once('spawn', () => {
+      setup.unref();
+      resolve();
+      setTimeout(() => app.quit(), 700); // Long enough for the page to say what is happening.
+    });
+  });
+}
+
 /** A separate process, so parsing a very large catalogue never freezes the window. */
 async function startServer(): Promise<ServerReady> {
   const secret = await loadSecret();
+  const updater = new Updater({
+    version: app.getVersion(),
+    folder: join(app.getPath('temp'), 'iptv-player-update'),
+    fetch: (url) => net.fetch(url, { credentials: 'omit', headers: { 'user-agent': 'iptv-player' } }),
+    install,
+    testUrl: process.env.IPTV_PLAYER_TEST_UPDATE,
+  });
+  const answer = async (r: ShellRequest) => {
+    switch (r.ask) {
+      case 'league': return readLeague(r.path);
+      case 'found': return findLeague();
+      case 'update': return updater.status();
+      case 'startUpdate': return updater.start();
+    }
+  };
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(join(__dirname, 'server.cjs'), [], { serviceName: 'IPTV Player server', stdio: 'inherit' });
     child.once('message', (ready: ServerReady) => {
       resolve(ready);
       child.on('message', async (request: ShellRequest) => {
-        const result = await (request.ask === 'league' ? readLeague(request.path) : findLeague()).catch(() => null);
+        const result = await answer(request).catch(() => null);
         child.postMessage({ id: request.id, result } satisfies ShellReply);
       });
     });

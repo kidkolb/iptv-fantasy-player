@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { APP_VERSION } from '../../../shared/edition.ts';
 import { say } from './focus.ts';
 import { onTv, type UpdateEvent } from './native.ts';
-import { newer } from './version.ts';
+import { newer } from '../../../shared/update.ts';
 
 const EVERY = 6 * 60 * 60_000;
 const MESSAGES: Partial<Record<UpdateEvent['state'], string>> = {
@@ -22,7 +21,7 @@ export function Update() {
       checked = performance.now();
       // Without an answer there is simply no button. The next check may work.
       const release = await fetch('/native/update').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      setVersion(newer(release, APP_VERSION));
+      setVersion(newer(release, window.Tv.version(), () => 'IPTV-Player-FireTV.apk')?.version ?? null);
     };
     void check();
     const timer = setInterval(check, 60_000);

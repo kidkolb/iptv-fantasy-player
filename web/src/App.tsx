@@ -14,7 +14,7 @@ import { Movie, Series } from './pages/Title.tsx';
 
 const LAST = 'last-account'; // An opaque account id, not a credential.
 
-/** Something more for the menu, given by the TV app. */
+/** Something more for the menu, such as the Update button of the installed apps. */
 export const MenuExtra = createContext<ReactNode>(null);
 
 function Shell() {

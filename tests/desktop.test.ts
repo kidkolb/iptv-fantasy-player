@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { it } from 'node:test';
+import { Updater } from '../desktop/update.ts';
 import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { client, makeApp } from './helpers.ts';
@@ -26,4 +32,32 @@ it('desktop mode works without a password but only for the holder of the session
 it('the hosted server never hands out a session without a password', async () => {
   const app = await makeApp();
   assert.throws(() => app.localSession());
+});
+
+it('the updater runs only an installer from the project that matches its checksum', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'update-'));
+  const bytes = Buffer.from('installer');
+  const good = {
+    name: 'IPTV-Player-Setup-2.0.0.exe', size: bytes.length, digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+    browser_download_url: 'https://github.com/kidkolb/iptv-fantasy-player/releases/download/v2.0.0/IPTV-Player-Setup-2.0.0.exe',
+  };
+  const attempt = async (asset: object, version = '1.0.0') => {
+    const ran: string[] = [];
+    const u = new Updater({
+      version, folder: join(folder, 'x'),
+      fetch: async (url) => (url.includes('api.github.com') ? Response.json({ tag_name: 'v2.0.0', assets: [asset] }) : new Response(bytes)),
+      install: async (file) => { ran.push(readFileSync(file, 'utf8')); },
+    });
+    await sleep(20);
+    const offered = (await u.status()).version;
+    u.start();
+    for (let i = 0; i < 100 && (await u.status()).state === 'downloading'; i++) await sleep(5);
+    return [offered, (await u.status()).state, ran.join()];
+  };
+  assert.deepEqual(await attempt(good), ['2.0.0', 'installing', 'installer']);
+  assert.deepEqual(await attempt(good, '2.0.0'), [null, 'idle', '']);
+  assert.deepEqual(await attempt({ ...good, digest: `sha256:${'0'.repeat(64)}` }), ['2.0.0', 'failed', '']);
+  assert.deepEqual(await attempt({ ...good, digest: undefined }), ['2.0.0', 'failed', '']);
+  assert.deepEqual(await attempt({ ...good, browser_download_url: 'https://example.com/IPTV-Player-Setup-2.0.0.exe' }), ['2.0.0', 'failed', '']);
+  rmSync(folder, { recursive: true, force: true });
 });

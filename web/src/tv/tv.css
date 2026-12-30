@@ -6,7 +6,6 @@ html { scrollbar-width: none; }
 :focus, :focus-visible { outline: 3px solid #ffd36b; outline-offset: 2px; }
 .top { padding-inline: 2rem; }
 .top a:focus { outline-offset: -6px; color: var(--text); border-radius: 14px; }
-.top .update { color: #1b1400; background: var(--accent); border-color: transparent; font-weight: 600; font-variant-numeric: tabular-nums; }
 .live { grid-template-columns: 17rem minmax(0, 1fr); height: calc(100vh - var(--header)); padding-inline: 1rem; }
 .live .stage { display: none; }
 .library .category-list { max-height: calc(100vh - var(--header)); }

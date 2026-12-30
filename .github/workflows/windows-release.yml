@@ -26,7 +26,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist:win
-      - name: Install, open and uninstall the app
+      - name: Build a newer version to update to
+        run: npx electron-builder --win --x64 -c.extraMetadata.version=99.0.0 -c.directories.output=release-next
+      - name: Install, open, update and uninstall the app
         shell: pwsh
         run: ./desktop/smoke-test.ps1
       - uses: actions/upload-artifact@v4
