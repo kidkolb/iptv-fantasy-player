@@ -9,7 +9,7 @@ const tv: Plugin = {
   name: 'tv',
   enforce: 'pre',
   resolveId(id) {
-    if (id.endsWith('/films/index.ts')) return '\0no-films'; // Too heavy for a TV, and never asked for.
+    if (/\/(films|sky)\/index\.ts$/.test(id)) return '\0no-films'; // Too heavy for a TV, and never asked for.
     // Same pages, but video plays in the TV's own player.
     return id.endsWith('/player/Player.tsx') ? resolve('web/src/tv/TvPlayer.tsx') : null;
   },

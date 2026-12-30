@@ -1,16 +1,84 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGalaxy } from '../galaxy.ts';
 import { TV } from '../tv/mode.ts';
 
 const FRAME = 1000 / (TV ? 24 : 30); // TV processors are slow, so the sky is lighter there.
 const TINTS = ['255,255,255', '190,212,255', '255,226,190', '222,196,255'];
 
+// The 3D sky needs a graphics card and is too much for a TV.
+const deep = TV ? null : () => import('../sky/index.ts');
+
 /** A slow galaxy behind the whole app. It rests while a video plays, so playback gets the whole machine. */
 export function Galaxy() {
-  return useGalaxy() ? <Sky /> : null;
+  const [flat, setFlat] = useState(!deep);
+  if (!useGalaxy()) return null;
+  return <div className="sky" aria-hidden="true">{flat ? <FlatSky /> : <DeepSky failed={() => setFlat(true)} />}</div>;
 }
 
-function Sky() {
+/** Calls back with whether the sky should hold still. */
+function watchRest(tell: (rest: boolean) => void) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const update = () => {
+    const playing = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
+    tell(playing || document.documentElement.classList.contains('tv-watching') || document.hidden || calm.matches);
+  };
+  const later = () => setTimeout(update); // A removed video stops without an event of its own.
+  const abort = new AbortController();
+  const on = { signal: abort.signal, capture: true };
+  for (const type of ['play', 'playing', 'pause', 'ended', 'emptied']) document.addEventListener(type, update, on);
+  document.addEventListener('visibilitychange', update, on);
+  document.addEventListener('click', later, on);
+  window.addEventListener('popstate', later, on);
+  calm.addEventListener('change', update, on);
+  const check = setInterval(update, 2_000);
+  update();
+  return () => { abort.abort(); clearInterval(check); };
+}
+
+function DeepSky({ failed }: { failed: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let over = false, close = () => {};
+    // A canvas of its own each time: one that lost its graphics cannot be used again.
+    const canvas = document.createElement('canvas');
+    canvas.className = 'deep';
+    box.current!.append(canvas);
+    deep!().then((m) => {
+      if (over) return;
+      const sky = m.deepSky(canvas);
+      let frame = 0, last = 0, slow = 0;
+      const loop = (now: number) => {
+        frame = requestAnimationFrame(loop);
+        const dt = (now - last) / 1000;
+        if (dt * 1000 < FRAME - 2) return;
+        last = now;
+        // Slow only counts when nothing else is being drawn.
+        slow = dt > 0.055 && !document.querySelector('.visitor, .film') ? slow + 1 : Math.max(0, slow - 0.5);
+        if (slow > 20) { slow = 0; if (!sky.coarser()) return failed(); }
+        sky.draw(Math.min(0.1, dt));
+      };
+      const run = (on: boolean) => {
+        if (on === (frame !== 0)) return;
+        if (on) { last = performance.now(); frame = requestAnimationFrame(loop); } else { cancelAnimationFrame(frame); frame = 0; }
+      };
+      const resize = () => { sky.resize(); sky.draw(0); };
+      const move = (e: PointerEvent) => sky.point(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+      const lost = () => failed();
+      addEventListener('resize', resize);
+      addEventListener('pointermove', move, { passive: true });
+      canvas.addEventListener('webglcontextlost', lost);
+      sky.draw(0);
+      canvas.classList.add('shown');
+      const unwatch = watchRest((rest) => run(!rest));
+      close = () => { unwatch(); run(false); removeEventListener('resize', resize); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); sky.close(); };
+    }).catch((err) => { console.warn('No 3D sky:', err); if (!over) failed(); });
+    return () => { over = true; close(); canvas.remove(); };
+  }, []);
+  return <div ref={box} />;
+}
+
+/** The same idea in flat pictures, for TVs and for machines without a graphics card. */
+function FlatSky() {
   const box = useRef<HTMLDivElement>(null);
   const clouds = useRef<HTMLCanvasElement>(null);
   const spiral = useRef<HTMLCanvasElement>(null);
@@ -19,30 +87,15 @@ function Sky() {
   useEffect(() => {
     paintClouds(clouds.current!);
     paintSpiral(spiral.current!);
-    let tooSlow = false;
+    let tooSlow = false, resting = false;
+    const update = () => { box.current?.classList.toggle('resting', resting || tooSlow); sky.run(!resting && !tooSlow); };
     const sky = animateStars(stars.current!, () => { tooSlow = true; update(); });
-    const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => {
-      const playing = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
-      const rest = playing || document.documentElement.classList.contains('tv-watching') || document.hidden || calm.matches || tooSlow;
-      box.current?.classList.toggle('resting', rest);
-      sky.run(!rest);
-    };
-    const later = () => setTimeout(update); // A removed video stops without an event of its own.
-    const abort = new AbortController();
-    const on = { signal: abort.signal, capture: true };
-    for (const type of ['play', 'playing', 'pause', 'ended', 'emptied']) document.addEventListener(type, update, on);
-    document.addEventListener('visibilitychange', update, on);
-    document.addEventListener('click', later, on);
-    window.addEventListener('popstate', later, on);
-    calm.addEventListener('change', update, on);
-    const check = setInterval(update, 2_000);
-    update();
-    return () => { abort.abort(); clearInterval(check); sky.stop(); };
+    const unwatch = watchRest((rest) => { resting = rest; update(); });
+    return () => { unwatch(); sky.stop(); };
   }, []);
 
   return (
-    <div className="sky" ref={box} aria-hidden="true">
+    <div className="flat" ref={box}>
       <canvas className="clouds" ref={clouds} />
       <div className="spiral"><canvas ref={spiral} /></div>
       <canvas className="stars" ref={stars} />

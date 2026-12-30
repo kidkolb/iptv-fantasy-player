@@ -1,8 +1,9 @@
 // Runs a film: the camera, light, simple physics, sparks and the big letters.
 import {
   ACESFilmicToneMapping, BoxGeometry, Color, DirectionalLight, DynamicDrawUsage, Euler, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, Vector3, WebGLRenderer, type BufferGeometry, type Material, type Texture,
+  PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, Vector3, type BufferGeometry, type Material, type Texture, type WebGLRenderer,
 } from 'three';
+import { cardRenderer } from './card.ts';
 import { box, chrome, drawing, field, lettering, lit, paint, stands } from './props.ts';
 
 export const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -248,7 +249,7 @@ export class Stage {
 }
 
 /** Something bright to reflect, for the shiny parts. */
-function surroundings(renderer: WebGLRenderer): Texture {
+export function surroundings(renderer: WebGLRenderer): Texture {
   const room = new Scene();
   room.background = new Color('#28305c');
   room.add(box(30, 0.1, 30, lit('#0d1024'), 0, -9, 0), box(16, 0.1, 5, lit('#ffffff'), 0, 9, 3), box(0.1, 9, 5, lit('#ffb35c'), -11, 2, 3), box(0.1, 9, 5, lit('#74a8ff'), 11, 2, 3), box(12, 2.5, 0.1, lit('#ffffff'), 0, 5, 12), box(18, 1, 0.1, lit('#ffd9a0'), 0, -2, 12));
@@ -260,12 +261,7 @@ function surroundings(renderer: WebGLRenderer): Texture {
 
 /** Sets up a film on a canvas. Throws where 3D is missing or would be drawn without a graphics card. */
 export function open(canvas: HTMLCanvasElement, film: Film, look: Look) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
-  // Chromium does not always admit that it draws on the processor, which would stutter and starve the video.
-  const gl = renderer.getContext();
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  const card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  if (/swiftshader|llvmpipe|basic render|software/i.test(card)) { renderer.dispose(); renderer.forceContextLoss(); throw new Error(`no graphics card (${card})`); }
+  const renderer = cardRenderer(canvas);
   const stage = new Stage(film, look);
   let fine = Math.min(devicePixelRatio, 1600 / Math.max(1, canvas.clientWidth));
   const fit = () => { renderer.setPixelRatio(fine); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); stage.resize(canvas.clientWidth / Math.max(1, canvas.clientHeight)); };

@@ -493,9 +493,21 @@ dt { color: var(--muted); }
 .sky .stars { inset: 0; width: 100%; height: 100%; }
 .spiral { position: absolute; right: -14vmax; top: 34%; width: 62vmax; height: 62vmax; opacity: 0.85; transform: perspective(1400px) rotateX(58deg) rotateY(-16deg); }
 .spiral canvas { inset: 0; width: 100%; height: 100%; animation: spin 260s linear infinite reverse; }
-.sky.resting * { animation-play-state: paused; }
+.sky .deep { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+.sky .deep.shown { opacity: 0.88; }
+.sky .duel { width: 35rem; height: 25rem; translate: -50% -50%; }
+.sky .resting * { animation-play-state: paused; }
 @keyframes drift { from { transform: translate(-3%, -2.5%) scale(1); } to { transform: translate(3%, 2.5%) scale(1.12) rotate(2.5deg); } }
 @media (prefers-reduced-motion: reduce) { .sky canvas { animation: none; } }
+
+/* Bigfoot, and what he tears up. */
+.visitor { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+.visitor > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shred, .shred > div { position: absolute; }
+.shred > div { inset: 0; overflow: hidden; }
+.shred .paper { background: #dfe4f7; }
+.shred .front { background: var(--bg); }
+.tape { position: absolute; padding: 0.25rem 1.25rem; min-width: 6.5rem; min-height: 1.75rem; text-align: center; font-weight: 700; font-size: 0.875rem; color: #453a1c; background: rgb(243 228 170 / 0.88); box-shadow: 0 1px 5px #0006; transform: scale(0); }
 .galaxy {
   color-scheme: dark; background: #050612;
   --bg: #0c1024; --surface: rgb(17 22 48 / 0.78); --raised: rgb(56 66 122 / 0.62); --line: rgb(136 150 220 / 0.26);
@@ -510,6 +522,7 @@ dt { color: var(--muted); }
 .galaxy .top { box-shadow: 0 1px 24px rgb(110 120 255 / 0.14); }
 .galaxy .art { background: #1a2146; }
 .galaxy .page.narrow { background: rgb(9 12 30 / 0.55); border-radius: 0 0 16px 16px; }
+.galaxy .watching .stage { background: rgb(7 9 24 / 0.62); }
 .galaxy .posters a:hover .art, .galaxy .posters a:focus-visible .art { box-shadow: 0 0 0 1px rgb(150 165 255 / 0.5), 0 10px 40px rgb(100 110 255 / 0.4); }
 .posters .art { transition: box-shadow 0.25s; }
 .appearance { display: grid; gap: 0.5rem; }

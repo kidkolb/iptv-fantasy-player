@@ -7,6 +7,9 @@ import { queryClient } from './api.ts';
 import { Galaxy } from './components/Galaxy.tsx';
 import { Update } from './components/Update.tsx';
 import { App, MenuExtra } from './App.tsx';
+import { expectVisitors } from './visitors.ts';
+
+expectVisitors();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
