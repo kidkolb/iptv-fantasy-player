@@ -117,7 +117,11 @@ function createWindow(): BrowserWindow {
     if (url === NOTICES_URL) void shell.openPath(join(dirname(process.execPath), 'LICENSES.chromium.html'));
     return { action: 'deny' };
   });
-  window.once('closed', () => app.quit());
+  window.once('closed', () => {
+    app.quit();
+    // Quitting while the app is still starting can go unnoticed, which would leave it running unseen.
+    setTimeout(() => app.exit(0), 2_000);
+  });
   return window;
 }
 
