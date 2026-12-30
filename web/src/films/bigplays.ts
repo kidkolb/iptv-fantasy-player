@@ -203,7 +203,7 @@ const jaws: Film = {
         rig.rotation.set(0, 0, 0);
         fish.rotation.set(-PI / 2 + smooth(span(k, 0.35, 0.9)) * PI, 0, 0);
         rig.rotation.y = smooth(span(k, 0.2, 0.6)) * d * PI / 2;
-        if (k >= 1) { rig.position.set(0, mix(-5, 0.3, spring(span(t, 2.6, 3))), 1); rig.rotation.set(0, sin(t * 4) * 0.3, 0); fish.rotation.set(-0.95, 0, 0); } // Back for a bow.
+        if (k >= 1) { rig.position.set(0, mix(-5, 0.45, spring(span(t, 2.6, 3))), 0); rig.rotation.set(0, sin(t * 4) * 0.3, 0); fish.rotation.set(-0.42, 0, 0); } // Back for a bow.
         prey.position.y = Math.max(0, rig.position.y - 0.4 + 2.9);
         if (t > 1.2) prey.rotation.x += dt * 5;
       }
