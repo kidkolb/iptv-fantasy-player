@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -26,6 +27,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Answers every request the pages make: their own files, and the few outside addresses they ask for.
@@ -34,11 +36,14 @@ import java.util.Map;
 final class Local {
     private static final String LEAGUES = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl";
     private static final int MAX_IMAGE = 5 << 20;
+    private static final int PATIENCE = 5_000; // For artwork, in ms. Without it the app is only plainer.
     private static final int MAX_WIDE = 480; // Wider than any artwork is shown.
     private static final long MAX_CACHE = 60 << 20;
     private static final String POLICY = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     private final Context context;
+    /** Servers of artwork that did not answer: how often in a row, or from three, until when they are left alone. */
+    private final Map<String, Long> silent = new ConcurrentHashMap<>();
     private final File images;
 
     Local(Context context) {
@@ -55,7 +60,7 @@ final class Local {
         try {
             switch (path) {
                 case "/native/get": return fetch(uri.getQueryParameter("u"), null);
-                case "/native/image": return image(uri.getQueryParameter("u"));
+                case "/native/image": return image(uri.getQueryParameter("u"), "160".equals(uri.getQueryParameter("w")) ? 160 : MAX_WIDE);
                 case "/native/update": return fetch(BuildConfig.UPDATE_CHECK, null);
                 case "/native/league": return league(uri.getQueryParameter("p"));
                 default: return page(path);
@@ -105,15 +110,15 @@ final class Local {
         }
     }
 
-    private static HttpURLConnection connect(String address, String cookies) throws IOException {
+    private static HttpURLConnection connect(String address, String cookies, int patience) throws IOException {
         URL url = new URL(address);
         for (int hop = 0; hop < 6; hop++) {
             if (!url.getProtocol().equals("http") && !url.getProtocol().equals("https")) break;
             HttpURLConnection c = (HttpURLConnection) url.openConnection();
             c.setInstanceFollowRedirects(false); // It would not follow from http to https.
             c.setUseCaches(false); // Addresses can contain the login, so none are written to disk.
-            c.setConnectTimeout(10_000);
-            c.setReadTimeout(30_000);
+            c.setConnectTimeout(Math.min(patience, 10_000));
+            c.setReadTimeout(patience);
             c.setRequestProperty("User-Agent", "iptv-player/0.1");
             if (cookies != null) c.setRequestProperty("Cookie", cookies);
             int status = c.getResponseCode();
@@ -126,7 +131,7 @@ final class Local {
     }
 
     private static WebResourceResponse fetch(String address, String cookies) throws IOException {
-        HttpURLConnection c = connect(address, cookies);
+        HttpURLConnection c = connect(address, cookies, 30_000);
         int status = c.getResponseCode();
         InputStream body = status >= 400 ? c.getErrorStream() : c.getInputStream();
         if (body == null) body = new ByteArrayInputStream(new byte[0]);
@@ -146,13 +151,23 @@ final class Local {
         return fetch(LEAGUES + path, cookies == null ? "" : cookies);
     }
 
-    private WebResourceResponse image(String address) throws IOException {
-        File saved = new File(images, name(address));
+    private WebResourceResponse image(String address, int wide) throws IOException {
+        File saved = new File(images, name(wide + address));
         if (saved.exists()) {
             saved.setLastModified(System.currentTimeMillis());
             return respond("image/*", 200, "ok", new FileInputStream(saved));
         }
-        HttpURLConnection c = connect(address, null);
+        String host = String.valueOf(Uri.parse(address).getHost());
+        long now = SystemClock.elapsedRealtime(), end = now + 2 * PATIENCE, before = silent.getOrDefault(host, 0L);
+        if (before > now) return plain(404, "ok");
+        HttpURLConnection c;
+        try {
+            c = connect(address, null, PATIENCE);
+        } catch (IOException e) {
+            silent.put(host, before == 2 ? now + 10 * 60_000 : before > 2 ? 1 : before + 1);
+            throw e;
+        }
+        silent.remove(host);
         try {
             String type = c.getContentType() == null ? "" : c.getContentType().split(";")[0].trim().toLowerCase();
             // SVG is left out because it can carry scripts.
@@ -162,10 +177,10 @@ final class Local {
             try (InputStream in = c.getInputStream()) {
                 for (int n; (n = in.read(buffer)) > 0; ) {
                     out.write(buffer, 0, n);
-                    if (out.size() > MAX_IMAGE) return plain(404, "ok");
+                    if (out.size() > MAX_IMAGE || SystemClock.elapsedRealtime() > end) return plain(404, "ok");
                 }
             }
-            byte[] data = smaller(out.toByteArray());
+            byte[] data = smaller(out.toByteArray(), wide);
             store(saved, data);
             return respond("image/*", 200, "ok", new ByteArrayInputStream(data));
         } finally {
@@ -177,18 +192,18 @@ final class Local {
      * Posters are often sent far larger than they are shown. Kept that way, a page of them takes hundreds of
      * megabytes to show, which is what makes scrolling through them slow.
      */
-    private static byte[] smaller(byte[] data) {
+    private static synchronized byte[] smaller(byte[] data, int wide) { // One at a time: each can take many megabytes.
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, o);
-        if (o.outWidth <= MAX_WIDE || o.outHeight <= 0) return data; // Small enough, or of a kind only the browser knows.
+        if (o.outWidth <= wide || o.outHeight <= 0) return data; // Small enough, or of a kind only the browser knows.
         o.inJustDecodeBounds = false;
-        o.inSampleSize = Integer.highestOneBit(o.outWidth / MAX_WIDE);
+        o.inSampleSize = Integer.highestOneBit(o.outWidth / wide);
         Bitmap large = null, small = null;
         try {
             large = BitmapFactory.decodeByteArray(data, 0, data.length, o);
             if (large == null) return data;
-            small = Bitmap.createScaledBitmap(large, MAX_WIDE, Math.max(1, Math.round((float) large.getHeight() * MAX_WIDE / large.getWidth())), true);
+            small = Bitmap.createScaledBitmap(large, wide, Math.max(1, Math.round((float) large.getHeight() * wide / large.getWidth())), true);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             return small.compress(Bitmap.CompressFormat.WEBP, 82, out) ? out.toByteArray() : data;
         } catch (OutOfMemoryError tooLarge) {

@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Category } from '../../../shared/types.ts';
+import { TV } from '../tv/mode.ts';
+import { Picture } from '../tv/Picture.tsx';
 import { FAVORITES } from '../useCatalog.ts';
+
+/** Artwork that did not load, and when. Lists draw their rows again and again, and must not ask again each time. */
+const broken = new Map<string, number>();
+const isBroken = (src: string) => performance.now() - (broken.get(src) ?? -Infinity) < 10 * 60_000;
 
 export function Loading({ label }: { label: string }) {
   return (
@@ -31,12 +37,14 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 
 /** Artwork with a lettered placeholder when there is none or it fails to load. */
 export function Art({ src, name, className }: { src: string | null; name: string; className: string }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  if (!src || failed === src) {
+  const [, setFailed] = useState<string | null>(null);
+  if (!src || isBroken(src)) {
     const initials = name.split(/\s+/).map((w) => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? '').join('').slice(0, 2);
     return <span className={`art placeholder ${className}`} aria-hidden="true">{initials || '–'}</span>;
   }
-  return <img className={`art ${className}`} src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />;
+  const failed = () => { broken.set(src, performance.now()); setFailed(src); };
+  if (TV) return <Picture className={`art ${className}`} src={className === 'logo' ? `${src}&w=160` : src} failed={failed} />;
+  return <img className={`art ${className}`} src={src} alt="" loading="lazy" decoding="async" onError={failed} />;
 }
 
 export function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {

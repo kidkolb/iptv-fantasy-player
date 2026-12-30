@@ -21,6 +21,14 @@ export function Live() {
   const c = useCatalog(accountId, 'live');
   const menus = useMenus(accountId, 'live', c);
 
+  // Another category or search starts at its top.
+  const column = useRef<HTMLElement>(null), view = `${c.category} ${c.q}`, shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    column.current?.scrollTo({ top: 0 });
+  }, [view]);
+
   const rest = new URLSearchParams(params);
   rest.delete('ch');
   rest.delete('game');
@@ -42,7 +50,7 @@ export function Live() {
       <h1 className="visually-hidden">Live TV</h1>
       <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} />
       {menus.view}
-      <section className="channels" aria-label="Channels">
+      <section ref={column} className="channels" aria-label="Channels">
         <SearchBox label="Search channels" value={c.q} onChange={c.setSearch} />
         <ManageLink hidden={c.hidden} what="channels" />
         {c.items.isPending ? <Loading label="Loading channels…" />
@@ -51,7 +59,7 @@ export function Live() {
           : (
             <>
               {c.pages.map((items, i) => (
-                <Channels key={i} accountId={accountId} items={items} rest={String(rest)} onMenu={menus.onItem}
+                <Channels key={`${view} ${i}`} accountId={accountId} items={items} rest={String(rest)} onMenu={menus.onItem}
                   current={items.some((ch) => ch.id === channelId) ? channelId : null} replace={TV && channelId !== null} />
               ))}
             </>
