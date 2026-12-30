@@ -71,7 +71,7 @@ select { max-width: 100%; }
 .notice h2 { color: var(--text); }
 .notice p { max-width: 38ch; }
 .spinner { width: 2rem; height: 2rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
-@keyframes spin { to { rotate: 1turn; } }
+@keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
 /* Forms */
@@ -224,7 +224,7 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .manage-tools { display: grid; gap: 0.5rem; padding-block: 0.75rem; background: var(--bg); border-bottom: 1px solid var(--line); }
 .manage-tools .search { background: var(--surface); }
 .saved { min-height: 2.75rem; display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
-.manage-list li { content-visibility: auto; contain-intrinsic-size: auto 3.25rem; border-bottom: 1px solid var(--line); }
+.manage-list li { content-visibility: auto; contain-intrinsic-size: 1px 3.25rem; contain-intrinsic-size: auto 3.25rem; border-bottom: 1px solid var(--line); }
 .manage-list label { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.5rem; min-height: 3.25rem; font-weight: 450; cursor: pointer; }
 .manage-list label:hover { background: var(--raised); }
 .manage-list input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--accent-fill); }
@@ -246,7 +246,7 @@ img.logo { object-fit: contain; }
 .channels .search { position: sticky; top: 0; z-index: 1; border-width: 0 0 1px; border-radius: 0; min-height: 3.25rem; padding-inline: 1rem; background: var(--surface); }
 .channels .search:focus-visible { outline-offset: -3px; }
 .channel { display: grid; grid-template-columns: 2.25rem auto 1fr; align-items: center; gap: 0.75rem; padding: 0.5rem 1rem 0.5rem 0.5rem; text-decoration: none; }
-.channels li { content-visibility: auto; contain-intrinsic-size: auto 3.75rem; }
+.channels li { content-visibility: auto; contain-intrinsic-size: 1px 3.75rem; contain-intrinsic-size: auto 3.75rem; }
 .channel .number { text-align: end; }
 .channel .name { overflow-wrap: anywhere; }
 .channel:hover { background: var(--raised); }

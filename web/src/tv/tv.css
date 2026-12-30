@@ -16,8 +16,8 @@ html { scrollbar-width: none; }
 .posters .art { transition: none; }
 .posters a:focus { transform: scale(1.06); outline: none; }
 .posters a:focus .art, .galaxy .posters a:focus-visible .art { box-shadow: 0 0 0 4px #ffd36b; }
-.posters li { content-visibility: auto; contain-intrinsic-size: auto 17rem; overflow-clip-margin: 1rem; }
-.category-list button { content-visibility: auto; contain-intrinsic-size: auto 2.75rem; }
+.posters li { content-visibility: auto; contain-intrinsic-size: 1px 17rem; contain-intrinsic-size: auto 17rem; overflow-clip-margin: 1rem; }
+.category-list button { content-visibility: auto; contain-intrinsic-size: 1px 2.75rem; contain-intrinsic-size: auto 2.75rem; }
 .film.on.full { animation-name: film-fade; }
 .sign-in { padding-top: 14vh; }
 
@@ -41,6 +41,17 @@ html { scrollbar-width: none; }
 .tv-progress progress { flex: 1; height: 8px; }
 .tv-error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; text-align: center; background: #070a1a; }
 .tv-error p { max-width: 42ch; }
+
+/* The browser engine on a TV can be a few years old, without container queries or 'translate'. */
+.side-lineups ol { width: 15rem; font-size: 0.9375rem; }
+.side-lineups li { padding-block: 0.25rem; }
+.side-lineups b { font-size: 1.0625rem; }
+.who-plays small { display: block; }
+@supports not (translate: 0) {
+  .fantasy-card.big, .scoreboard { transform: translateX(-50%); }
+  .scoreboard.left, .scoreboard.right { transform: none; }
+  .sky .duel { transform: translate(-50%, -50%); }
+}
 
 .tv-menu { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(3 5 15 / 0.75); }
 .tv-menu > div { display: grid; gap: 0.25rem; width: 26rem; max-height: 80vh; overflow-y: auto; padding: 1rem; background: #10163a; border: 1px solid var(--line); border-radius: 14px; }

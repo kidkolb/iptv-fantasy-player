@@ -116,6 +116,8 @@ try {
   await press('ok');
   await until('channels listed', `document.querySelectorAll('.channels a.channel').length > 20`);
   await sleep(1500);
+  check('only the start of the list is loaded', await page(`document.querySelectorAll('.channels li').length`) <= 60);
+  await sleep(1500);
   shot('2-channels');
 
   await press('ok');

@@ -17,3 +17,8 @@ crypto.randomUUID ??= () => {
   const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
+
+// Chrome 92.
+for (const List of [Array, String, Object.getPrototypeOf(Int8Array)] as { prototype: any }[]) {
+  if (!List.prototype.at) Object.defineProperty(List.prototype, 'at', { configurable: true, writable: true, value(this: ArrayLike<unknown>, i: number) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; } });
+}
