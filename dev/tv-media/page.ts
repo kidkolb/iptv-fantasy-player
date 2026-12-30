@@ -33,7 +33,7 @@ for (const [play, [text, list]] of Object.entries(FILMS) as [Play, (typeof FILMS
       clips.set(name, {
         name, frames: Math.round(film.length * RATE),
         start() {
-          const canvas = sheet(854, 480), screen = open(canvas, film, { mine, toRight: true, text, full: !!film.full });
+          const canvas = sheet(1280, 720), screen = open(canvas, film, { mine, toRight: true, text, full: !!film.full });
           screen.stage.step(0);
           return { canvas, draw(frame) { if (frame) screen.stage.step(1 / RATE); screen.draw(); }, done() { screen.close(); } };
         },

@@ -6,12 +6,15 @@ import { useDesktop } from '../games.ts';
 import { TV } from '../tv/mode.ts';
 import { isBig, onPopup, useWatchScores, type Popup } from '../fantasy.ts';
 
-const SHOWN = 8_000;
+const SHOWN = 8_000, SHOWN_AFTER = 6_000;
+/** How long the flat animations last after the words come in, in seconds. */
+const FLAT = 4.2;
 const sceneOf = (p: Popup): Scene | null => (!isBig(p) ? null : /touchdown/i.test(p.items[0]!.text) ? 'touchdown' : 'big');
 
 // The 3D films, for the installed apps. The TV app plays them as clips. Only fetched when they are wanted.
 const films = () => import('../films/index.ts');
-export const useFilms = () => (useDesktop() || TV) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const useFilms = () => (useDesktop() || TV) && !still();
 
 /** The full-screen element, which is the only place anything shows while there is one. */
 export function useScreen() {
@@ -58,26 +61,27 @@ function Card({ popup, close }: { popup: Popup; close: () => void }) {
   // Without films, only the biggest plays get an animation, and there are two.
   const scene = flat ? sceneOf(popup) : null;
   const big = !flat || scene !== null;
-  // When the words come in, in seconds. Unknown until a film is ready to start.
-  const [hit, setHit] = useState(() => (flat ? (scene ? IMPACT[scene] : 0) : null));
+  // The card waits for the animation to end. When that is, in seconds, is unknown until a film is ready to start.
+  const flatEnd = () => { const s = sceneOf(popup); return s && !still() ? IMPACT[s] + FLAT : 0; };
+  const [cue, setCue] = useState(() => (flat ? flatEnd() : null));
   // Show the old score first, so the change is visible.
   const [settled, setSettled] = useState(false);
   const done = useRef(close);
   done.current = close;
   useEffect(() => {
-    if (hit === null) return;
-    const settle = setTimeout(() => setSettled(true), hit * 1000 + (big ? 1_300 : 1_200));
-    const end = setTimeout(() => done.current(), SHOWN);
+    if (cue === null) return;
+    const settle = setTimeout(() => setSettled(true), cue * 1000 + 1_200);
+    const end = setTimeout(() => done.current(), cue * 1000 + (big ? SHOWN_AFTER : SHOWN));
     return () => { clearTimeout(settle); clearTimeout(end); };
-  }, [hit, big]);
+  }, [cue, big]);
   const score = settled ? popup.after : popup.before;
   const best = popup.items[0]!;
-  const giveUp = () => { const s = sceneOf(popup); setFlat(true); setHit(s ? IMPACT[s] : 0); };
+  const giveUp = () => { setFlat(true); setCue(flatEnd()); };
   return (
     <div className={`fantasy-popups ${big ? 'big' : ''} ${scene ?? ''}`}>
-      {!flat && <FilmStage play={lead!.play} toRight={lead!.side === 1} mine={lead!.mine} started={setHit} failed={giveUp} />}
+      {!flat && <FilmStage play={lead!.play} toRight={lead!.side === 1} mine={lead!.mine} started={setCue} failed={giveUp} />}
       {scene && <><PlayStage scene={scene} toRight={best.side === 1} mine={best.mine} /><Marquee text={WORDS[scene]} mine={best.mine} hit={IMPACT[scene]} /></>}
-      <button type="button" className={`fantasy-card ${big ? 'big' : ''}`} style={{ '--hit': `${hit ?? 0}s`, animationPlayState: hit === null ? 'paused' : undefined } as CSSProperties} onClick={close} title="Dismiss">
+      <button type="button" className={`fantasy-card ${big ? 'big' : ''}`} style={{ '--cue': `${cue ?? 0}s`, animationPlayState: cue === null ? 'paused' : undefined } as CSSProperties} onClick={close} title="Dismiss">
         {popup.items.slice(0, 3).map((i) => (
           <span key={i.id} className={`play ${i.mine ? 'mine' : 'theirs'}`}>
             <strong>{i.name}{!i.mine && ' (opponent)'}</strong>
@@ -101,7 +105,7 @@ function Card({ popup, close }: { popup: Popup; close: () => void }) {
 const WORDS: Record<Scene, string> = { touchdown: 'Touchdown!', big: 'Big play!' };
 
 /** One of the 3D films, over the whole window for a touchdown and over the video for the rest. */
-function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRight: boolean; mine: boolean; started: (hit: number) => void; failed: () => void }) {
+function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRight: boolean; mine: boolean; started: (length: number) => void; failed: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [film, setFilm] = useState<{ length: number; full?: boolean } | null>(null);
   const tell = useRef({ started, failed });
@@ -117,7 +121,7 @@ function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRig
       if (over) return showing.stop();
       stop = showing.stop;
       setFilm(showing.film);
-      tell.current.started(showing.film.hit);
+      tell.current.started(showing.film.length);
     }).catch((err) => { clearTimeout(patience); console.warn('No 3D animation:', err); giveUp(); });
     return () => { over = true; clearTimeout(patience); stop(); };
   }, [play, toRight, mine]);

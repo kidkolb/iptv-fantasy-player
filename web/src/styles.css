@@ -188,7 +188,7 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .matchup b { font-size: 1.25rem; transition: color 0.3s; }
 .matchup .moved { color: var(--accent-fill); }
 .fantasy-popups.big { inset: 0; width: auto; overflow: hidden; }
-.fantasy-card.big { position: absolute; left: 50%; bottom: 6.5rem; width: min(32rem, calc(100vw - 2rem)); translate: -50% 0; animation: slam 0.45s calc(var(--hit) + 0.45s) cubic-bezier(0.2, 1.5, 0.4, 1) backwards; border-top: 5px solid var(--accent-fill); }
+.fantasy-card.big { position: absolute; left: 50%; bottom: 6.5rem; width: min(32rem, calc(100vw - 2rem)); translate: -50% 0; animation: slam 0.45s var(--cue) cubic-bezier(0.2, 1.5, 0.4, 1) backwards; border-top: 5px solid var(--accent-fill); }
 .play-stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .film { opacity: 0; }
 .film > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -208,7 +208,7 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 @keyframes smash { from { opacity: 0; transform: scale(3.6) rotate(-9deg); } }
 @keyframes bounce { 50% { transform: translateY(-0.09em) scale(1.04); } }
 @keyframes leave { to { opacity: 0; transform: translateY(-0.4em) scale(1.08); } }
-@keyframes slam { from { opacity: 0; scale: 1.5; } }
+@keyframes slam { from { opacity: 0; scale: 1.5; visibility: hidden; } }
 @keyframes pop { from { opacity: 0; translate: 0 -0.75rem; } }
 @media (prefers-reduced-motion: reduce) { .fantasy-card, .fantasy-card.big, .side b, .side-lineups b, .marquee, .marquee .letter { animation: none; } .play-stage { display: none; } }
 
