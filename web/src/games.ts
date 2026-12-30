@@ -52,7 +52,7 @@ export function useWatchGame() {
   const navigate = useNavigate();
   return async (game: Game) => {
     if (onScreen?.(game.id)) return;
-    if (!accountId) return void navigate('/accounts');
+    if (!accountId) return void navigate('/settings');
     const go = (channelId: string) => void navigate(channelHref(accountId, channelId, game.id));
     const chosen = chosenFor(accountId, game.id);
     if (chosen) return go(chosen);

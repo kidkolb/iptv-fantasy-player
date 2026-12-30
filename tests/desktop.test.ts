@@ -50,6 +50,7 @@ it('the updater runs only an installer from the project that matches its checksu
     });
     await sleep(20);
     const offered = (await u.status()).version;
+    assert.equal((await u.status()).checked, true);
     u.start();
     for (let i = 0; i < 100 && (await u.status()).state === 'downloading'; i++) await sleep(5);
     return [offered, (await u.status()).state, ran.join()];
@@ -59,5 +60,7 @@ it('the updater runs only an installer from the project that matches its checksu
   assert.deepEqual(await attempt({ ...good, digest: `sha256:${'0'.repeat(64)}` }), ['2.0.0', 'failed', '']);
   assert.deepEqual(await attempt({ ...good, digest: undefined }), ['2.0.0', 'failed', '']);
   assert.deepEqual(await attempt({ ...good, browser_download_url: 'https://example.com/IPTV-Player-Setup-2.0.0.exe' }), ['2.0.0', 'failed', '']);
+  const offline = new Updater({ version: '1.0.0', folder: join(folder, 'x'), fetch: async () => { throw new Error('offline'); }, install: async () => {} });
+  assert.deepEqual(await offline.status(true), { version: null, state: 'idle', percent: 0, checked: false });
   rmSync(folder, { recursive: true, force: true });
 });

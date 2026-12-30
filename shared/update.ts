@@ -3,6 +3,8 @@ export interface UpdateState {
   version: string | null;
   state: 'idle' | 'downloading' | 'installing' | 'failed';
   percent: number;
+  /** Whether the last look for a newer version got an answer. */
+  checked: boolean;
 }
 
 export interface Asset { name: string; browser_download_url?: unknown; digest?: unknown; size?: unknown }

@@ -1,17 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useContext, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { APP_VERSION } from '../../../shared/edition.ts';
 import type { Account, AccountStatus, SessionInfo } from '../../../shared/types.ts';
 import { api, setSession, useAccounts, useSession } from '../api.ts';
 import { Donate } from '../components/Donate.tsx';
+import { WatchSettings } from '../components/WatchSettings.tsx';
 import { setGalaxy, useGalaxy } from '../galaxy.ts';
+import { loadSmooth, saveSmooth } from '../player/cushion.ts';
+import { Updates } from '../updates.ts';
 import { invite, setVisitors, visitorsOn } from '../visitors.ts';
 import { TV } from '../tv/mode.ts';
 import { ErrorNotice, Loading } from '../components/ui.tsx';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-export function Accounts() {
+export function Settings() {
   const accounts = useAccounts();
   const desktop = useSession().data?.desktop;
   const [editing, setEditing] = useState<string | null>(null);
@@ -24,7 +28,9 @@ export function Accounts() {
 
   return (
     <main className="page narrow">
-      <h1>{none ? 'Add your IPTV account' : 'Accounts'}</h1>
+      <h1>{none ? 'Add your IPTV account' : 'Settings'}</h1>
+      {!none && <Version />}
+      {!none && <h2>Accounts</h2>}
       {none && <p>Enter the server address, username and password from your provider. This player does not include any channels of its own.</p>}
       <ul className="accounts">
         {accounts.data.map((a) => (
@@ -39,11 +45,38 @@ export function Accounts() {
         ? <AccountForm onDone={none ? undefined : () => setAdding(false)} />
         : <button type="button" onClick={() => setAdding(true)}>Add account</button>}
       {desktop && !TV && !demo && <TryDemo />}
+      <Playback />
       <Appearance />
+      <WatchSettings title="Fantasy on screen" />
+      <p><Link to="/fantasy">Link your ESPN league or choose players</Link></p>
       {!desktop && <SignInSettings />}
+      {none && <Version />}
       {!none && <Donate />}
       <p className="muted"><Link to="/about">About, privacy and terms</Link></p>
     </main>
+  );
+}
+
+function Version() {
+  return (
+    <section className="appearance">
+      <h2>App version</h2>
+      <p>IPTV Player {APP_VERSION}</p>
+      {useContext(Updates).settings}
+    </section>
+  );
+}
+
+function Playback() {
+  const [smooth, setSmooth] = useState(loadSmooth);
+  return (
+    <section className="appearance">
+      <h2>Playback</h2>
+      <label className="check">
+        <input type="checkbox" checked={smooth} onChange={(e) => { saveSmooth(e.target.checked); setSmooth(e.target.checked); }} />
+        <span>Smoother playback<br /><small>Waits up to about 15 seconds before starting, so weak streams stop less often.</small></span>
+      </label>
+    </section>
   );
 }
 

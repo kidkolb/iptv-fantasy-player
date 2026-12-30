@@ -13,11 +13,11 @@ const tv: Plugin = {
     const drawn = /\/(films|sky)\/index\.ts$/.exec(id)?.[1];
     if (drawn) return resolve(`web/src/tv/${drawn}.ts`);
     // Windows only, and never opened here.
-    if (/\/(pages\/(Chess|Multiview)|components\/(RedZone|GamePicker))\.tsx$/.test(id)) return '\0none';
+    if (/\/(pages\/Multiview|components\/(RedZone|GamePicker))\.tsx$/.test(id)) return '\0none';
     // Same pages, but video plays in the TV's own player.
     return id.endsWith('/player/Player.tsx') ? resolve('web/src/tv/TvPlayer.tsx') : null;
   },
-  load: (id) => (id === '\0none' ? 'export const Chess = () => null, Multiview = Chess, RedZone = Chess, GamePicker = Chess;' : null),
+  load: (id) => (id === '\0none' ? 'export const Multiview = () => null, RedZone = Multiview, GamePicker = Multiview;' : null),
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: licenses('.', 'tv') });
   },

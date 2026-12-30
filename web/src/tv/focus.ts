@@ -5,7 +5,7 @@ import { onTv, type Key, type TypeRequest } from './native.ts';
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), summary';
 const SKIP = '.fantasy-popups, .posters .star, [hidden]';
 /** Where to begin on a new page, best first. */
-const START = ['[role="alert"] button', '.channels [aria-current]', '.channels li a', '.posters a', 'main form input[name]', '.episodes button', 'main .actions .primary', 'main a, main button, main input', '.top a'];
+const START = ['[role="alert"] button', '.board [tabindex="0"]', '.channels [aria-current]', '.channels li a', '.posters a', 'main form input[name]', '.episodes button', 'main .actions .primary', 'main a, main button, main input', '.top a'];
 const NEARBY = 150; // Lists can hold thousands of rows; only these many either way are always measured.
 
 type Handler = (key: Key) => boolean;
@@ -83,6 +83,7 @@ function nearest(from: Element, all: Element[], key: Key): { best: Element | nul
     const r = reach(a, b, key);
     if (!r || !visible(e)) return;
     if (!across(key) && e.closest('.category-list') && !from.closest('.category-list')) return; // Its own column.
+    if (!across(key) && Boolean(from.closest('.board')) !== Boolean(e.closest('.board')) && !e.closest('.top')) return; // Beside each other.
     if (across(key) && Boolean(from.closest('.top')) !== Boolean(e.closest('.top'))) return; // The menu is a row of its own.
     if (across(key) && r.side > 0 && from.closest('li, .category-list')) {
       // Sideways out of a list goes to the next column, whatever its scroll position.
@@ -202,11 +203,21 @@ function press() {
 function back() {
   const menu = document.querySelector('.tv-menu');
   if (menu) return void menu.dispatchEvent(new Event('close'));
-  const top = /^\/(a\/[^/]+\/(live|movies|series)|accounts|fantasy)?\/?$/.test(location.pathname);
+  const top = /^\/(a\/[^/]+\/(live|movies|series)|settings|chess|fantasy)?\/?$/.test(location.pathname);
   if (!top) return history.back();
   if (current()?.closest('.top')) return window.Tv.exit();
   focusOn(document.querySelector('.top .active') ?? document.querySelector('.top a'));
   if (!current()?.closest('.top')) window.Tv.exit(); // No menu yet, on the first screen.
+}
+
+const KEYS: Partial<Record<Key, string>> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape' };
+/** The chess board has keys of its own. Whether it used this one. */
+function onBoard(key: Key): boolean {
+  const square = current();
+  if (!KEYS[key] || !square?.closest('.board') || document.querySelector('.tv-menu')) return false;
+  const used = !square.dispatchEvent(new KeyboardEvent('keydown', { key: KEYS[key], bubbles: true, cancelable: true }));
+  if (used) latest = current() ?? latest;
+  return used;
 }
 
 /** Call when something other than a press decides which link was used last. */
@@ -229,6 +240,7 @@ export function startRemote() {
     if (!drawing) { drawing = true; requestAnimationFrame(() => { drawing = false; }); }
     dispatchEvent(new Event('remote'));
     if (!document.querySelector('.tv-menu') && handler?.(key)) return;
+    if (onBoard(key)) return;
     const slider = current();
     if (across(key) && slider instanceof HTMLInputElement && slider.type === 'range') {
       const next = Number(slider.value) + (key === 'right' ? 10 : -10);

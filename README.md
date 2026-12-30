@@ -158,7 +158,7 @@ npm run desktop
 ### Install, update, uninstall
 
 - **Install:** run the `.exe`. It installs for the current Windows user, without administrator rights, in `%LOCALAPPDATA%\Programs\IPTV Player`.
-- **Update:** when there is a new version, an **Update** button appears in the menu. It downloads the installer from this project's releases, checks it against GitHub's checksum, installs it and opens the app again. Running a newer installer over the old one works too. Settings and data are kept either way.
+- **Update:** when there is a new version, an **Update** button appears in the menu. **Settings** shows your version and has **Check for updates**. It downloads the installer from this project's releases, checks it against GitHub's checksum, installs it and opens the app again. Running a newer installer over the old one works too. Settings and data are kept either way.
 - **Uninstall:** Windows Settings → Apps → IPTV Player → Uninstall. It asks which you want:
   - **Keep my settings and data** (the default) removes the app and its shortcuts. Reinstalling brings your accounts back.
   - **Remove my settings and data too** also deletes `%APPDATA%\IPTV Player`: saved accounts, logins and cached artwork.
@@ -181,7 +181,7 @@ For Fire TVs and sticks that run Fire OS 6 or later (Android). Newer devices wit
 is.gd/kolbtv
 ```
 
-**Update:** when there is a new version, an **Update** button appears in the menu. The first time, the TV asks you to allow IPTV Player to install apps. Entering the address in Downloader again works too. Both keep your data, as long as the signing key is the same (see below). Removing the app deletes its data.
+**Update:** when there is a new version, an **Update** button appears in the menu. **Settings** shows your version and has **Check for updates**. The first time, the TV asks you to allow IPTV Player to install apps. Entering the address in Downloader again works too. Both keep your data, as long as the signing key is the same (see below). Removing the app deletes its data.
 
 **Remote:** the arrows move and OK selects. While watching live TV, up and down change channel, OK shows the controls and Back returns to the list. In films, left and right skip 10 seconds.
 
@@ -252,9 +252,9 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 ### Fantasy matchup
 
-**The galaxy** behind the app is drawn in 3D: drifting gas, a turning spiral of stars, a ringed planet and shooting stars. It holds still while a video plays. TVs, and machines without a graphics card, get pictures of it that turn and drift. Turn it off under Accounts, Appearance.
+**The galaxy** behind the app is drawn in 3D: drifting gas, a turning spiral of stars, a ringed planet and shooting stars. It holds still while a video plays. TVs, and machines without a graphics card, get pictures of it that turn and drift. Turn it off under Settings, Appearance.
 
-**Surprise visitors** come by every three to five minutes: Bigfoot tears up the guide or the channel list (and tapes it back together), or two little figures fight a duel with glowing swords on a far asteroid. They stay away from full-screen video, while you type, and on devices set to reduce motion; any click or key sends Bigfoot off and puts everything back. Accounts, Appearance has the switch, and buttons to see each now.
+**Surprise visitors** come by every three to five minutes: Bigfoot tears up the guide or the channel list (and tapes it back together), or two little figures fight a duel with glowing swords on a far asteroid. They stay away from full-screen video, while you type, and on devices set to reduce motion; any click or key sends Bigfoot off and puts everything back. Settings, Appearance has the switch, and buttons to see each now.
 
 **Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video and both lineups down its sides (home left, away right, each with its own on/off button, and an opacity slider), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 5 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
 
@@ -281,7 +281,7 @@ In the Windows and Fire TV apps the animations are 3D films in the style of a bo
 
 ### Chess
 
-**Chess**, beside Fantasy in the Windows app, is a game against the computer at 23 strengths, from 100 to 2000 Elo. Drag pieces or click twice, take moves back, and play either color. A game stays where it was when you go to watch something. The rules and the computer player are in `web/src/chess`, written for this app, and run on the PC without a connection.
+**Chess**, beside Fantasy in the menu of both apps, is a game against the computer at 23 strengths, from 100 to 2000 Elo. Drag pieces or click twice (on a TV: arrows and OK, and Back to let go), take moves back, and play either color. A game stays where it was when you go to watch something. The rules and the computer player are in `web/src/chess`, written for this app, and run on the PC without a connection.
 
 The levels are approximate. In matches against Stockfish 16 set to a known rating, those from 1250 up came within about 60 points of their number. The lower ones are spaced by playing them against each other, as Stockfish's ratings start at 1320.
 

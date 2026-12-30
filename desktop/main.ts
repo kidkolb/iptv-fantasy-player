@@ -64,7 +64,7 @@ async function startServer(): Promise<ServerReady> {
     switch (r.ask) {
       case 'league': return readLeague(r.path);
       case 'found': return findLeague();
-      case 'update': return updater.status();
+      case 'update': return updater.status(r.now);
       case 'startUpdate': return updater.start();
     }
   };

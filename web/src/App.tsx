@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { useContext, useEffect } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccounts, useSession } from './api.ts';
 import { FantasyPopups } from './components/FantasyPopups.tsx';
@@ -6,7 +6,9 @@ import { GamePicker } from './components/GamePicker.tsx';
 import { RedZone } from './components/RedZone.tsx';
 import { ErrorNotice, Loading } from './components/ui.tsx';
 import { About } from './pages/About.tsx';
-import { Accounts } from './pages/Accounts.tsx';
+import { Settings } from './pages/Settings.tsx';
+import { TV } from './tv/mode.ts';
+import { Updates } from './updates.ts';
 import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
 import { useCurrentAccount, useDesktop } from './games.ts';
@@ -16,9 +18,6 @@ import { Manage } from './pages/Manage.tsx';
 import { Movie, Series } from './pages/Title.tsx';
 
 const LAST = 'last-account'; // An opaque account id, not a credential.
-
-/** Something more for the menu, such as the Update button of the installed apps. */
-export const MenuExtra = createContext<ReactNode>(null);
 
 function Shell() {
   const session = useSession();
@@ -61,15 +60,15 @@ function Header() {
         </nav>
       )}
       <div className="who">
-        {useContext(MenuExtra)}
+        {useContext(Updates).menu}
         {accounts.length > 1 && current && (
           <select aria-label="Account" value={current} onChange={(e) => navigate(`/a/${e.target.value}/${section}`)}>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
-        {desktop && <NavLink to="/chess">Chess</NavLink>}
+        {(desktop || TV) && <NavLink to="/chess">Chess</NavLink>}
         <NavLink to="/fantasy">Fantasy</NavLink>
-        <NavLink to="/accounts">Accounts</NavLink>
+        <NavLink to="/settings">Settings</NavLink>
       </div>
     </header>
   );
@@ -81,7 +80,7 @@ function Home() {
   if (accounts.isPending) return <Loading label="Loading…" />;
   if (accounts.isError) return <ErrorNotice error={accounts.error} retry={() => void accounts.refetch()} />;
   const last = accounts.data.find((a) => a.id === localStorage.getItem(LAST)) ?? accounts.data[0];
-  return <Navigate replace to={last ? `/a/${last.id}/live` : '/accounts'} />;
+  return <Navigate replace to={last ? `/a/${last.id}/live` : '/settings'} />;
 }
 
 /** Remounts pages when the account changes, so no state carries over between accounts. */
@@ -95,7 +94,7 @@ const router = createBrowserRouter([{
   errorElement: <ErrorNotice error={new Error('Something went wrong in the app.')} retry={() => location.assign('/')} />,
   children: [
     { path: '/', element: <Home /> },
-    { path: '/accounts', element: <Accounts /> },
+    { path: '/settings', element: <Settings /> },
     { path: '/about', element: <About /> },
     { path: '/chess', lazy: async () => ({ Component: (await import('./pages/Chess.tsx')).Chess }) },
     { path: '/fantasy', element: <Fantasy /> },

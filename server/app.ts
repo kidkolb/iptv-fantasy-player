@@ -95,7 +95,7 @@ export interface AppOptions {
   /** Folder with the built web app. Defaults to dist/ in the project. */
   webDir?: string;
   /** Updates of the desktop app, which the shell carries out. */
-  update?: { status(): Promise<UpdateState>; start(): Promise<unknown> };
+  update?: { status(now: boolean): Promise<UpdateState>; start(): Promise<unknown> };
   /** Single-user desktop mode: the shell obtains a session from app.localSession(), with no password. */
   desktop?: boolean;
 }
@@ -325,7 +325,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
 
   const { update } = opts;
   if (update) {
-    app.get('/api/update', async (req) => { requireUser(req); return update.status(); });
+    app.get<{ Querystring: { now?: string } }>('/api/update', async (req) => { requireUser(req); return update.status(req.query.now === 'true'); });
     app.post('/api/update', async (req) => { requireUser(req); await update.start(); return { ok: true }; });
   }
   // The desktop app looks more often: it warns when a player gets close to scoring.

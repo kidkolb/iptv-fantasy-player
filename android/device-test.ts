@@ -183,8 +183,8 @@ try {
   await until('see-through film plays', `document.querySelector('.film.on video')?.currentTime > 2.5`);
   shot('7-interception');
   await until('see-through film ends', `!document.querySelector('.fantasy-popups')`);
-  await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Accounts').click(); }`);
-  await until('accounts page', `document.body.innerText.includes('Call Bigfoot')`);
+  await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Settings').click(); }`);
+  await until('settings page', `document.body.innerText.includes('Call Bigfoot') && /IPTV Player \\d+\\.\\d+\\.\\d+/.test(document.body.innerText)`);
   await tap('Call Bigfoot');
   await until('Bigfoot tears the page', `document.querySelector('.visitor video')?.currentTime > 5`);
   shot('7-bigfoot');
@@ -194,6 +194,12 @@ try {
   await until('duel plays', `document.querySelector('.sky .duel')?.currentTime > 3`);
   shot('7-duel');
   check('lists are handled beside the page', await page(`performance.getEntriesByType('resource').every((r) => !/assets\\/local-/.test(r.name))`));
+
+  await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Chess').click(); }`);
+  await until('chess opens', `document.querySelectorAll('.board .piece').length === 32`);
+  for (const key of ['down', 'up', 'ok', 'up', 'up', 'ok'] as const) { await press(key); await sleep(400); }
+  await until('chess: the computer answers a move made with the remote', `!!document.querySelector('.moves li span:nth-child(2)')?.textContent`);
+  shot('8-chess');
 
   // Updating, the way a viewer does it.
   const version = () => /versionName=(\S+)/.exec(shell(`dumpsys package ${APP}`))?.[1];

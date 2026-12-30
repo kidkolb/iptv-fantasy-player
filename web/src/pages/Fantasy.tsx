@@ -1,16 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { assignSlots, gameOf, isOn, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type Game, type Play, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
+import { assignSlots, gameOf, isOn, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type Game, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
 import { FANTASY_URL } from '../../../shared/links.ts';
 import { api } from '../api.ts';
 import { LinkLeague } from '../components/LinkLeague.tsx';
-import { OpacitySlider } from '../components/OpacitySlider.tsx';
-import { Bar } from '../components/Scoreboard.tsx';
-import { clearMatched } from '../player/behind.ts';
-import { useFilms } from '../components/FantasyPopups.tsx';
+import { sidesOf, WatchSettings } from '../components/WatchSettings.tsx';
 import { useDesktop, useWatchGame } from '../games.ts';
 import { ErrorNotice, Loading, SearchBox } from '../components/ui.tsx';
-import { showPopup, useFantasy, useSaveFantasy, useScores } from '../fantasy.ts';
+import { useFantasy, useSaveFantasy, useScores } from '../fantasy.ts';
 
 const MAX = 20;
 const LIVE_REFRESH = 5; // What the server asks for while a game is on.
@@ -20,25 +17,13 @@ export function Fantasy() {
   const scores = useScores(query.data);
   const save = useSaveFantasy();
   const desktop = useDesktop();
-  const filmed = useFilms();
   if (query.isPending) return <Loading label="Loading your lineup…" />;
   if (query.isError) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
 
   const s = query.data;
   const set = (part: Partial<FantasySettings>) => save.mutate(part);
   const { home = null, away = null } = scores.data ?? {};
-  const sides: [Pick<FantasySide, 'name' | 'mine'>, Pick<FantasySide, 'name' | 'mine'>] = home && away ? [home, away]
-    : s.away ? [{ name: 'Opponent', mine: false }, { name: 'You', mine: true }] : [{ name: 'You', mine: true }, { name: 'Opponent', mine: false }];
-
-  const preview = (points: number, text: string, play: Play | null = null, pos?: string) => {
-    const side = sides[0].mine ? 0 : 1;
-    const before: [number, number] = [home?.total ?? 0, away?.total ?? 0];
-    const after: [number, number] = [...before];
-    after[side] += points;
-    const players = (side === 0 ? home : away)?.players;
-    const player = pos ? players?.find((p) => p.pos === pos) : players?.[0];
-    showPopup({ items: [{ id: 'example', name: player?.name ?? 'Your player', side, mine: true, text: `Example: ${text}`, points, play }], names: [sides[0].name, sides[1].name], before, after });
-  };
+  const sides = sidesOf(s, home, away);
 
   return (
     <main className="page">
@@ -72,84 +57,10 @@ export function Fantasy() {
         </p>
       )}
 
-      <section className="popup-settings">
-        <h2>While you watch</h2>
-        <label className="check">
-          <input type="checkbox" checked={s.board} onChange={(e) => set({ board: e.target.checked })} />
-          Show the scoreboard over the video
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={s.lineups} onChange={(e) => set({ lineups: e.target.checked })} />
-          Show both lineups down the sides of the video
-        </label>
-        <div className="board-setting">
-          <div className="board-preview" aria-hidden="true">
-            <Bar home={{ ...sides[0], total: home?.total ?? 0 }} away={{ ...sides[1], total: away?.total ?? 0 }} opacity={s.opacity}
-              {...(desktop && { odds: scores.data?.odds ?? 0.5, place: s.place })} />
-          </div>
-          <OpacitySlider label="Opacity on screen" />
-          {desktop && (
-            <label>
-              Scoreboard position
-              <select value={s.place} onChange={(e) => set({ place: e.target.value as FantasySettings['place'] })}>
-                <option value="left">Top left corner</option>
-                <option value="middle">Top middle</option>
-                <option value="right">Top right corner</option>
-              </select>
-              <small>The chance to win is this app’s own estimate, from the scores and the playing time left.</small>
-            </label>
-          )}
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={s.popups} onChange={(e) => set({ popups: e.target.checked })} />
-          Show scores and big plays, with {filmed ? 'an animation for each kind of play' : 'the football animation for plays worth 5 points or more'}
-        </label>
-        {desktop && (
-          <label className="check">
-            <input type="checkbox" checked={s.redZone} onChange={(e) => set({ redZone: e.target.checked })} />
-            Say when one of my players’ teams gets inside the 20
-          </label>
-        )}
-        <div className="pair">
-          <label>
-            Show gains of at least
-            <select value={s.minYards} onChange={(e) => set({ minYards: Number(e.target.value) })}>
-              {[1, 5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {n === 1 ? 'yard' : 'yards'}</option>)}
-            </select>
-          </label>
-          <label>
-            Delay, to avoid spoilers
-            <select value={s.delay} onChange={(e) => { clearMatched(); set({ delay: Number(e.target.value) }); }}>
-              {[...new Set([0, 10, 20, 30, 45, 60, 90, 120, s.delay])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? 'None' : `${n} seconds`}</option>)}
-            </select>
-            <small>
-              {desktop ? 'Streams run behind live. While a game is on, use “Match scores to video” in the player to set this. Pauses and buffering are added by themselves.'
-                : 'Streams run behind live. If scores appear before the play does, raise this.'}
-            </small>
-          </label>
-        </div>
-        <div className="actions">
-          {filmed ? EXAMPLES.map(([label, ...example]) => <button key={label} type="button" onClick={() => preview(...example)}>{label}</button>) : (
-            <>
-              <button type="button" onClick={() => preview(9.4, 'Touchdown catch, 24 receiving yards')}>Show a touchdown</button>
-              <button type="button" onClick={() => preview(6.1, '41 receiving yards')}>Show a big play</button>
-            </>
-          )}
-          <button type="button" onClick={() => preview(1.2, '12 rushing yards')}>Show a smaller play</button>
-        </div>
-      </section>
+      <WatchSettings />
     </main>
   );
 }
-
-/** One of each animation in the installed apps: its button, and what the score card says. */
-const EXAMPLES: [label: string, points: number, text: string, play: Play, pos?: string][] = [
-  ['Touchdown pass', 5.2, 'Touchdown pass, 30 passing yards', 'passTd', 'QB'], ['Touchdown catch', 9.4, 'Touchdown catch, 24 receiving yards', 'recTd', 'WR'],
-  ['Rushing touchdown', 7.2, 'Rushing touchdown, 12 rushing yards', 'rushTd', 'RB'], ['Defensive touchdown', 8, 'Interception, Defensive touchdown', 'returnTd', 'D/ST'],
-  ['Interception', 2, 'Interception', 'int', 'D/ST'], ['Fumble', 2, 'Fumble recovered', 'fumble', 'D/ST'], ['Sack', 1, 'Sack', 'sack', 'D/ST'], ['Blocked kick', 2, 'Blocked kick', 'block', 'D/ST'],
-  ['Field goal', 4, 'Field goal, 40+ yards', 'fieldGoal', 'K'], ['Missed field goal', -1, 'Missed field goal', 'miss', 'K'],
-  ['Big catch', 5.1, '41 receiving yards', 'bigCatch', 'WR'], ['Big run', 5.3, '53 rushing yards', 'bigRun', 'RB'],
-];
 
 type Change = (c: Partial<FantasySettings>) => void;
 type Row = FantasyPlayer & { slot: string; score?: ScoredPlayer };

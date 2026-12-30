@@ -7,7 +7,7 @@ import { newer, type Asset, type UpdateState } from '../shared/update.ts';
 const REPO = 'kidkolb/iptv-fantasy-player';
 const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const FILES = `https://github.com/${REPO}/releases/download/`;
-const EVERY = 6 * 60 * 60_000;
+const EVERY = 60 * 60_000;
 const AGAIN = 5 * 60_000; // After a failed check.
 const MAX = 400 << 20;
 
@@ -30,6 +30,8 @@ export class Updater {
   #found: { version: string; asset: Asset } | null = null;
   #state: UpdateState['state'] = 'idle';
   #percent = 0;
+  #checked = false;
+  #asked = 0;
 
   constructor(o: UpdaterOptions) {
     this.#o = o;
@@ -39,18 +41,23 @@ export class Updater {
     void rm(o.folder, { recursive: true, force: true }).catch(() => {}); // Left from the last update.
   }
 
-  async status(): Promise<UpdateState> {
+  /** Looks for a newer version now and then, or now when told to. */
+  async status(now = false): Promise<UpdateState> {
+    if (now && Date.now() - this.#asked > 5_000) this.#next = 0;
     if (Date.now() >= this.#next && !this.#busy) {
       this.#next = Date.now() + EVERY;
+      this.#asked = Date.now();
       try {
         const res = await this.#o.fetch(this.#latest);
         if (!res.ok) throw new Error('status');
         this.#found = newer(await res.json(), this.#o.version, (v) => `IPTV-Player-Setup-${v}.exe`);
+        this.#checked = true;
       } catch {
-        this.#next = Date.now() + AGAIN; // No button then, which is all there is to say.
+        this.#checked = false;
+        this.#next = Date.now() + AGAIN; // No button then. The Settings page says why.
       }
     }
-    return { version: this.#found?.version ?? null, state: this.#state, percent: this.#percent };
+    return { version: this.#found?.version ?? null, state: this.#state, percent: this.#percent, checked: this.#checked };
   }
 
   get #busy() { return this.#state === 'downloading' || this.#state === 'installing'; }

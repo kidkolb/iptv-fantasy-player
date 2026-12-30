@@ -26,12 +26,14 @@ const fake = `<script>
   };
   const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back' };
   addEventListener('keydown', (e) => {
+    if (!e.isTrusted) return; // Sent on by the app itself.
     const typing = e.target.matches?.('input:not([type=checkbox]):not([type=range])');
     const key = keys[e.key] ?? (e.key === 'Enter' && !typing ? 'ok' : null);
     if (!key) return;
     e.preventDefault();
+    e.stopPropagation(); // As on the TV, where the page never sees the button itself.
     window.tvEvent({ type: 'key', key, repeat: e.repeat });
-  });
+  }, true);
 }
 </script>`;
 

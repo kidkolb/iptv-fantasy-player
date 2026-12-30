@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { LEVELS } from '../chess/levels.ts';
 import { BISHOP, from, KING, KNIGHT, move, nameOf, PAWN, Position, QUEEN, ROOK, to, type Move, type Side } from '../chess/rules.ts';
 import { ChessPiece } from '../components/ChessPiece.tsx';
+import { TV } from '../tv/mode.ts';
 
 const NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 const WORTH = [0, 1, 3, 3, 5, 9, 0];
@@ -187,15 +188,18 @@ function Board({ p, me, picked, targets, last, check, active, go, pick }: {
   const key = (e: KeyboardEvent) => {
     const step = ({ ArrowUp: 16, ArrowDown: -16, ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[e.key];
     if (step) {
-      e.preventDefault();
       const next = cursor + step * me;
+      if (!TV || !(next & 0x88)) e.preventDefault(); // On a TV, going past the edge leaves the board.
       if (next & 0x88) return;
       setCursor(next);
       board.current!.querySelector<HTMLElement>(`[data-square="${nameOf(next)}"]`)?.focus();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (active) go(picked, cursor);
-    } else if (e.key === 'Escape') pick(null);
+    } else if (e.key === 'Escape' && picked !== null) {
+      e.preventDefault();
+      pick(null);
+    }
   };
 
   return (

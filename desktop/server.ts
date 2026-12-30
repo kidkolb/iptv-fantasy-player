@@ -6,7 +6,7 @@ import type { UpdateState } from '../shared/update.ts';
 
 export interface ServerStart { secret: string; dataDir: string; webDir: string; demoDir: string; cacheDir: string; allowPrivateHosts: boolean; nflUrl?: string }
 /** Asks the main process, which holds the visitor's ESPN sign-in and installs updates. */
-type Ask = { ask: 'league'; path: string } | { ask: 'found' | 'update' | 'startUpdate' };
+type Ask = { ask: 'league'; path: string } | { ask: 'found' | 'startUpdate' } | { ask: 'update'; now: boolean };
 export type ShellRequest = { id: number } & Ask;
 export interface ShellReply { id: number; result: unknown }
 export interface ServerReady { port: number; cookie: { name: string; value: string } }
@@ -39,7 +39,7 @@ process.parentPort.once('message', async ({ data }: { data: ServerStart }) => {
     upstreamTimeoutMs: 15_000,
   }, { webDir: data.webDir, desktop: true, nflUrl: data.nflUrl,
     demo: () => demo ??= startMockProvider(0, { demo: true, fixtures: data.demoDir, publicUrl: 'http://demo.invalid' }).then((m) => m.url),
-    update: { status: () => shell<UpdateState>({ ask: 'update' }), start: () => shell({ ask: 'startUpdate' }) },
+    update: { status: (now) => shell<UpdateState>({ ask: 'update', now }), start: () => shell({ ask: 'startUpdate' }) },
     leagues: {
       get: (path) => shell<{ status: number; text: string }>({ ask: 'league', path }),
       found: () => shell<{ leagueId: string; teamId: string | null; member: string | null } | null>({ ask: 'found' }),
