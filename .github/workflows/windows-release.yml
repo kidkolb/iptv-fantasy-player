@@ -27,6 +27,7 @@ jobs:
       - run: npm test
       - run: npm run dist:win
       - name: Build a newer version to update to
+        shell: bash # PowerShell splits these options at the dots.
         run: npx electron-builder --win --x64 -c.extraMetadata.version=99.0.0 -c.directories.output=release-next
       - name: Install, open, update and uninstall the app
         shell: pwsh
