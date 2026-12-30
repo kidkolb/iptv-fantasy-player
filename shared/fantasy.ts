@@ -160,6 +160,30 @@ export function change(before: PlayerScore, after: PlayerScore, minYards: number
   return parts.length ? { text: parts.join(', '), points: round(after.calc - before.calc) } : null;
 }
 
+/** A play worth this many points is big, whatever it was. */
+export const BIG = 5;
+/** What happened, for the animation. The last three went wrong for the player. */
+export type Play = 'passTd' | 'recTd' | 'rushTd' | 'returnTd' | 'int' | 'fumble' | 'sack' | 'safety' | 'fieldGoal' | 'block' | 'bigCatch' | 'bigRun' | 'bigPass' | 'passInt' | 'fumLost' | 'miss';
+const PLAYS: [Play, ...Stat[]][] = [
+  ['returnTd', 'defTd', 'returnTd'], ['recTd', 'recTd'], ['rushTd', 'rushTd'], ['passTd', 'passTd'], ['int', 'int'], ['fumble', 'fumRec'], ['safety', 'safety'], ['block', 'block'],
+  ['passInt', 'passInt'], ['fumLost', 'fumLost'], ['fieldGoal', 'fg3', 'fg4', 'fg5', 'fg6'], ['miss', 'fgMiss'], ['sack', 'sack'],
+];
+export const wentWrong = (p: Play) => p === 'passInt' || p === 'fumLost' || p === 'miss';
+
+/** The most telling thing a player did between two looks. */
+export function playOf(before: PlayerScore, after: PlayerScore): Play | null {
+  const gained = (k: Stat) => (after.stats[k] ?? 0) - (before.stats[k] ?? 0);
+  const play = PLAYS.find(([, ...stats]) => stats.some((k) => gained(k) > 0))?.[0];
+  if (play || after.calc - before.calc < BIG) return play ?? null;
+  const [rec, rush, pass] = [gained('recYds'), gained('rushYds'), gained('passYds')];
+  return pass > rec && pass > rush ? 'bigPass' : rush > rec ? 'bigRun' : 'bigCatch';
+}
+/** Touchdowns first, then the rest, then by points. */
+export const leading = <T extends { play: Play | null; points: number }>(items: T[]): (T & { play: Play }) | null => {
+  const rank = (p: Play) => (/Td$/.test(p) ? 0 : p === 'sack' ? 2 : 1);
+  return items.filter((i): i is T & { play: Play } => i.play !== null).sort((a, b) => rank(a.play) - rank(b.play) || b.points - a.points)[0] ?? null;
+};
+
 const SOON = 30 * 60_000;
 export const isOn = (g: Game | undefined): g is Game => g !== undefined && (g.state === 'in' || (g.state === 'pre' && g.start - Date.now() < SOON));
 export const gameOf = (games: Game[] | undefined, teamId: string) => games?.find((g) => g.teams.some((t) => t.id === teamId));

@@ -28,7 +28,7 @@ export function keys(t: number, frames: number[][], ease = smooth): number[] {
 
 type V = [x: number, y: number, z: number];
 export type Intro = 'drop' | 'spin' | 'zoom' | 'gather' | 'roll' | 'rise';
-export interface Film { name: string; hit: number; length: number; intro: Intro; build(s: Stage): (t: number, dt: number) => void }
+export interface Film { name: string; /** Fills the window instead of playing over the video. */ full?: boolean; hit: number; length: number; intro: Intro; build(s: Stage): (t: number, dt: number) => void }
 export interface Look { mine: boolean; toRight: boolean; text: string; full: boolean }
 
 interface Bit { p: Vector3; v: Vector3; turn: Vector3; angle: Vector3; born: number; life: number; size: number; drag: number; fall: number; grow: boolean }
@@ -73,7 +73,7 @@ class Swarm {
   }
 }
 
-interface Body { o: Object3D; v: Vector3; turn: Vector3; floor: number }
+interface Body { o: Object3D; v: Vector3; turn: Vector3; floor: number; turning: Object3D }
 
 export class Stage {
   readonly scene = new Scene();
@@ -82,7 +82,7 @@ export class Stage {
   readonly hudCamera = new PerspectiveCamera(30, 1, 0.1, 200);
   readonly sun = new DirectionalLight('#fff4dc', 2.6);
   readonly sky = new HemisphereLight('#c9d8ff', '#38406b', 1.1);
-  /** The side that scored, the other side, and a mix for confetti. */
+  /** The side that made the play, the other side (the user's is always gold), and a mix for confetti. */
   readonly main: string; readonly other: string; readonly party: string[];
   /** 1 when the play went right, -1 when left. */
   readonly dir: 1 | -1;
@@ -105,7 +105,7 @@ export class Stage {
     this.film = film;
     this.look = look;
     this.main = look.mine ? '#f7a81b' : '#e8402c';
-    this.other = look.mine ? '#c8283c' : '#3a63d8';
+    this.other = look.mine ? '#d8322f' : '#f7a81b';
     this.party = look.mine ? ['#ffd166', '#f7a81b', '#fff3cf', '#4db5ff', '#ffffff', '#ff5d8f'] : ['#ff9c8c', '#ff4f38', '#ffd0c7', '#ffb199', '#ffffff', '#b04cff'];
     this.dir = look.toRight ? 1 : -1;
     const { sun, scene, hud } = this;
@@ -139,8 +139,8 @@ export class Stage {
   /** Runs something once, when the film gets there. */
   at(time: number, run: () => void) { this.events.push({ at: time, run }); }
   /** Camera keyframes of [time, x, y, z, and the point it looks at]. */
-  view(t: number, frames: number[][]) {
-    const [x, y, z, a, b, c] = keys(t, frames) as [number, number, number, number, number, number];
+  view(t: number, frames: number[][], ease = smooth) {
+    const [x, y, z, a, b, c] = keys(t, frames, ease) as [number, number, number, number, number, number];
     this.camera.position.set(x, y, z);
     this.camera.lookAt(a, b, c);
   }
@@ -169,7 +169,9 @@ export class Stage {
     for (let i = 0; i < count; i++) this.at(from + i * 0.42, () => this.burst(x + rand(-11, 11), y + rand(-2, 3), z, 60, 11, [this.party[i % this.party.length]!, '#ffffff']));
   }
   /** Lets go of something, which then flies, falls and bounces. */
-  fling(o: Object3D, v: V, turn: V = [rand(-8, 8), rand(-8, 8), rand(-8, 8)], floor = 0) { this.bodies.push({ o, v: new Vector3(...v), turn: new Vector3(...turn), floor }); }
+  fling(o: Object3D, v: V, turn: V = [rand(-8, 8), rand(-8, 8), rand(-8, 8)], floor = 0, turning = o) { this.bodies.push({ o, v: new Vector3(...v), turn: new Vector3(...turn), floor, turning }); }
+  /** Takes hold of it again. */
+  catch(o: Object3D) { this.bodies = this.bodies.filter((b) => b.o !== o); }
 
   /** A stadium at night around the field. */
   stadium(sky = ['#0b1030', '#2b3a86']) {
@@ -196,7 +198,7 @@ export class Stage {
     this.hudCamera.updateProjectionMatrix();
     this.hudCamera.position.z = 100;
     const high = 2 * 100 * Math.tan(Math.PI / 12), wide = high * aspect;
-    const size = Math.min((wide * (this.look.full ? 0.86 : 0.62)) / this.wordWidth, (high * 0.25) / 7);
+    const size = Math.min((wide * (this.look.full ? 0.86 : 0.8)) / this.wordWidth, (high * 0.25) / 7);
     this.words.scale.setScalar(size);
     this.words.position.y = high * 0.25;
   }
@@ -208,7 +210,7 @@ export class Stage {
     for (const b of this.bodies) {
       b.v.y -= 19 * dt;
       b.o.position.addScaledVector(b.v, dt);
-      b.o.rotation.x += b.turn.x * dt; b.o.rotation.y += b.turn.y * dt; b.o.rotation.z += b.turn.z * dt;
+      b.turning.rotation.x += b.turn.x * dt; b.turning.rotation.y += b.turn.y * dt; b.turning.rotation.z += b.turn.z * dt;
       if (b.o.position.y < b.floor && b.v.y < 0) { b.o.position.y = b.floor; b.v.y *= -0.42; b.v.x *= 0.7; b.v.z *= 0.7; b.turn.multiplyScalar(0.55); }
     }
     for (const s of [this.paper, this.sparks, this.smoke]) s.step(t, dt);

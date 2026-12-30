@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { shuffled } from '../web/src/films/bag.ts';
-import { BIG_PLAYS } from '../web/src/films/bigplays.ts';
+import { FILMS } from '../web/src/films/index.ts';
 import { Stage } from '../web/src/films/stage.ts';
-import { TOUCHDOWNS } from '../web/src/films/touchdowns.ts';
 
 // Only the pictures on signs need a page; nothing here draws.
 const pen = new Proxy({}, { get: (_, k) => (k === 'canvas' ? { width: 1, height: 1 } : () => ({ addColorStop() {} })), set: () => true });
 Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => pen }) } });
 
-describe('big play films', () => {
-  it('has ten for touchdowns and ten for big plays, short enough for the score card', () => {
-    assert.deepEqual([TOUCHDOWNS.length, BIG_PLAYS.length], [10, 10]);
-    const all = [...TOUCHDOWNS, ...BIG_PLAYS];
-    assert.equal(new Set(all.map((f) => f.name)).size, 20);
+const all = [...new Set(Object.values(FILMS).flatMap(([, films]) => films))];
+
+describe('play films', () => {
+  it('has one for every play, short enough for the score card', () => {
+    for (const [words, films] of Object.values(FILMS)) assert.ok(films.length > 0 && films.every((f) => !!f.full === (words === 'TOUCHDOWN!')), words);
+    assert.equal(new Set(all.map((f) => f.name)).size, 26);
     for (const f of all) assert.ok(f.hit > 1 && f.hit + 2 < f.length && f.length < 8, f.name);
   });
 
   it('plays every film to the end, for either side and direction', () => {
-    for (const [films, text] of [[TOUCHDOWNS, 'TOUCHDOWN!'], [BIG_PLAYS, 'BIG PLAY!']] as const) for (const film of films) for (const way of [true, false]) {
-      const s = new Stage(film, { mine: way, toRight: way, text, full: true });
+    for (const [text, films] of Object.values(FILMS)) for (const film of films) for (const way of [true, false]) {
+      const s = new Stage(film, { mine: way, toRight: way, text, full: !!film.full });
       s.resize(16 / 9);
       while (s.time < film.length) {
         s.step(1 / 30);

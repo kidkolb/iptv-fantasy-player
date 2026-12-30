@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { IMPACT, PlayStage, type Scene } from './PlayStage.tsx';
+import { leading, type Play } from '../../../shared/fantasy.ts';
 import { useDesktop } from '../games.ts';
 import { TV } from '../tv/mode.ts';
 import { isBig, onPopup, useWatchScores, type Popup } from '../fantasy.ts';
@@ -42,13 +43,8 @@ export function FantasyPopups() {
   }, []);
 
   const current = queue[0];
-  const scene = current ? sceneOf(current.popup) : null;
-  const next = () => setQueue((q) => q.slice(1));
-
   return createPortal(
-    <div className={`fantasy-popups ${scene ? `big ${scene}` : ''}`} role="status">
-      {current && <Card key={current.id} popup={current.popup} close={next} />}
-    </div>,
+    <div role="status">{current && <Card key={current.id} popup={current.popup} close={() => setQueue((q) => q.slice(1))} />}</div>,
     screen ?? document.body,
   );
 }
@@ -56,12 +52,14 @@ export function FantasyPopups() {
 const points = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
 
 function Card({ popup, close }: { popup: Popup; close: () => void }) {
-  const scene = sceneOf(popup);
-  const big = scene !== null;
-  const filmed = useFilms() && big;
+  const films = useFilms();
+  const lead = leading(popup.items);
+  const [flat, setFlat] = useState(!films || !lead);
+  // Without films, only the biggest plays get an animation, and there are two.
+  const scene = flat ? sceneOf(popup) : null;
+  const big = !flat || scene !== null;
   // When the words come in, in seconds. Unknown until a film is ready to start.
-  const [hit, setHit] = useState(() => (filmed ? null : scene ? IMPACT[scene] : 0));
-  const [flat, setFlat] = useState(!filmed);
+  const [hit, setHit] = useState(() => (flat ? (scene ? IMPACT[scene] : 0) : null));
   // Show the old score first, so the change is visible.
   const [settled, setSettled] = useState(false);
   const done = useRef(close);
@@ -74,11 +72,11 @@ function Card({ popup, close }: { popup: Popup; close: () => void }) {
   }, [hit, big]);
   const score = settled ? popup.after : popup.before;
   const best = popup.items[0]!;
+  const giveUp = () => { const s = sceneOf(popup); setFlat(true); setHit(s ? IMPACT[s] : 0); };
   return (
-    <>
-      {scene && (flat
-        ? <><PlayStage scene={scene} toRight={best.side === 1} mine={best.mine} /><Marquee text={WORDS[scene]} mine={best.mine} hit={IMPACT[scene]} /></>
-        : <><FilmStage scene={scene} toRight={best.side === 1} mine={best.mine} started={setHit} failed={() => { setFlat(true); setHit(IMPACT[scene]); }} /><span className="visually-hidden">{WORDS[scene]}</span></>)}
+    <div className={`fantasy-popups ${big ? 'big' : ''} ${scene ?? ''}`}>
+      {!flat && <FilmStage play={lead!.play} toRight={lead!.side === 1} mine={lead!.mine} started={setHit} failed={giveUp} />}
+      {scene && <><PlayStage scene={scene} toRight={best.side === 1} mine={best.mine} /><Marquee text={WORDS[scene]} mine={best.mine} hit={IMPACT[scene]} /></>}
       <button type="button" className={`fantasy-card ${big ? 'big' : ''}`} style={{ '--hit': `${hit ?? 0}s`, animationPlayState: hit === null ? 'paused' : undefined } as CSSProperties} onClick={close} title="Dismiss">
         {popup.items.slice(0, 3).map((i) => (
           <span key={i.id} className={`play ${i.mine ? 'mine' : 'theirs'}`}>
@@ -96,16 +94,16 @@ function Card({ popup, close }: { popup: Popup; close: () => void }) {
           ))}
         </span>
       </button>
-    </>
+    </div>
   );
 }
 
 const WORDS: Record<Scene, string> = { touchdown: 'Touchdown!', big: 'Big play!' };
 
-/** One of the 3D films, over the whole window for a touchdown and over the video for a big play. */
-function FilmStage({ scene, toRight, mine, started, failed }: { scene: Scene; toRight: boolean; mine: boolean; started: (hit: number) => void; failed: () => void }) {
+/** One of the 3D films, over the whole window for a touchdown and over the video for the rest. */
+function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRight: boolean; mine: boolean; started: (hit: number) => void; failed: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [length, setLength] = useState<number | null>(null);
+  const [film, setFilm] = useState<{ length: number; full?: boolean } | null>(null);
   const tell = useRef({ started, failed });
   tell.current = { started, failed };
   useEffect(() => {
@@ -113,17 +111,17 @@ function FilmStage({ scene, toRight, mine, started, failed }: { scene: Scene; to
     let stop = () => {};
     const giveUp = () => { if (over) return; over = true; tell.current.failed(); };
     const patience = setTimeout(giveUp, 4_000);
-    films!().then((m) => (over ? null : m.play(canvas.current!, scene, { toRight, mine }))).then((showing) => {
+    films!().then((m) => (over ? null : m.show(canvas.current!, play, { toRight, mine }))).then((showing) => {
       clearTimeout(patience);
       if (!showing) return;
       if (over) return showing.stop();
       stop = showing.stop;
-      setLength(showing.film.length);
+      setFilm(showing.film);
       tell.current.started(showing.film.hit);
     }).catch((err) => { clearTimeout(patience); console.warn('No 3D animation:', err); giveUp(); });
     return () => { over = true; clearTimeout(patience); stop(); };
-  }, [scene, toRight, mine]);
-  return <canvas ref={canvas} className={`play-stage film ${scene} ${length === null ? '' : 'on'}`} style={{ '--length': `${length ?? 0}s` } as CSSProperties} aria-hidden="true" />;
+  }, [play, toRight, mine]);
+  return <canvas ref={canvas} className={`play-stage film ${film ? 'on' : ''} ${film?.full ? 'full' : ''}`} style={{ '--length': `${film?.length ?? 0}s` } as CSSProperties} aria-hidden="true" />;
 }
 
 /** The words, one letter after another. Screen readers get the word once. */

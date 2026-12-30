@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { change, round, type FantasyScores, type FantasySettings, type FantasySide } from '../../shared/fantasy.ts';
+import { BIG, change, playOf, round, type FantasyScores, type FantasySettings, type FantasySide, type Play } from '../../shared/fantasy.ts';
 import { api } from './api.ts';
 import { extraDelay } from './player/behind.ts';
 
@@ -42,14 +42,13 @@ export const useScores = (s: FantasySettings | undefined) =>
 
 type Totals = [home: number, away: number];
 export interface Popup {
-  items: { id: string; name: string; side: 0 | 1; mine: boolean; text: string; points: number }[];
+  items: { id: string; name: string; side: 0 | 1; mine: boolean; text: string; points: number; play: Play | null }[];
   names: [home: string, away: string];
   before: Totals;
   after: Totals;
 }
 
-/** A play worth this many points gets the full animation. */
-export const BIG = 5;
+/** Gets the flat animation, where there are no films. */
 export const isBig = (p: Popup) => p.items.some((i) => i.points >= BIG);
 
 /** Compares two looks at the scores. Null when nothing is worth interrupting for. */
@@ -58,7 +57,7 @@ export function popupFor(before: FantasyScores, after: FantasyScores, minYards: 
   const plays = (was: FantasySide, now: FantasySide, side: 0 | 1) => now.players.flatMap((p) => {
     const old = was.players.find((x) => x.id === p.id);
     const c = old && change(old, p, minYards);
-    return c ? [{ id: p.id, name: p.name, side, mine: now.mine, ...c }] : [];
+    return c ? [{ id: p.id, name: p.name, side, mine: now.mine, ...c, play: playOf(old!, p) }] : [];
   });
   const items = [...plays(before.home, after.home, 0), ...plays(before.away, after.away, 1)].sort((a, b) => b.points - a.points);
   if (!items.length) return null;

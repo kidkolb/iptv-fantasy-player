@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { assignSlots, gameOf, isOn, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type Game, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
+import { assignSlots, gameOf, isOn, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type Game, type Play, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
 import { FANTASY_URL } from '../../../shared/links.ts';
 import { api } from '../api.ts';
 import { LinkLeague } from '../components/LinkLeague.tsx';
@@ -28,13 +28,14 @@ export function Fantasy() {
   const sides: [Pick<FantasySide, 'name' | 'mine'>, Pick<FantasySide, 'name' | 'mine'>] = home && away ? [home, away]
     : s.away ? [{ name: 'Opponent', mine: false }, { name: 'You', mine: true }] : [{ name: 'You', mine: true }, { name: 'Opponent', mine: false }];
 
-  const preview = (points: number, text: string) => {
+  const preview = (points: number, text: string, play: Play | null = null, pos?: string) => {
     const side = sides[0].mine ? 0 : 1;
     const before: [number, number] = [home?.total ?? 0, away?.total ?? 0];
     const after: [number, number] = [...before];
     after[side] += points;
-    const player = (side === 0 ? home : away)?.players[0];
-    showPopup({ items: [{ id: 'example', name: player?.name ?? 'Your player', side, mine: true, text: `Example: ${text}`, points }], names: [sides[0].name, sides[1].name], before, after });
+    const players = (side === 0 ? home : away)?.players;
+    const player = pos ? players?.find((p) => p.pos === pos) : players?.[0];
+    showPopup({ items: [{ id: 'example', name: player?.name ?? 'Your player', side, mine: true, text: `Example: ${text}`, points, play }], names: [sides[0].name, sides[1].name], before, after });
   };
 
   return (
@@ -99,7 +100,7 @@ export function Fantasy() {
         </div>
         <label className="check">
           <input type="checkbox" checked={s.popups} onChange={(e) => set({ popups: e.target.checked })} />
-          Show scores and big plays, with the football animation for plays worth 5 points or more
+          Show scores and big plays, with {desktop ? 'an animation for each kind of play' : 'the football animation for plays worth 5 points or more'}
         </label>
         {desktop && (
           <label className="check">
@@ -126,14 +127,27 @@ export function Fantasy() {
           </label>
         </div>
         <div className="actions">
-          <button type="button" onClick={() => preview(9.4, 'Touchdown catch, 24 receiving yards')}>Show a touchdown</button>
-          <button type="button" onClick={() => preview(6.1, '41 receiving yards')}>Show a big play</button>
+          {desktop ? EXAMPLES.map(([label, ...example]) => <button key={label} type="button" onClick={() => preview(...example)}>{label}</button>) : (
+            <>
+              <button type="button" onClick={() => preview(9.4, 'Touchdown catch, 24 receiving yards')}>Show a touchdown</button>
+              <button type="button" onClick={() => preview(6.1, '41 receiving yards')}>Show a big play</button>
+            </>
+          )}
           <button type="button" onClick={() => preview(1.2, '12 rushing yards')}>Show a smaller play</button>
         </div>
       </section>
     </main>
   );
 }
+
+/** One of each animation in the Windows app: its button, and what the score card says. */
+const EXAMPLES: [label: string, points: number, text: string, play: Play, pos?: string][] = [
+  ['Touchdown pass', 5.2, 'Touchdown pass, 30 passing yards', 'passTd', 'QB'], ['Touchdown catch', 9.4, 'Touchdown catch, 24 receiving yards', 'recTd', 'WR'],
+  ['Rushing touchdown', 7.2, 'Rushing touchdown, 12 rushing yards', 'rushTd', 'RB'], ['Defensive touchdown', 8, 'Interception, Defensive touchdown', 'returnTd', 'D/ST'],
+  ['Interception', 2, 'Interception', 'int', 'D/ST'], ['Fumble', 2, 'Fumble recovered', 'fumble', 'D/ST'], ['Sack', 1, 'Sack', 'sack', 'D/ST'], ['Blocked kick', 2, 'Blocked kick', 'block', 'D/ST'],
+  ['Field goal', 4, 'Field goal, 40+ yards', 'fieldGoal', 'K'], ['Missed field goal', -1, 'Missed field goal', 'miss', 'K'],
+  ['Big catch', 5.1, '41 receiving yards', 'bigCatch', 'WR'], ['Big run', 5.3, '53 rushing yards', 'bigRun', 'RB'],
+];
 
 type Change = (c: Partial<FantasySettings>) => void;
 type Row = FantasyPlayer & { slot: string; score?: ScoredPlayer };

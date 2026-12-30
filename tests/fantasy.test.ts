@@ -7,7 +7,7 @@ import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { statsFor } from '../server/fantasy.ts';
 import { leagueInfo, leagueWeights, matchup } from '../server/league.ts';
-import { allowedPoints, assignSlots, change, pairUp, pointsFor, type FantasyPlayer, type FantasyScores, type FantasySide, type ScoredPlayer, type Stats } from '../shared/fantasy.ts';
+import { allowedPoints, assignSlots, change, leading, pairUp, playOf, pointsFor, type FantasyPlayer, type FantasyScores, type FantasySide, type ScoredPlayer, type Stats } from '../shared/fantasy.ts';
 import { isBig, popupFor } from '../web/src/fantasy.ts';
 import { signedIn } from './helpers.ts';
 
@@ -82,6 +82,20 @@ describe('fantasy scoring', () => {
     assert.deepEqual(change(base, at({ rushYds: 45 }), 5), { text: '5 rushing yards', points: 0.5 });
     assert.deepEqual(change(base, at({ rushYds: 42, rushTd: 1 }), 5), { text: 'Rushing touchdown', points: 6.2 });
     assert.equal(change(base, at({ rushYds: 30 }), 5), null);
+  });
+
+  it('names the most telling play, for the animation', () => {
+    const at = (stats: Stats) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, projected: null });
+    const cases: [Stats, string | null][] = [
+      [{ rec: 1, recYds: 30, recTd: 1 }, 'recTd'], [{ passYds: 9, passTd: 1 }, 'passTd'], [{ int: 1, sack: 1 }, 'int'], [{ int: 1, defTd: 1 }, 'returnTd'], [{ sack: 1 }, 'sack'],
+      [{ fg4: 1 }, 'fieldGoal'], [{ xp: 1 }, null], [{ fgMiss: 1 }, 'miss'], [{ passInt: 1 }, 'passInt'], [{ fumLost: 1 }, 'fumLost'],
+      [{ rec: 1, recYds: 12 }, null], [{ rec: 1, recYds: 45 }, 'bigCatch'], [{ rushYds: 55 }, 'bigRun'],
+    ];
+    for (const [stats, play] of cases) assert.equal(playOf(at({}), at(stats)), play, JSON.stringify(stats));
+    const items = [{ play: 'sack' as const, points: 9 }, { play: null, points: 20 }, { play: 'fieldGoal' as const, points: 3 }, { play: 'passTd' as const, points: 4 }];
+    assert.equal(leading(items)?.play, 'passTd');
+    assert.equal(leading(items.slice(0, 3))?.play, 'fieldGoal');
+    assert.equal(leading(items.slice(1, 2)), null);
   });
 
   it('puts both sides of one play in a single pop-up with the matchup totals', () => {

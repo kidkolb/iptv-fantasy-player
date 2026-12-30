@@ -259,7 +259,7 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Big plays** worth 5 points or more, and touchdowns, get a full-screen animation. Try them with the buttons on the Fantasy page. Devices set to reduce motion show only the score card.
 
-In the Windows app they are 3D films in the style of a bowling alley: ten for touchdowns, which fill the window, and ten shorter ones for big plays, which leave the video visible behind them. They come in random order, and all ten are shown before any repeats. They are in `web/src/films`, drawn with [three.js](https://threejs.org); every character and letter is built in code. PCs that cannot draw 3D with their graphics card get the flat animation instead.
+In the Windows app the animations are 3D films in the style of a bowling alley's score screen, with clumsy football players, and each kind of play has its own: passing, receiving, rushing and defensive touchdowns fill the window; interceptions, fumbles, sacks, field goals good and missed, blocked kicks, and catches and runs worth 5 points or more play over the video. Smaller plays that are not gains of yards, such as a sack or a field goal, get one too. Most kinds have two or three, in random order, all shown before any repeats. The Fantasy page has a button to try each. They are in `web/src/films`, drawn with [three.js](https://threejs.org); every character and letter is built in code. PCs that cannot draw 3D with their graphics card get the flat animation instead.
 
 **In the Windows app** there is more:
 

@@ -1,6 +1,6 @@
 // Everything that appears in the films, built from simple solids. Characters face the viewer (+z) and stand at y = 0.
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Material, Mesh,
+  BoxGeometry, BufferGeometry, CanvasTexture, CapsuleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Material, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D, Path, PlaneGeometry, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, type MeshStandardMaterialParameters,
 } from 'three';
 
@@ -67,186 +67,175 @@ export function ball() {
 }
 
 const WHITE = '#ffffff', INK = '#11131f';
-function eyes(y: number, z: number, apart: number, r: number, angry = false) {
-  const pupils = group(orb(r * 0.48, paint(INK, { roughness: 0.1 }), -apart * 0.9, y, z + r * 0.74), orb(r * 0.48, paint(INK, { roughness: 0.1 }), apart * 0.9, y, z + r * 0.74));
-  const tilt = angry ? 0.45 : -0.2;
-  return group(orb(r, paint(WHITE), -apart, y, z), orb(r, paint(WHITE), apart, y, z), pupils,
-    turned(box(r * 2, r * 0.4, 0.09, paint(INK), -apart, y + r * 1.35, z + r * 0.5), 0, 0, -tilt), turned(box(r * 2, r * 0.4, 0.09, paint(INK), apart, y + r * 1.35, z + r * 0.5), 0, 0, tilt));
-}
-const grin = (r: number, y: number, z: number) => group(
-  part(new CircleGeometry(r, 24, Math.PI, Math.PI), new MeshStandardMaterial({ color: '#5a0d12', side: DoubleSide }), 0, y, z),
-  box(r * 1.5, r * 0.24, 0.02, paint(WHITE), 0, y - r * 0.13, z + 0.015),
-);
+export type Side = -1 | 1;
 
-/** Someone with arms and legs. */
-export interface Character extends Group { body: Group; arms: [Group, Group]; legs: [Group, Group]; run(phase: number): void; reach(left: number, right: number): void; cheer(t: number): void }
-function character(body: Group, hip: number, shoulder: [x: number, y: number], stance: number, color: string, shoe: string): Character {
-  const limb = (length: number) => part(new CapsuleGeometry(0.075, length, 6, 12), paint(color), 0, -length / 2, 0);
-  const arm = (side: number) => { const g = group(limb(0.55), orb(0.18, paint(WHITE), 0, -0.68, 0)); g.position.set(side * shoulder[0], shoulder[1], 0); return g; };
-  const leg = (side: number) => { const g = group(limb(hip - 0.12), orb(0.19, paint(shoe), 0, 0.13 - hip, 0.1, 0.9, 0.68, 1.5)); g.position.set(side * stance, hip, 0); return g; };
-  const arms: Character['arms'] = [arm(-1), arm(1)], legs: Character['legs'] = [leg(-1), leg(1)];
-  const all = group(body, ...arms, ...legs);
-  /** 0 hangs down, π points up. */
-  const reach = (l: number, r: number) => { arms[0].rotation.set(0, 0, -l); arms[1].rotation.set(0, 0, r); };
-  reach(0.5, 0.5);
-  return Object.assign(all, {
-    body, arms, legs, reach,
-    run(p: number) {
-      reach(0.45, 0.45);
-      const s = Math.sin(p);
-      legs[0].rotation.x = s * 1.05; legs[1].rotation.x = -s * 1.05;
-      arms[0].rotation.x = -s * 1.2; arms[1].rotation.x = s * 1.2;
-      body.position.y = Math.abs(Math.cos(p)) * 0.13;
-      body.rotation.z = Math.sin(p) * 0.07;
+export interface Player extends Group {
+  /** Everything, turning about the hips. */
+  core: Group;
+  /** From the hips up. */
+  chest: Group;
+  head: Group;
+  /** What covers the legs' top, for the one who loses it. */
+  pants: Group;
+  /** Raised forward, held out to the side, and bent at the elbow. */
+  arm(side: Side, raise: number, out?: number, bend?: number): void;
+  /** Raised forward and bent at the knee. */
+  leg(side: Side, lift: number, bend?: number, out?: number): void;
+  /** Shows a ball in the right hand. */
+  has(ball: boolean): void;
+  stand(): void;
+  run(phase: number, effort?: number): void;
+  flail(t: number): void;
+  cheer(t: number): void;
+  dance(t: number, move: number): void;
+  /** Tips over by `k`: 1 lies on the face, -1 on the back. */
+  fall(k: number): void;
+  /** Stars around the head, and eyes that roll. */
+  dizzy(t: number, on: boolean): void;
+  stare(x: number, y: number): void;
+  gape(open: number): void;
+}
+export interface Build { color: string; number?: number; pants?: string; size?: 'normal' | 'big' | 'slim'; referee?: boolean; skin?: string }
+
+const SKINS = ['#e9b48c', '#8d5a3b', '#c98f66', '#6b4029', '#f0c3a0'];
+let turn = 0;
+
+/** A football player with big pads, thin legs and not much grace. */
+export function player({ color, number = 1 + Math.floor(Math.random() * 98), pants = '#f2f3f8', size = 'normal', referee = false, skin: tone = SKINS[turn++ % SKINS.length]! }: Build): Player {
+  const wide = size === 'big' ? 1.42 : size === 'slim' ? 0.8 : 1;
+  const flesh = paint(tone, { roughness: 0.55 }), cloth = paint(referee ? '#f6f6fa' : color, { roughness: 0.45 }), white = paint(WHITE), black = paint(INK, { roughness: 0.15 });
+  const legwear = paint(referee ? '#f6f6fa' : pants, { roughness: 0.5 }), sock = paint(referee ? INK : color, { roughness: 0.5 });
+  const shirt = new MeshStandardMaterial({ roughness: 0.45, map: drawing(1024, 512, (c) => {
+    c.fillStyle = referee ? '#fbfbff' : color; c.fillRect(0, 0, 1024, 512);
+    if (referee) { c.fillStyle = INK; for (let i = 0; i < 16; i++) c.fillRect(i * 64, 0, 32, 512); return; }
+    c.fillStyle = WHITE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 190px "Archivo Variable", sans-serif'; c.strokeStyle = INK; c.lineWidth = 12; c.lineJoin = 'round';
+    for (const x of [256, 768]) { c.strokeText(String(number), x, 250); c.fillText(String(number), x, 250); }
+  }) });
+
+  const googly = group(), pupils: Mesh[] = [];
+  for (const x of [-0.17, 0.17]) { const p = orb(0.075, black, x, 0.06, 0.52); pupils.push(p); googly.add(orb(0.155, white, x, 0.05, 0.42), p); }
+  const mouth = orb(0.13, paint('#5a0d12'), 0, -0.27, 0.42, 1, 0.35, 0.5);
+  const head = group(orb(0.45, flesh), orb(0.1, flesh, 0, -0.09, 0.5, 1, 0.9, 1.2), googly, mouth,
+    turned(box(0.22, 0.05, 0.05, black, -0.17, 0.25, 0.47), 0, 0, 0.22), turned(box(0.22, 0.05, 0.05, black, 0.17, 0.25, 0.47), 0, 0, -0.22));
+  if (referee) head.add(orb(0.47, black, 0, 0.12, -0.03, 1, 0.82, 1), box(0.6, 0.05, 0.42, black, 0, 0.27, 0.5));
+  else {
+    const glossy = paint(color, { roughness: 0.1, side: DoubleSide }), bar = chrome('#e8ecf7');
+    head.add(part(new SphereGeometry(0.56, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.37), glossy), part(new SphereGeometry(0.56, 32, 14, Math.PI / 2 + 0.98, Math.PI * 2 - 1.96, Math.PI * 0.37, Math.PI * 0.33), glossy),
+      turned(part(new TorusGeometry(0.555, 0.055, 6, 32, Math.PI * 0.78), white), 0, -Math.PI / 2, 0.45),
+      ...[-0.17, -0.36].map((y) => turned(hoop(0.57, 0.03, bar, 0, y, 0.1, Math.PI), Math.PI / 2)), turned(hoop(0.2, 0.03, bar, 0, -0.26, 0.5, Math.PI), 0, -Math.PI / 2, -Math.PI / 2));
+  }
+  const stars = group(...Array.from({ length: 5 }, (_, i) => orb(0.09, lit('#ffd23f'), Math.cos(i * 1.257) * 0.75, 0.72, Math.sin(i * 1.257) * 0.75)));
+  stars.visible = false;
+  head.add(stars);
+  head.position.y = 1.42;
+
+  const chest = group(orb(0.52, shirt, 0, 0.5, 0, wide, 1.02, 0.78 * wide), head);
+  if (!referee) chest.add(orb(0.46, cloth, 0, 0.86, 0, 1.5 * Math.max(1, wide * 0.85), 0.58, 0.95), rod(0.2, 0.2, flesh, 0, 1.02, 0));
+  const reach = (referee ? 0.52 : 0.66) * Math.max(0.92, wide * 0.86);
+  const makeArm = (side: Side) => {
+    const hand = orb(0.15, referee ? flesh : white, 0, -0.44, 0);
+    const fore = group(part(new CapsuleGeometry(0.095, 0.28, 6, 12), flesh, 0, -0.2, 0), hand);
+    fore.position.y = -0.42;
+    const upper = group(part(new CapsuleGeometry(0.16, 0.2, 6, 12), referee ? shirt : cloth, 0, -0.12, 0), part(new CapsuleGeometry(0.1, 0.24, 6, 12), flesh, 0, -0.27, 0), fore);
+    upper.position.set(side * reach, 0.86, 0);
+    chest.add(upper);
+    return { upper, fore };
+  };
+  const arms = { [-1]: makeArm(-1), 1: makeArm(1) } as Record<Side, ReturnType<typeof makeArm>>;
+  const held = ball();
+  held.scale.setScalar(0.36);
+  held.position.set(0, -0.5, 0.12);
+  held.visible = false;
+  arms[1].fore.add(held);
+
+  const seat = orb(0.44, legwear, 0, 0.04, 0, wide * 0.98, 0.72, 0.85 * Math.max(1, wide * 0.9));
+  const shorts = group(seat);
+  const makeLeg = (side: Side) => {
+    const shin = group(part(new CapsuleGeometry(0.1, 0.26, 6, 12), sock, 0, -0.2, 0), orb(0.17, paint(referee ? INK : '#22242f'), 0, -0.44, 0.09, 0.85, 0.62, 1.55));
+    shin.position.y = -0.44;
+    const cover = part(new CapsuleGeometry(0.165, 0.26, 6, 12), legwear, 0, -0.2, 0);
+    const thigh = group(cover, shin);
+    thigh.position.set(side * 0.22 * Math.max(1, wide * 0.95), 0, 0);
+    return { thigh, shin, cover };
+  };
+  const legs = { [-1]: makeLeg(-1), 1: makeLeg(1) } as Record<Side, ReturnType<typeof makeLeg>>;
+  const core = group(chest, shorts, legs[-1].thigh, legs[1].thigh);
+  core.position.y = 1;
+
+  const p: Player = Object.assign(group(core), {
+    core, chest, head, pants: shorts,
+    arm(side: Side, raise: number, out = 0.15, bend = 0.2) { arms[side].upper.rotation.set(-raise, 0, side * out); arms[side].fore.rotation.x = -bend; },
+    leg(side: Side, lift: number, bend = 0, out = 0.04) { legs[side].thigh.rotation.set(-lift, 0, side * out); legs[side].shin.rotation.x = bend; },
+    has(b: boolean) { held.visible = b; },
+    stand() { core.position.set(0, 1, 0); core.rotation.set(0, 0, 0); chest.rotation.set(0, 0, 0); head.rotation.set(0, 0, 0); for (const s of [-1, 1] as const) { p.arm(s, 0.1, 0.25, 0.35); p.leg(s, 0); } },
+    run(phase: number, effort = 1) {
+      p.stand();
+      for (const s of [-1, 1] as const) { const a = phase + (s > 0 ? Math.PI : 0); p.leg(s, 0.2 + Math.sin(a) * 1.05 * effort, 0.25 + Math.max(0, Math.cos(a)) * 1.35 * effort); p.arm(s, -Math.sin(a) * 1.15 * effort, 0.25, 1.5); }
+      chest.rotation.set(0.24 * effort, Math.sin(phase) * 0.22, Math.sin(phase) * 0.12);
+      head.rotation.set(-0.2 * effort, 0, -Math.sin(phase) * 0.18);
+      core.position.y = 0.96 + Math.abs(Math.cos(phase)) * 0.14 * effort;
+    },
+    flail(t: number) {
+      for (const s of [-1, 1] as const) { p.arm(s, 1.6 + Math.sin(t * 19 + s) * 1.5, 0.9 + Math.sin(t * 13 + s * 2) * 0.6, 0.6 + Math.sin(t * 23) * 0.5); p.leg(s, 0.4 + Math.sin(t * 17 + s * 1.6) * 0.95, 0.7 + Math.sin(t * 21 + s) * 0.6, 0.3); }
+      head.rotation.z = Math.sin(t * 16) * 0.35;
+      p.gape(1);
     },
     cheer(t: number) {
+      p.stand();
       const s = Math.sin(t * 11);
-      reach(2.5 + s * 0.4, 2.5 - s * 0.4);
-      legs[0].rotation.x = legs[1].rotation.x = 0;
-      body.rotation.z = Math.sin(t * 5.5) * 0.12;
-      body.position.y = Math.abs(s) * 0.05;
+      p.arm(-1, 2.75, 0.45 + s * 0.2, 0.2); p.arm(1, 2.75, 0.45 - s * 0.2, 0.2);
+      core.rotation.z = Math.sin(t * 5.5) * 0.12;
+      core.position.y = 1 + Math.abs(s) * 0.16;
+      for (const k of [-1, 1] as const) p.leg(k, Math.abs(s) * 0.25, Math.abs(s) * 0.5, 0.15);
+      p.gape(0.9);
     },
+    dance(t: number, move: number) {
+      p.stand();
+      const b = t * 8.5, s = Math.sin(b), c = Math.cos(b);
+      p.gape(0.5 + 0.4 * Math.abs(s));
+      if (move % 5 === 0) { // The floss.
+        const f = Math.sin(b * 1.2);
+        core.position.x = f * 0.2; chest.rotation.z = -f * 0.2;
+        for (const k of [-1, 1] as const) { arms[k].upper.rotation.set(Math.cos(b * 0.6) > 0 ? -0.35 : 0.35, 0, f * 0.95); arms[k].fore.rotation.x = 0; p.leg(k, 0.15, 0.3, 0.14); }
+      } else if (move % 5 === 1) { // The chicken.
+        const flap = Math.abs(Math.sin(b * 1.5));
+        for (const k of [-1, 1] as const) { p.arm(k, 0.2, 0.5 + flap * 0.95, 2.2); p.leg(k, 0.55 + 0.3 * s * k, 0.95, 0.3); }
+        core.position.y = 0.86 + flap * 0.08; head.rotation.x = c * 0.35; chest.rotation.x = 0.35;
+      } else if (move % 5 === 2) { // High knees.
+        for (const k of [-1, 1] as const) { p.leg(k, Math.max(0, s * k) * 1.7, Math.max(0, s * k) * 1.8, 0.1); p.arm(k, 1.6 + s * k * 0.5, 0.2, 1.4); }
+        core.position.y = 1 + Math.abs(c) * 0.12; chest.rotation.y = s * 0.35;
+      } else if (move % 5 === 3) { // The sprinkler.
+        const sweep = ((t * 1.1) % 1) * 2.2 - 1.1;
+        p.arm(1, 1.55, 0.1, 0); p.arm(-1, 2.6, 0.7, 2.1); chest.rotation.y = -sweep + Math.sin(t * 40) * 0.05;
+        for (const k of [-1, 1] as const) p.leg(k, 0.25, 0.5, 0.25);
+        core.position.y = 0.92;
+      } else { // Hips.
+        p.arm(1, 2.6 + s * 0.3, 0.6, 0); p.arm(-1, -0.2, 0.75, 1.5);
+        core.position.x = s * 0.24; core.rotation.z = -s * 0.14; chest.rotation.z = s * 0.3;
+        for (const k of [-1, 1] as const) p.leg(k, 0.1, 0.25 + Math.max(0, s * k) * 0.5, 0.28);
+      }
+    },
+    fall(k: number) { core.rotation.x = k * 1.5; core.position.y = 1 - Math.abs(k) * 0.52; },
+    dizzy(t: number, on: boolean) { stars.visible = on; stars.rotation.y = t * 6; if (on) p.stare(Math.cos(t * 13) * 0.06, Math.sin(t * 13) * 0.06); else p.stare(0, 0); },
+    stare(x: number, y: number) { pupils.forEach((o, i) => { o.position.x = (i ? 0.17 : -0.17) + x; o.position.y = 0.06 + y; }); },
+    gape(open: number) { mouth.scale.set(1 + open * 0.25, 0.35 + open * 1.1, 0.5); },
   });
+  if (size === 'big') p.scale.setScalar(1.18); else if (size === 'slim') p.scale.setScalar(0.94);
+  p.stand();
+  return p;
 }
-
-/** The star of the show: a football with a face. */
-export function buddy(shoe = '#e8272b') {
-  const b = skin();
-  b.scale.set(1.12, 0.98, 1.05);
-  b.position.y = 1.5;
-  return character(group(b, eyes(1.78, 0.5, 0.2, 0.2), grin(0.24, 1.42, 0.68)), 0.62, [0.6, 1.45], 0.24, '#7d380f', shoe);
+/** A helmet that has lost its head. */
+export function helmetOnly(color: string) {
+  const glossy = paint(color, { roughness: 0.1, side: DoubleSide }), bar = chrome('#e8ecf7');
+  return group(part(new SphereGeometry(0.56, 32, 20, Math.PI / 2 + 0.98, Math.PI * 2 - 1.96, 0, Math.PI * 0.7), glossy), part(new SphereGeometry(0.56, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.37), glossy),
+    turned(part(new TorusGeometry(0.555, 0.055, 6, 32, Math.PI * 0.78), paint(WHITE)), 0, -Math.PI / 2, 0.45), ...[-0.17, -0.36].map((y) => turned(hoop(0.57, 0.03, bar, 0, y, 0.1, Math.PI), Math.PI / 2)));
 }
-
-function shell(color: string, stripe: string) {
-  const glossy = paint(color, { roughness: 0.12, side: DoubleSide });
-  const bar = chrome('#dfe5f2');
-  const mask = group();
-  for (const y of [-0.05, -0.28, -0.5]) mask.add(turned(hoop(0.86 - Math.abs(y + 0.2) * 0.1, 0.045, bar, 0, y, 0.12, Math.PI), Math.PI / 2, 0, 0));
-  mask.add(turned(hoop(0.44, 0.045, bar, 0, -0.28, 0.55, Math.PI), 0, -Math.PI / 2, -Math.PI / 2));
-  return group(
-    part(new SphereGeometry(0.84, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.68), glossy),
-    orb(0.7, paint('#12131c', { roughness: 0.9 }), 0, -0.16, 0.2, 1, 0.82, 1),
-    turned(part(new TorusGeometry(0.83, 0.07, 6, 40, Math.PI * 0.95), paint(stripe), 0, 0, 0), 0, -Math.PI / 2, 0.35),
-    mask,
-  );
-}
-/** A grumpy helmet on legs, who always loses. */
-export function defender(color: string, stripe = WHITE) {
-  const h = shell(color, stripe);
-  h.add(eyes(-0.05, 0.72, 0.21, 0.16, true));
-  h.position.y = 1.28;
-  return character(group(h), 0.6, [0.78, 1.05], 0.3, color, INK);
-}
-export const helmet = (color: string, stripe = WHITE) => { const h = shell(color, stripe); h.add(eyes(-0.05, 0.72, 0.21, 0.16, true)); return h; };
-
-export function pin(face = true) {
-  const outline = [[0, 0], [0.3, 0], [0.36, 0.1], [0.52, 0.62], [0.5, 0.95], [0.3, 1.45], [0.23, 1.7], [0.27, 1.95], [0.3, 2.1], [0.24, 2.3], [0.1, 2.4], [0, 2.41]].map(([x, y]) => new Vector2(x, y));
-  const red = paint('#e0202b');
-  const g = group(part(new LatheGeometry(outline, 32), paint('#fffdf5', { roughness: 0.14 })), turned(hoop(0.255, 0.035, red, 0, 1.62, 0), Math.PI / 2), turned(hoop(0.245, 0.035, red, 0, 1.76, 0), Math.PI / 2));
-  if (face) g.add(eyes(1.12, 0.38, 0.14, 0.13), orb(0.1, paint('#5a0d12'), 0, 0.76, 0.48, 1, 1.25, 0.5));
-  return g;
-}
+export const cleat = () => group(orb(0.17, paint('#22242f'), 0, 0, 0, 0.85, 0.62, 1.55), ...[-0.12, 0.02, 0.16].map((z) => cone(0.03, 0.08, paint(WHITE), 0, -0.12, z)));
+export const boxers = () => { const map = drawing(256, 128, (c) => { c.fillStyle = WHITE; c.fillRect(0, 0, 256, 128); c.fillStyle = '#ff3f6c'; for (let i = 0; i < 40; i++) { c.beginPath(); c.arc((i % 8) * 32 + ((i >> 3) % 2) * 16, (i >> 3) * 28 + 10, 8, 0, 7); c.fill(); } }); return new MeshStandardMaterial({ map, roughness: 0.6 }); };
 
 export function goalpost() {
   const y = paint('#ffd21f', { roughness: 0.25 });
   return group(rod(0.16, 3, y, 0, 1.5, 0), turned(rod(0.13, 6, y, 0, 3, 0), 0, 0, Math.PI / 2), rod(0.11, 6, y, -3, 6, 0), rod(0.11, 6, y, 3, 6, 0), rod(0.32, 1.5, paint('#2947d8'), 0, 0.75, 0));
-}
-
-export function turkey() {
-  const brown = paint('#6f3d1c'), beak = paint('#ffb020');
-  const tail = group();
-  ['#e2452b', '#f39a21', '#ffd43b', '#3aa655', '#2f7de1', '#f39a21', '#e2452b'].forEach((c, i) => {
-    const f = turned(group(orb(0.34, paint(c), 0, 1.25, 0, 0.72, 2.1, 0.2), orb(0.17, paint('#fff3cf'), 0, 1.72, 0.05, 0.8, 1, 0.2)), 0, 0, (i - 3) * 0.42);
-    tail.add(f);
-  });
-  tail.position.set(0, 1.25, -0.55);
-  const head = group(orb(0.3, paint('#d98a74'), 0, 0, 0), eyes(0.08, 0.2, 0.12, 0.12), turned(cone(0.11, 0.34, beak, 0, -0.04, 0.42), Math.PI / 2), orb(0.09, paint('#d91e2a'), 0.02, -0.26, 0.32, 0.8, 1.9, 0.8));
-  head.position.set(0, 2.45, 0.45);
-  return Object.assign(character(group(orb(0.75, brown, 0, 1.3, 0, 1, 0.95, 1.12), turned(rod(0.2, 0.9, paint('#d98a74'), 0, 2, 0.4), 0.15), tail, head), 0.7, [0.66, 1.5], 0.3, '#ffb020', '#ffb020'), { tail });
-}
-
-export function dinosaur() {
-  const green = paint('#3f9c35', { roughness: 0.5 }), pale = paint('#c9dc7a', { roughness: 0.6 }), tooth = paint('#fffdf0');
-  const spikes = group(...Array.from({ length: 6 }, (_, i) => turned(cone(0.22, 0.55, paint('#f08a24'), 0, 4.3 - i * 0.62, -0.72 - i * 0.36), -0.9)));
-  const teeth = (y: number, down: boolean) => group(...Array.from({ length: 5 }, (_, i) => turned(cone(0.09, 0.26, tooth, (i - 2) * 0.26, y, 1.42 - Math.abs(i - 2) * 0.13), down ? Math.PI : 0)));
-  const jaw = group(box(1.3, 0.25, 1.5, green, 0, -0.12, 0.72), box(1.05, 0.06, 1.25, paint('#c4344a'), 0, 0.02, 0.75), teeth(0.12, false));
-  jaw.position.set(0, 4.62, 0.1);
-  const head = group(orb(0.9, green, 0, 5.15, 0.15, 0.92, 0.75, 1), box(1.42, 0.62, 1.6, green, 0, 4.98, 0.78), teeth(4.62, true), eyes(5.62, 0.55, 0.36, 0.26, true), jaw,
-    orb(0.09, paint(INK), -0.3, 5.22, 1.58), orb(0.09, paint(INK), 0.3, 5.22, 1.58));
-  const leg = (s: number) => { const g = group(orb(0.62, green, 0, -0.35, 0, 0.75, 1.45, 1), box(0.75, 0.32, 1.25, green, 0, -1.55, 0.28)); g.position.set(s * 0.85, 1.7, 0); return g; };
-  const arm = (s: number) => turned(rod(0.1, 0.6, green, s * 0.75, 3.05, 0.95), 1.1, 0, 0);
-  const legs = [leg(-1), leg(1)] as const;
-  const tail = group(turned(cone(0.95, 4.2, green, 0, 0, -2.2), -Math.PI / 2 - 0.12));
-  tail.position.set(0, 2, -0.4);
-  return Object.assign(group(orb(1.15, green, 0, 2.5, 0, 1, 1.35, 1), orb(0.95, pale, 0, 2.45, 0.35, 0.85, 1.35, 0.95), turned(rod(0.8, 1.9, green, 0, 4, 0, 0.6), 0.05), spikes, head, tail, arm(-1), arm(1), ...legs), { jaw, legs, tail, head });
-}
-
-export function saucer(color: string) {
-  const lights = group(...Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return orb(0.17, lit(i % 2 ? color : '#7fffd4'), Math.cos(a) * 2, -0.27, Math.sin(a) * 2); }));
-  const alien = group(orb(0.42, paint('#7be04a'), 0, 0.55, 0, 1, 1.1, 1), eyes(0.68, 0.32, 0.17, 0.15));
-  const glass = new MeshStandardMaterial({ color: '#bfeaff', transparent: true, opacity: 0.28, roughness: 0.03, metalness: 0.2 });
-  const dome = orb(1, glass, 0, 0.25, 0);
-  dome.castShadow = false;
-  return Object.assign(group(orb(2.4, chrome('#c6cede'), 0, 0, 0, 1, 0.22, 1), dome, alien, lights, rod(1, 0.3, paint('#9dffcf', { emissive: '#5dffb0', emissiveIntensity: 0.8 }), 0, -0.48, 0)), { lights });
-}
-
-export function rocket(color: string) {
-  const b = skin();
-  b.scale.set(1.5, 1.7, 1.5);
-  const flame = group(turned(cone(0.5, 2, lit('#ff8a1f'), 0, -1, 0), Math.PI), turned(cone(0.28, 1.3, lit('#fff3a8'), 0, -0.6, 0.02), Math.PI));
-  flame.position.y = 0.35;
-  const g = group(b, flame, orb(0.36, paint('#bfe6ff', { roughness: 0.05 }), 0, 2.6, 0.72, 1, 1, 0.5), hoop(0.36, 0.07, chrome('#ffffff'), 0, 2.6, 0.84));
-  b.position.y = 2;
-  for (let i = 0; i < 3; i++) {
-    const f = new Shape([new Vector2(0.45, 1.3), new Vector2(1.45, 0.1), new Vector2(1.45, -0.2), new Vector2(0.4, 0.4)]);
-    g.add(turned(part(new ExtrudeGeometry(f, { depth: 0.12, bevelSize: 0.03, bevelThickness: 0.03 }), paint(color)), 0, (i * Math.PI * 2) / 3 + 0.5, 0));
-  }
-  return Object.assign(g, { flame });
-}
-
-export function truck(color: string) {
-  const c = paint(color, { roughness: 0.15 }), dark = paint('#1a1c28');
-  const wheels = [[-1.5, 1.05], [1.5, 1.05], [-1.5, -1.05], [1.5, -1.05]].map(([x, z]) => {
-    const w = group(turned(rod(0.92, 0.75, dark), Math.PI / 2), turned(rod(0.42, 0.8, chrome('#e8ecf7')), Math.PI / 2));
-    for (let i = 0; i < 12; i++) w.add(turned(box(0.26, 0.2, 0.75, dark, Math.cos(i * 0.5236) * 0.95, Math.sin(i * 0.5236) * 0.95), 0, 0, i * 0.5236));
-    w.position.set(x!, 0.95, z!);
-    return w;
-  });
-  const flame = (x: number) => turned(cone(0.3, 0.9, paint('#ffb21a'), x, 1.98, 0.92), 0, 0, Math.PI / 2);
-  // Drives toward +x.
-  return Object.assign(group(box(4.4, 0.75, 1.7, c, 0, 1.95, 0), box(1.6, 0.8, 1.5, paint('#bfe6ff', { roughness: 0.05 }), 0.35, 2.7, 0), box(1.7, 0.14, 1.6, c, 0.35, 3.15, 0), box(3.4, 0.25, 1, dark, 0, 1.35, 0), flame(1.5), flame(0.8),
-    orb(0.2, lit('#fff6c4'), 2.2, 2.05, 0.55), orb(0.2, lit('#fff6c4'), 2.2, 2.05, -0.55), rod(0.1, 1.3, chrome('#e8ecf7'), -0.75, 3, 0.7), rod(0.1, 1.3, chrome('#e8ecf7'), -0.75, 3, -0.7), ...wheels), { wheels });
-}
-
-export function train(color: string) {
-  const c = paint(color, { roughness: 0.2 }), dark = paint('#20222e', { roughness: 0.3 }), brass = chrome('#ffc43a');
-  const wheels = [-1.6, -0.5, 0.6, 1.6].flatMap((x) => [0.85, -0.85].map((z) => { const w = group(turned(rod(0.48, 0.16, paint('#d9252b')), Math.PI / 2), box(0.84, 0.09, 0.2, brass), box(0.09, 0.84, 0.2, brass)); w.position.set(x, 0.48, z); return w; }));
-  const face = group(eyes(0.15, 0, 0.28, 0.24), grin(0.32, -0.25, 0.12));
-  face.position.set(2.45, 1.7, 0);
-  face.rotation.y = Math.PI / 2;
-  return Object.assign(group(box(4.6, 0.3, 1.5, dark, 0, 0.9, 0), turned(rod(0.8, 3, c, 0.9, 1.75, 0), 0, 0, Math.PI / 2), box(1.5, 2, 1.7, c, -1.35, 2, 0), box(1.8, 0.16, 2, dark, -1.35, 3.05, 0), box(0.7, 0.7, 1.75, paint('#ffe9a0', { emissive: '#ffcf5a', emissiveIntensity: 0.6 }), -1.35, 2.4, 0),
-    rod(0.2, 0.9, dark, 1.7, 2.8, 0, 0.34), orb(0.27, brass, 0.6, 2.6, 0), turned(hoop(0.81, 0.05, brass, 1.5, 1.75, 0), 0, Math.PI / 2), turned(hoop(0.81, 0.05, brass, 0.1, 1.75, 0), 0, Math.PI / 2),
-    turned(part(new ConeGeometry(0.95, 1, 4), paint('#d9252b'), 2.6, 0.6, 0), 0, Math.PI / 4, -Math.PI / 2 + 0.5), face, ...wheels), { wheels });
-}
-
-export function shark() {
-  const grey = paint('#6d88a6', { roughness: 0.25 }), white = paint('#f3f8ff');
-  const jaw = group(turned(orb(0.62, white, 0, 0, 0.55, 0.85, 0.24, 1.15)), ...Array.from({ length: 7 }, (_, i) => cone(0.08, 0.24, white, Math.sin((i - 3) * 0.36) * 0.52, 0.16, 0.55 + Math.cos((i - 3) * 0.36) * 0.62)));
-  jaw.position.set(0, -0.3, 1.25);
-  const fin = turned(part(new ConeGeometry(0.6, 1.3, 4), grey, 0, 1.15, -0.2), -0.35, 0, 0);
-  fin.scale.set(0.22, 1, 1);
-  const tail = turned(part(new ConeGeometry(0.8, 1.9, 4), grey, 0, 0.45, -3), -0.8);
-  tail.scale.set(0.18, 1, 1);
-  // Swims toward +z.
-  return Object.assign(group(orb(0.95, grey, 0, 0.1, 0, 0.9, 0.85, 2.3), orb(0.85, white, 0, -0.2, 0.05, 0.85, 0.7, 2.1), turned(cone(0.62, 2.2, grey, 0, 0.12, -2.2), -Math.PI / 2), fin, tail, orb(0.56, paint('#7b1420'), 0, -0.2, 1.55, 0.9, 0.5, 0.95),
-    ...Array.from({ length: 7 }, (_, i) => turned(cone(0.08, 0.26, white, Math.sin((i - 3) * 0.36) * 0.56, -0.02, 1.35 + Math.cos((i - 3) * 0.36) * 0.62), Math.PI)), orb(0.17, paint(WHITE), -0.62, 0.42, 1.2), orb(0.17, paint(WHITE), 0.62, 0.42, 1.2), orb(0.09, paint(INK), -0.72, 0.44, 1.31), orb(0.09, paint(INK), 0.72, 0.44, 1.31), jaw), { jaw });
-}
-
-export function cannon(color: string) {
-  const barrel = group(rod(0.75, 3.2, paint(color, { roughness: 0.15 }), 0, 1, 0, 0.62), orb(0.75, paint(color, { roughness: 0.15 }), 0, -0.6, 0), ...[-0.4, 1, 2.45].map((y) => turned(hoop(0.72, 0.1, chrome('#ffc43a'), 0, y, 0), Math.PI / 2)), rod(0.5, 0.05, paint('#08090f'), 0, 2.61, 0));
-  barrel.position.y = 1.25;
-  const wheel = (z: number) => { const w = group(hoop(0.95, 0.12, paint('#d9252b')), ...[0, 1, 2, 3].map((i) => turned(rod(0.06, 1.85, paint('#ffd23f')), 0, 0, (i * Math.PI) / 4)), orb(0.2, chrome('#ffc43a'))); w.position.set(0, 1, z); return w; };
-  return Object.assign(group(barrel, wheel(0.95), wheel(-0.95)), { barrel });
 }
 
 /** Grass with yard lines, 60 wide, ending in a painted end zone behind z = 0. */
@@ -309,6 +298,13 @@ const LETTERS: Record<string, [width: number, ...outlines: string[]]> = {
   L: [4.6, '0,0 4.6,0 4.6,1.6 1.6,1.6 1.6,7 0,7'],
   A: [5, '0,0 1.6,0 1.6,2 3.4,2 3.4,0 5,0 5,6 4,7 1,7 0,6|1.6,3.6 3.4,3.6 3.4,5.1 3.1,5.4 1.9,5.4 1.6,5.1'],
   Y: [5, '1.7,0 3.3,0 3.3,2.6 5.1,7 3.4,7 2.5,4.4 1.6,7 -0.1,7 1.7,2.6'],
+  E: [4.6, '0,0 4.6,0 4.6,1.6 1.6,1.6 1.6,2.8 4,2.8 4,4.3 1.6,4.3 1.6,5.4 4.6,5.4 4.6,7 0,7'],
+  F: [4.6, '0,0 1.6,0 1.6,2.6 4,2.6 4,4.1 1.6,4.1 1.6,5.4 4.6,5.4 4.6,7 0,7'],
+  K: [5, '0,0 1.6,0 1.6,2.3 2.1,2.9 3.4,0 5.2,0 3.2,4.1 5.1,7 3.3,7 1.6,4.2 1.6,7 0,7'],
+  M: [6.4, '0,0 1.6,0 1.6,4 3.2,1.4 4.8,4 4.8,0 6.4,0 6.4,7 4.8,7 3.2,4.2 1.6,7 0,7'],
+  R: [5, '0,0 1.6,0 1.6,2.4 2.4,2.4 3.4,0 5.1,0 3.9,2.7 5,3.5 5,6 4,7 0,7|1.6,3.9 3.1,3.9 3.4,4.2 3.4,5.1 3.1,5.4 1.6,5.4'],
+  S: [5, '0,1 1,0 4,0 5,1 5,3.2 4,4.2 1.9,4.2 1.6,4.5 1.6,5.1 1.9,5.4 3.1,5.4 3.4,5.1 3.4,4.9 5,4.9 5,6 4,7 1,7 0,6 0,3.7 1,2.7 3.1,2.7 3.4,2.4 3.4,1.9 3.1,1.6 1.9,1.6 1.6,1.9 1.6,2.2 0,2.2'],
+  "'": [1.6, '0.4,4.6 1.1,4.6 1.6,7 0,7'],
   '!': [1.8, '0.1,2.3 1.7,2.3 1.9,7 -0.1,7', '0.1,0 1.7,0 1.7,1.6 0.1,1.6'],
 };
 /** Solid letters in a row, centered on the origin. Returns each letter with its place. */
