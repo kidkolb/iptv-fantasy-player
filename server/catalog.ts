@@ -1,5 +1,7 @@
 import type { Category, HideTarget, Item, Kind, Page, Playback, PlayKind, HideRequest, Programme, MovieDetail, SeriesDetail, AccountStatus } from '../shared/types.ts';
 import type { OpenAccount } from './accounts.ts';
+import type { Game } from '../shared/fantasy.ts';
+import { busyWith, guideScore, nameScore, SURE } from './games.ts';
 import type { Cache, CachePolicy } from './cache.ts';
 import { notFound } from './errors.ts';
 import type { FavoriteStore } from './favorites.ts';
@@ -188,6 +190,34 @@ export class Catalog {
     const all = await this.#cache.get(this.#key(a, `epg:${full}:${id}`), POLICY.epg, async () =>
       parseEpg(await (full ? this.#xtream.fullEpg(a.credentials, id) : this.#xtream.shortEpg(a.credentials, id))));
     return all.filter((p) => p.end > Date.now());
+  }
+
+  /** The channels most likely to show a game, best first. */
+  async channelsFor(userId: number, a: OpenAccount, game: Game, all: Game[]): Promise<{ channel: Item; sure: boolean }[]> {
+    const [items, categories] = await Promise.all([this.#items(a, 'live'), this.#categories(a, 'live')]);
+    const groups = new Map(categories.map((c) => [c.id, c.name]));
+    const hidden = this.#hidden.get(a.id, 'live');
+    const favorites = this.#favorites.get(a.id, 'live');
+    const busy = busyWith(game, all);
+    const best = items.map((i) => ({
+      item: i,
+      score: nameScore({
+        name: i.name, group: i.categoryIds.map((c) => groups.get(c) ?? '').join(' '),
+        favorite: favorites.has(i.id), hidden: !isVisible(i, hidden),
+      }, game, busy),
+    })).filter((x) => x.score > 0).sort((x, y) => y.score - x.score).slice(0, 12);
+    // The guide costs the provider a request per channel, so it is asked only when names leave doubt.
+    if (best.length && best[0]!.score < 85) {
+      const queue = [...best];
+      await Promise.all(Array.from({ length: 3 }, async () => {
+        for (let x = queue.shift(); x; x = queue.shift()) {
+          const guide = await this.epg(a, x.item.id, false).catch(() => []);
+          x.score = guideScore(x.score, guide, game, all);
+        }
+      }));
+      best.sort((x, y) => y.score - x.score);
+    }
+    return best.map((x) => ({ channel: this.#publicItem(userId, a, 'live', x.item), sure: x.score >= SURE }));
   }
 
   async playback(userId: number, a: OpenAccount, kind: PlayKind, id: string, ext: string): Promise<Playback> {

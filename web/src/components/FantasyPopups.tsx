@@ -6,20 +6,27 @@ import { isBig, onPopup, useWatchScores, type Popup } from '../fantasy.ts';
 const SHOWN = 8_000;
 const sceneOf = (p: Popup): Scene | null => (!isBig(p) ? null : /touchdown/i.test(p.items[0]!.text) ? 'touchdown' : 'big');
 
+/** The full-screen element, which is the only place anything shows while there is one. */
+export function useScreen() {
+  const [screen, setScreen] = useState<Element | null>(null);
+  useEffect(() => {
+    const update = () => setScreen(document.fullscreenElement);
+    update();
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
+  return screen;
+}
+
 /** Shows plays over whatever is on, full screen included. */
 export function FantasyPopups() {
   useWatchScores();
   const [queue, setQueue] = useState<{ id: number; popup: Popup }[]>([]);
-  const [screen, setScreen] = useState<Element | null>(null);
+  const screen = useScreen();
 
   useEffect(() => {
     let id = 0;
     return onPopup((popup) => setQueue((q) => [...q.slice(-4), { id: ++id, popup }]));
-  }, []);
-  useEffect(() => {
-    const update = () => setScreen(document.fullscreenElement);
-    document.addEventListener('fullscreenchange', update);
-    return () => document.removeEventListener('fullscreenchange', update);
   }, []);
 
   const current = queue[0];

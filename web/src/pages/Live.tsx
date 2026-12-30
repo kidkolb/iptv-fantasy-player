@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { gameName } from '../../../shared/fantasy.ts';
 import type { Item } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Guide } from '../components/Guide.tsx';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
+import { useShownScores } from '../fantasy.ts';
+import { channelHref, setPick } from '../games.ts';
 import { Player } from '../player/Player.tsx';
 import { TV } from '../tv/mode.ts';
 import { FAVORITES, useCatalog } from '../useCatalog.ts';
@@ -20,6 +23,7 @@ export function Live() {
   const hrefFor = (id: string) => {
     const next = new URLSearchParams(params);
     next.set('ch', id);
+    next.delete('game');
     return `?${next}`;
   };
 
@@ -75,6 +79,8 @@ export function Live() {
 
 function Stage({ accountId, channelId }: { accountId: string; channelId: string }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const game = useShownScores()?.games.find((g) => g.id === params.get('game'));
   const channel = useQuery({
     queryKey: ['item', accountId, 'live', channelId],
     queryFn: ({ signal }) => api<Item>(`/accounts/${accountId}/items/live/${channelId}`, { signal }),
@@ -89,6 +95,12 @@ function Stage({ accountId, channelId }: { accountId: string; channelId: string 
           <h2>{name}</h2>
           {channel.data && <FavoriteButton accountId={accountId} kind="live" item={channel.data} text />}
         </div>
+        {game && (
+          <p className="muted">
+            Opened for {gameName(game)}.{' '}
+            <button type="button" className="link" onClick={() => setPick({ accountId, game, done: (id) => navigate(channelHref(accountId, id, game.id), { replace: true }) })}>Wrong channel?</button>
+          </p>
+        )}
         <Guide key={channelId} accountId={accountId} channelId={channelId} />
       </div>
     </>

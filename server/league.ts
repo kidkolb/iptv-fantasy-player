@@ -41,7 +41,7 @@ const SLOTS: Record<number, string> = {
 };
 const NOT_STARTING = new Set([20, 21]); // Bench and injured reserve.
 
-export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null; slot: string })[] }
+export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null; projected: number | null; slot: string })[] }
 
 /** This week's matchup of one team, or null in a bye week or before the season. */
 export function matchup(league: Json, teamId: string): { home: LeagueSide; away: LeagueSide } | null {
@@ -54,6 +54,11 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
     const week = list(entry?.playerPoolEntry?.player?.stats).find((x) =>
       x?.statSourceId === 0 && x?.statSplitTypeId === 1 && x?.scoringPeriodId === league.scoringPeriodId && x?.seasonId === league.seasonId);
     return Number(week?.appliedTotal) || Number(entry?.playerPoolEntry?.appliedStatTotal) || null;
+  };
+  const projection = (entry: Json): number | null => {
+    const week = list(entry?.playerPoolEntry?.player?.stats).find((x) =>
+      x?.statSourceId === 1 && x?.statSplitTypeId === 1 && x?.scoringPeriodId === league.scoringPeriodId && x?.seasonId === league.seasonId);
+    return Number(week?.appliedTotal) || null;
   };
   const side = (s: Json): LeagueSide => {
     const roster = s.rosterForCurrentScoringPeriod;
@@ -68,7 +73,7 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
         if (!pos || !Number.isInteger(id)) return [];
         return [{
           id: id < 0 ? `dst-${-id - 16_000}` : String(id), name: String(p.fullName), pos, team: '',
-          teamId: String(p.proTeamId), official: official(e), slot: SLOTS[e.lineupSlotId] ?? 'FLEX',
+          teamId: String(p.proTeamId), official: official(e), projected: projection(e), slot: SLOTS[e.lineupSlotId] ?? 'FLEX',
         }];
       }),
     };

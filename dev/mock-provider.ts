@@ -44,7 +44,7 @@ const CATEGORIES = {
   series: [['20', 'All series']],
 };
 
-function epg(id: string, slots: number) {
+function epg(id: string, slots: number, title?: string) {
   if (id === '6') return { epg_listings: [] };
   const slot = 1800;
   const base = Math.floor(Date.now() / 1000 / slot) * slot;
@@ -53,7 +53,7 @@ function epg(id: string, slots: number) {
       const start = base + i * slot;
       return {
         id: String(i), start_timestamp: String(start), stop_timestamp: String(start + slot),
-        title: b64(PROGRAMMES[(i + Number(id)) % PROGRAMMES.length]!),
+        title: b64(title ?? PROGRAMMES[(i + Number(id)) % PROGRAMMES.length]!),
         description: b64('A synthetic programme used to check the guide. Expect colour bars, a moving counter and a steady tone.'),
       };
     }),
@@ -70,9 +70,14 @@ export interface MockOptions {
   publicUrl?: string;
   /** Keep .ts channels open after the clip, as a real channel does. GET /open tells how many are. */
   hold?: boolean;
+  /** More live channels, with ids from 9001. */
+  channels?: string[];
+  connections?: number;
+  /** Guide titles by channel id. */
+  guide?: Record<string, string>;
 }
 
-export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl, hold = false }: MockOptions = {}): Promise<MockProvider> {
+export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl, hold = false, channels = [], connections = 2, guide = {} }: MockOptions = {}): Promise<MockProvider> {
   const folder = fixtures ?? fileURLToPath(new URL('./fixtures', import.meta.url));
   const fixture = (name: string) => join(folder, name);
   const requests: string[] = [];
@@ -105,14 +110,14 @@ export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl,
           user_info: {
             username: q.get('username'), password: q.get('password'), auth: 1, status: user.status, is_trial: '0',
             exp_date: String(Math.floor(Date.now() / 1000) + (user.status === 'Expired' ? -86400 : 90 * 86400)),
-            active_cons: '0', max_connections: '2', allowed_output_formats: ['m3u8', 'ts'],
+            active_cons: '0', max_connections: String(connections), allowed_output_formats: ['m3u8', 'ts'],
           },
           server_info: { url: '127.0.0.1', timezone: 'UTC' },
         });
       case 'get_live_categories': return cats('live');
       case 'get_vod_categories': return cats('movies');
       case 'get_series_categories': return cats('series');
-      case 'get_live_streams': return json(user.empty ? [] : data.live);
+      case 'get_live_streams': return json(user.empty ? [] : [...data.live, ...channels.map((name, i) => ({ num: 9001 + i, name, stream_type: 'live', stream_id: 9001 + i, stream_icon: '', category_id: '2' }))]);
       case 'get_vod_streams': return json(user.empty ? [] : data.movies);
       case 'get_series': return json(user.empty ? [] : data.series);
       case 'get_vod_info': {
@@ -130,7 +135,7 @@ export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl,
         }));
         return json(s ? { seasons: [], info: { ...s, genre: 'Test' }, episodes: { 1: season(1), 2: season(2) } } : { info: [], episodes: [] });
       }
-      case 'get_short_epg': return json(epg(q.get('stream_id') ?? '', Number(q.get('limit') ?? 4)));
+      case 'get_short_epg': return json(epg(q.get('stream_id') ?? '', Number(q.get('limit') ?? 4), guide[q.get('stream_id') ?? '']));
       case 'get_simple_data_table': return json(epg(q.get('stream_id') ?? '', 96));
       default: return json([]);
     }

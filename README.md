@@ -259,6 +259,14 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Big plays** worth 5 points or more, and touchdowns, get a full-screen animation. Try them with the buttons on the Fantasy page. Devices set to reduce motion show only the score card.
 
+**In the Windows app** there is more:
+
+- **Watch a player:** click a player in the lineups, on the Fantasy page or over the video, to open the channel with that game. The app finds it from channel names, the guide, the network and the local station of either city (`server/games.ts`). When it is not sure it asks, and remembers the answer for that game.
+- **Multiview** shows up to four games at once, those with the most players of you and your opponent. Each game uses one of the streams your provider allows at the same time, so a smaller plan shows fewer.
+- **Match scores to video**, in the player, measures how far a stream runs behind: press the button when the play it names happens on screen. Scores and alerts then wait that long, plus any pause or buffering since. It cannot hold back other apps or your phone.
+- **Chance to win,** beside the scores, is this app's own estimate (`winOdds` in `shared/fantasy.ts`) from the points so far, the playing time left and ESPN's projections when the league has them. It is not ESPN's number.
+- **Red zone alerts** say when a player's team has the ball inside the 20, with a button that switches to the game.
+
 **Without a league,** starters are picked by hand and scored with ESPN's default full-PPR values, listed in `shared/fantasy.ts`. Against ESPN's published points for 61 games, all 1,712 offensive players and kickers matched, and 118 of 122 defenses.
 
 **Sources:** `site.api.espn.com` (live stats) and `lm-api-reads.fantasy.espn.com` (leagues), which ESPN's own pages use. ESPN does not document or guarantee them. If they change, only this feature is affected.

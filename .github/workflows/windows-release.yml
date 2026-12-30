@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'test/**'] # Test branches are built and tested, never published.
-    paths: [package.json, 'android/**', 'web/src/tv/**', .github/workflows/windows-release.yml]
+    paths: [package.json, 'android/**', 'desktop/**', 'web/src/tv/**', .github/workflows/windows-release.yml]
 
 permissions:
   contents: read

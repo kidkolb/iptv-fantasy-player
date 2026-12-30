@@ -76,7 +76,7 @@ describe('fantasy scoring', () => {
   });
 
   it('reports big plays and scores, not small gains or corrections', () => {
-    const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '' });
+    const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, projected: null });
     const base = at({ rushYds: 40 });
     assert.equal(change(base, at({ rushYds: 44 }), 5), null);
     assert.deepEqual(change(base, at({ rushYds: 45 }), 5), { text: '5 rushing yards', points: 0.5 });
@@ -86,9 +86,9 @@ describe('fantasy scoring', () => {
 
   it('puts both sides of one play in a single pop-up with the matchup totals', () => {
     const side = (p: FantasyPlayer, stats: Stats, total = pointsFor(stats)): FantasySide => ({
-      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', slot: p.pos }],
+      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, projected: null, slot: p.pos }],
     });
-    const look = (home: FantasySide, away: FantasySide): FantasyScores => ({ home, away, note: null, refresh: 10 });
+    const look = (home: FantasySide, away: FantasySide): FantasyScores => ({ home, away, note: null, odds: null, games: [], refresh: 10 });
     const before = look(side(QB, { passYds: 100 }), side(WR, {}));
     const popup = popupFor(before, look(side(QB, { passYds: 120 }), side(WR, { rec: 1, recYds: 20 })), 5);
     assert.deepEqual(popup?.items.map((i) => [i.side, i.mine, i.text, i.points]), [[1, false, '20 receiving yards', 3], [0, true, '20 passing yards', 0.8]]);
@@ -185,7 +185,7 @@ describe('fantasy API', () => {
       assert.deepEqual(await search('ants'), ['dst-1']);
       assert.deepEqual(await search('guard'), []);
 
-      const settings = { mine: [QB], theirs: [WR], popups: true, minYards: 5, delay: 30, board: true, lineups: true, opacity: 80, away: false, league: null };
+      const settings = { mine: [QB], theirs: [WR], popups: true, minYards: 5, delay: 30, board: true, lineups: true, opacity: 80, place: 'left', redZone: false, away: false, league: null };
       assert.equal((await call('PUT', '/api/fantasy', settings)).statusCode, 200);
       assert.deepEqual((await call('GET', '/api/fantasy')).json(), settings);
       const read = async () => {

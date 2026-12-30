@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { SideLineups } from '../components/SideLineups.tsx';
+import { SyncScores } from '../components/SyncScores.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
+import { useDesktop } from '../games.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
 import { usePlayer } from './usePlayer.ts';
 
@@ -41,7 +44,11 @@ export function Player({ path, title }: { path: string; title: string; onClose?:
   const [smooth, setSmooth] = useState(loadSmooth);
   const { box, full, awake, wake, toggle } = useFullscreen();
   const { board = false, lineups = false } = useFantasy().data ?? {};
-  const hasScores = useShownScores()?.home != null;
+  const scores = useShownScores();
+  const hasScores = scores?.home != null;
+  const [params] = useSearchParams();
+  const [syncing, setSyncing] = useState(false);
+  const canSync = useDesktop() && hasScores && path.includes('/play/live/') && scores.games.some((g) => g.state === 'in');
   const saveFantasy = useSaveFantasy();
   const { state, retry } = usePlayer(video, path, smooth);
   return (
@@ -51,6 +58,7 @@ export function Player({ path, title }: { path: string; title: string; onClose?:
         onDoubleClick={OWN_FULLSCREEN ? toggle : undefined} />
       <SideLineups />
       <Scoreboard />
+      {syncing && <SyncScores gameId={params.get('game')} close={() => setSyncing(false)} />}
       <div className="player-buttons">
         {state.phase !== 'error' && <button type="button" title="Reconnect if the video freezes" onClick={retry}>Refresh</button>}
         {hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
@@ -60,6 +68,7 @@ export function Player({ path, title }: { path: string; title: string; onClose?:
         {hasScores && (
           <button type="button" className="lineups-button" aria-pressed={lineups} onClick={() => saveFantasy.mutate({ lineups: !lineups })}>{lineups ? 'Hide lineups' : 'Show lineups'}</button>
         )}
+        {canSync && !syncing && <button type="button" title="Hold scores and alerts back until this stream catches up" onClick={() => setSyncing(true)}>Match scores to video</button>}
         {OWN_FULLSCREEN && <button type="button" onClick={toggle}>{full ? 'Exit full screen' : 'Full screen'}</button>}
       </div>
       {state.phase === 'error' ? (

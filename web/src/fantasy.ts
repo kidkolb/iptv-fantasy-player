@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { change, round, type FantasyScores, type FantasySettings, type FantasySide } from '../../shared/fantasy.ts';
 import { api } from './api.ts';
+import { extraDelay } from './player/behind.ts';
 
 export const useFantasy = () =>
   useQuery({ queryKey: ['fantasy'], queryFn: () => api<FantasySettings>('/fantasy') });
@@ -86,6 +87,23 @@ const setShown = (next: typeof shown) => { shown = next; shownListeners.forEach(
 const subscribe = (l: () => void) => { shownListeners.add(l); return () => { shownListeners.delete(l); }; };
 export const useShownScores = () => useSyncExternalStore(subscribe, () => shown)?.scores ?? null;
 
+// When each play reached this app, to measure how far a stream runs behind.
+const arrivals = new Map<string, number>();
+export const arrivedAt = (playId: string) => arrivals.get(playId) ?? Date.now();
+function noteArrivals(scores: FantasyScores, at: number) {
+  for (const { play } of scores.games) {
+    if (!play || arrivals.has(play.id)) continue;
+    arrivals.set(play.id, at);
+    if (arrivals.size > 200) arrivals.delete(arrivals.keys().next().value!);
+  }
+}
+
+/** Splits off the updates old enough to show: as old as the chosen delay plus what the stream has fallen behind. */
+export function due<T extends { at: number }>(waiting: T[], now: number, delay: number, extra: number): [show: T[], wait: T[]] {
+  const n = waiting.findIndex((w) => now - w.at < Math.max(0, delay + extra) * 1000);
+  return n < 0 ? [waiting, []] : [waiting.slice(0, n), waiting.slice(n)];
+}
+
 /** Follows the scores on every screen. Used once, at the top of the app. */
 export function useWatchScores() {
   const settings = useFantasy().data;
@@ -94,20 +112,33 @@ export function useWatchScores() {
   const active = !!settings;
   const { popups = false, minYards = 5, delay = 0 } = settings ?? {};
 
+  const waiting = useRef<{ key: string; scores: FantasyScores; at: number }[]>([]);
+  const release = useRef(() => {});
+  release.current = () => {
+    waiting.current = waiting.current.filter((w) => w.key === key);
+    const [show, wait] = due(waiting.current, Date.now(), delay, extraDelay());
+    waiting.current = wait;
+    for (const next of show) {
+      const last = shown;
+      setShown(next);
+      if (!popups || !last || next.at - last.at > GAP) continue;
+      const popup = popupFor(last.scores, next.scores, minYards);
+      if (popup) showPopup(popup);
+    }
+  };
+
   useEffect(() => {
     if (!active || !data || isPlaceholderData) return;
-    const apply = () => {
-      const last = shown;
-      if (last && last.at >= dataUpdatedAt && last.key === key) return;
-      setShown({ key, scores: data, at: dataUpdatedAt });
-      if (!popups || last?.key !== key || dataUpdatedAt - last.at > GAP) return;
-      const popup = popupFor(last.scores, data, minYards);
-      if (popup) showPopup(popup);
-    };
-    if (delay === 0 || shown?.key !== key) return apply();
-    // Not cancelled by the next update: each one is shown in its turn.
-    setTimeout(() => { if (shown?.key === key) apply(); }, delay * 1000);
-  }, [active, data, dataUpdatedAt, isPlaceholderData, key, popups, minYards, delay]);
+    noteArrivals(data, dataUpdatedAt);
+    const next = { key, scores: data, at: dataUpdatedAt };
+    if (shown?.key !== key) return setShown(next); // Another lineup is shown at once, and silently.
+    if (dataUpdatedAt > (waiting.current.at(-1)?.at ?? shown.at)) waiting.current.push(next);
+    release.current();
+  }, [active, data, dataUpdatedAt, isPlaceholderData, key]);
+  useEffect(() => {
+    const t = setInterval(() => release.current(), 500);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => () => setShown(null), []); // Signing out.
 }

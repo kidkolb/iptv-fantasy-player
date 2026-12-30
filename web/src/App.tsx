@@ -2,11 +2,15 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, NavLink, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccounts, useSession } from './api.ts';
 import { FantasyPopups } from './components/FantasyPopups.tsx';
+import { GamePicker } from './components/GamePicker.tsx';
+import { RedZone } from './components/RedZone.tsx';
 import { ErrorNotice, Loading } from './components/ui.tsx';
 import { About } from './pages/About.tsx';
 import { Accounts } from './pages/Accounts.tsx';
 import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
+import { useCurrentAccount, useDesktop } from './games.ts';
+import { Multiview } from './pages/Multiview.tsx';
 import { Live } from './pages/Live.tsx';
 import { SignIn } from './pages/SignIn.tsx';
 import { Manage } from './pages/Manage.tsx';
@@ -19,6 +23,7 @@ export const MenuExtra = createContext<ReactNode>(null);
 
 function Shell() {
   const session = useSession();
+  const desktop = useDesktop();
   if (session.isPending) return <Loading label="Loading…" />;
   if (session.isError) return <ErrorNotice error={session.error} retry={() => void session.refetch()} />;
   if (!session.data.user) return <SignIn registrationOpen={session.data.registrationOpen} />;
@@ -27,6 +32,7 @@ function Shell() {
       <Header />
       <Outlet />
       <FantasyPopups />
+      {desktop && <><RedZone /><GamePicker /></>}
       <ScrollRestoration />
     </>
   );
@@ -37,7 +43,8 @@ function Header() {
   const { accountId } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const current = accountId ?? accounts.find((a) => a.id === localStorage.getItem(LAST))?.id ?? accounts[0]?.id;
+  const current = useCurrentAccount();
+  const desktop = useDesktop();
   const section = pathname.split('/')[3] ?? 'live';
 
   useEffect(() => {
@@ -51,6 +58,7 @@ function Header() {
           <NavLink to={`/a/${current}/live`}>Live TV</NavLink>
           <NavLink to={`/a/${current}/movies`}>Movies</NavLink>
           <NavLink to={`/a/${current}/series`}>Series</NavLink>
+          {desktop && <NavLink to={`/a/${current}/multiview`}>Multiview</NavLink>}
         </nav>
       )}
       <div className="who">
@@ -94,6 +102,7 @@ const router = createBrowserRouter([{
       path: '/a/:accountId', element: <AccountScope />, children: [
         { index: true, element: <Navigate replace to="live" /> },
         { path: 'live', element: <Live /> },
+        { path: 'multiview', element: <Multiview /> },
         { path: 'live/manage', element: <Manage key="live" kind="live" /> },
         { path: 'movies/manage', element: <Manage key="movies" kind="movies" /> },
         { path: 'series/manage', element: <Manage key="series" kind="series" /> },

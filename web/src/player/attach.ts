@@ -1,5 +1,7 @@
 import type { Source } from '../../../shared/types.ts';
 import { errorFrom } from '../api.ts';
+import { follow, unfollow } from './behind.ts';
+import { secondsAhead } from './cushion.ts';
 
 export interface Failure { code: string; message: string }
 
@@ -30,7 +32,7 @@ async function diagnose(url: string): Promise<Failure> {
 }
 
 /** Connects a source to the video element. Returns a function that disconnects it. */
-export async function attach(video: HTMLVideoElement, source: Source, startAt: number, onFail: (f: Failure) => void): Promise<() => void> {
+export async function attach(video: HTMLVideoElement, source: Source, startAt: number, onFail: (f: Failure) => void, live = false): Promise<() => void> {
   let done = false;
   const fail = (f: Failure | Promise<Failure>) => {
     if (done) return;
@@ -38,6 +40,7 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
     void Promise.resolve(f).then(onFail);
   };
   const reset = () => {
+    unfollow(video);
     video.removeAttribute('src');
     video.load();
   };
@@ -52,6 +55,8 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
         // Load further ahead than the default 30 seconds when the stream offers it.
         maxBufferLength: 60,
         maxBufferSize: 120 * 1000 * 1000,
+        // No more detail than a small picture can show, which saves a lot with several at once.
+        capLevelToPlayerSize: 'small' in video.dataset,
         // The first request is retried by usePlayer, which can also switch source.
         manifestLoadPolicy: { default: once },
       });
@@ -68,6 +73,7 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
       });
       hls.loadSource(source.url);
       hls.attachMedia(video);
+      if (live) follow(video, () => hls.latency);
       return () => { done = true; hls.destroy(); reset(); };
     }
     if (!video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -94,6 +100,7 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
         ? diagnose(source.url).then((f) => f === UNSUPPORTED ? { code: 'network', message: 'The stream was interrupted.' } : f)
         : UNSUPPORTED));
     player.attachMediaElement(video);
+    follow(video, () => secondsAhead(video));
     player.load();
     return () => { done = true; player.destroy(); reset(); };
   }

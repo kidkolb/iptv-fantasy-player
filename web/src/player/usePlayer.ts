@@ -121,7 +121,7 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
         if (signal.aborted) return;
         watch(START_TIMEOUT);
         ownSpeed = 1; // Disconnecting the last source reset the element to normal speed.
-        const stop = await attach(video, playback.sources[source]!, playback.live ? 0 : resumeAt.current.time, fail);
+        const stop = await attach(video, playback.sources[source]!, playback.live ? 0 : resumeAt.current.time, fail, playback.live);
         if (signal.aborted) return stop();
         detach = stop;
         holdFor(cushionFor(stalls, smooth)); // After attaching, which resets the speed.

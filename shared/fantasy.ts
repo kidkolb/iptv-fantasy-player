@@ -16,6 +16,10 @@ export interface FantasySettings {
   lineups: boolean;
   /** Of the background of the scoreboard and lineups, in percent. */
   opacity: number;
+  /** Where the scoreboard sits at the top of the video, in the Windows app. */
+  place: 'left' | 'middle' | 'right';
+  /** Says when one of the user's players is close to scoring, in the Windows app. */
+  redZone: boolean;
   /** Without a linked league: whether the user is the away team. */
   away: boolean;
   /** A linked ESPN league replaces the lineups entered by hand. */
@@ -30,7 +34,7 @@ export interface LeagueInfo {
   mine: string | null;
 }
 
-export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, away: false, league: null };
+export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, place: 'right', redZone: true, away: false, league: null };
 
 /** ESPN's default full-PPR values. `allowed` already holds points, worked out from the tiers below. */
 export const WEIGHTS = {
@@ -47,6 +51,10 @@ export interface PlayerScore {
   /** Worked out from `stats`. Differs from `points` when that is ESPN's own figure. */
   calc: number;
   stats: Stats;
+  /** How much of the game is still to come, from 1 to 0. Also 0 without a game. */
+  left: number;
+  /** ESPN's projection for the week, when the league gives one. */
+  projected: number | null;
   /** Such as "Final" or "10:43 - 2nd"; empty when the team has no game this week. */
   game: string;
 }
@@ -73,12 +81,32 @@ export function pairUp<T extends { slot: string }>(home: T[], away: T[]): { slot
   });
 }
 export interface FantasySide { name: string; mine: boolean; total: number; players: ScoredPlayer[] }
+export interface GameTeam { id: string; abbr: string; place: string; name: string; score: number }
+export interface Game {
+  id: string;
+  state: 'pre' | 'in' | 'post';
+  /** Such as "10:43 - 2nd". */
+  label: string;
+  start: number;
+  /** Away first, as games are written. */
+  teams: [GameTeam, GameTeam];
+  networks: string[];
+  /** The team with the ball inside the other's 20, and where. */
+  redZone: { teamId: string; text: string } | null;
+  /** The latest play, to line the scores up with the stream. */
+  play: { id: string; text: string } | null;
+}
+export const gameName = (g: Game) => `${g.teams[0].abbr} @ ${g.teams[1].abbr}`;
+
 export interface FantasyScores {
   /** Null when there is nothing to show: no lineups yet, or no matchup this week. */
   home: FantasySide | null;
   away: FantasySide | null;
   /** Something the user should know, such as an expired ESPN sign-in. */
   note: string | null;
+  /** The home side's chance to win the matchup, from 0 to 1. */
+  odds: number | null;
+  games: Game[];
   /** Seconds until it is worth asking again. */
   refresh: number;
 }
@@ -87,6 +115,26 @@ export const round = (n: number) => Math.round(n * 100) / 100;
 
 export const pointsFor = (stats: Stats, weights: Record<Stat, number> = WEIGHTS) =>
   round((Object.keys(stats) as Stat[]).reduce((sum, k) => sum + stats[k]! * weights[k], 0));
+
+// A usual full-PPR week for a starter at each position, and how far weeks stray from it.
+const USUAL: Record<string, [mean: number, spread: number]> = { QB: [18, 7.5], RB: [13, 7.5], WR: [13, 8], TE: [10, 6.5], K: [8, 4.5], 'D/ST': [7, 6] };
+
+/** Chance that the home side wins, from the score so far and what is left to play. An estimate, not ESPN's. */
+export function winOdds(home: Pick<FantasySide, 'total' | 'players'>, away: Pick<FantasySide, 'total' | 'players'>): number {
+  let lead = home.total - away.total;
+  let variance = 0;
+  for (const [side, sign] of [[home, 1], [away, -1]] as const) {
+    for (const p of side.players) {
+      const [mean, spread] = USUAL[p.pos] ?? USUAL.WR!;
+      lead += sign * (p.projected ?? mean) * p.left;
+      variance += spread ** 2 * p.left;
+    }
+  }
+  if (variance === 0) return lead > 0 ? 1 : lead < 0 ? 0 : 0.5;
+  // The normal distribution, by the usual logistic approximation. Never certain while someone plays.
+  const chance = 1 / (1 + Math.exp(-1.702 * lead / Math.sqrt(variance)));
+  return Math.min(0.99, Math.max(0.01, chance));
+}
 
 const tier = (n: number, tiers: [number, number][], rest: number) => tiers.find(([max]) => n <= max)?.[1] ?? rest;
 export const allowedPoints = (points: number, yards: number) =>
@@ -110,4 +158,27 @@ export function change(before: PlayerScore, after: PlayerScore, minYards: number
     ...YARDS.filter(([k]) => gained(k) >= minYards).map(([k, label]) => `${gained(k)} ${label} yards`),
   ];
   return parts.length ? { text: parts.join(', '), points: round(after.calc - before.calc) } : null;
+}
+
+const SOON = 30 * 60_000;
+export const isOn = (g: Game | undefined): g is Game => g !== undefined && (g.state === 'in' || (g.state === 'pre' && g.start - Date.now() < SOON));
+export const gameOf = (games: Game[] | undefined, teamId: string) => games?.find((g) => g.teams.some((t) => t.id === teamId));
+
+export interface Involved { mine: ScoredPlayer[]; theirs: ScoredPlayer[] }
+export function playersIn(scores: Pick<FantasyScores, 'home' | 'away'>, game: Game): Involved {
+  const of = (mine: boolean) => [scores.home, scores.away].filter((s) => s?.mine === mine)
+    .flatMap((s) => s!.players.filter((p) => game.teams.some((t) => t.id === p.teamId)));
+  return { mine: of(true), theirs: of(false) };
+}
+
+/** The games to show together: those with the most players of both teams. Games already picked stay until they end. */
+export function pickGames(scores: Pick<FantasyScores, 'home' | 'away' | 'games'>, count: number, current: string[] = []): Game[] {
+  const on = scores.games.filter(isOn);
+  const weight = (g: Game) => {
+    const { mine, theirs } = playersIn(scores, g);
+    return (g.state === 'in' ? 100 : 0) + mine.length + theirs.length + (mine.length > theirs.length ? 0.5 : 0);
+  };
+  const kept = current.flatMap((id) => on.find((g) => g.id === id) ?? []);
+  const rest = on.filter((g) => !kept.includes(g)).sort((a, b) => weight(b) - weight(a) || a.start - b.start);
+  return [...kept, ...rest].slice(0, count);
 }

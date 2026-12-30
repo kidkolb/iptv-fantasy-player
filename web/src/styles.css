@@ -297,6 +297,47 @@ img.logo { object-fit: contain; }
 .player-overlay button:hover { background: #2f4d54; }
 .player-overlay .spinner { border-color: #ffffff40; border-top-color: var(--accent-fill); }
 
+.scoreboard.left, .scoreboard.right { width: min(28rem, 92%); translate: none; }
+.scoreboard.left { left: 0; border-left-width: 0; border-radius: 0 0 var(--radius) 0; }
+.scoreboard.right { left: auto; right: 0; border-right-width: 0; border-radius: 0 0 0 var(--radius); }
+.side small { flex: none; margin-inline: auto 0; color: #d3e0df; font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.side:last-child small { margin-inline: 0 auto; }
+.side-lineups button { display: block; max-width: 100%; min-height: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: inherit; font: inherit; color: inherit; background: none; border: 0; border-radius: 2px; text-decoration: underline; text-decoration-color: var(--accent-fill); text-underline-offset: 3px; pointer-events: auto; }
+.side-lineups button:hover { color: var(--accent-fill); background: none; }
+.side-lineups .away button { width: 100%; }
+
+/* Going to a game */
+.red-zone { position: fixed; z-index: 11; left: 1rem; bottom: 5.25rem; display: grid; gap: 0.5rem; width: min(20rem, calc(100vw - 2rem)); }
+.red-zone-card, .sync-scores { display: grid; gap: 0.375rem; padding: 0.875rem 1rem; color: #e9f0ee; background: #0f1d22; border: 1px solid #4d6b72; border-radius: var(--radius); }
+.red-zone-card { border-color: #ff6b57; animation: pop 0.3s ease-out; }
+.red-zone-card .muted { color: #b9cbcb; }
+.red-zone-card > div, .sync-scores > div { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.25rem; }
+.red-zone-card button:not(.primary), .sync-scores button:not(.primary) { color: #fff; background: #21393f; border-color: #4d6b72; }
+.sync-scores { position: absolute; z-index: 3; left: 50%; bottom: 5rem; translate: -50% 0; width: min(28rem, calc(100% - 2rem)); }
+.game-picker { width: min(32rem, calc(100vw - 2rem)); max-height: 80dvh; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); animation: pop 0.2s 0.25s ease-out backwards; }
+.game-picker::backdrop { background: rgb(0 0 0 / 0.55); }
+.game-picker > div { display: grid; gap: 0.875rem; padding: 1.25rem; }
+
+.multiview { display: grid; grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - var(--header)); background: #000; color: #e9f0ee; }
+.multi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem; }
+.multi-bar p { flex: 1; color: #b9cbcb; }
+.multi-bar button, .tile button { color: #fff; background: #0f1d22cc; border-color: #4d6b72; }
+.multi-bar button:hover, .tile button:hover { background: #21393f; }
+.tiles { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 3px; min-height: 0; }
+.tiles.of-1 { grid-template-columns: 1fr; }
+.tile { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #05090b; }
+.tile video { width: 100%; height: 100%; object-fit: contain; }
+.tile::after { content: ''; position: absolute; inset: 0; border: 3px solid transparent; pointer-events: none; }
+.tile.loud::after { border-color: var(--accent-fill); }
+.tile.close::after { border-color: #ff6b57; }
+.tile-info { position: absolute; left: 0.5rem; bottom: 0.5rem; max-width: calc(100% - 1rem); padding: 0.375rem 0.625rem; font-size: 0.875rem; background: rgb(15 29 34 / 0.85); border-radius: 6px; pointer-events: none; }
+.tile-info strong { font-variant-numeric: tabular-nums; }
+.tile-info b { color: #ff9c8c; }
+.tile-info .mine { color: #ffd166; }
+.tile-buttons { position: absolute; z-index: 2; top: 0.5rem; left: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.375rem; opacity: 0; transition: opacity 0.2s; }
+.tile:hover .tile-buttons, .tile-buttons:focus-within { opacity: 1; }
+.tile-buttons button { min-height: 2.25rem; padding-inline: 0.625rem; font-size: 0.875rem; }
+
 label.smooth { padding: 0.75rem 1.25rem 0; justify-content: start; color: var(--muted); font-size: 0.9375rem; }
 .title label.smooth { padding: 0; }
 
@@ -410,6 +451,7 @@ dt { color: var(--muted); }
 }
 .galaxy body { background: none; }
 /* Content scrolls beneath these. */
+.galaxy .game-picker { background: #111630; }
 .galaxy .context-menu, .galaxy .toast { background: #1a2146; }
 .galaxy .top, .galaxy .channels .search, .galaxy .manage-tools { background: #0d1228; }
 .galaxy .main-nav { background-color: #0d1228; }

@@ -73,6 +73,8 @@ const fantasyBody = {
     lineups: { type: 'boolean' },
     opacity: { type: 'integer', minimum: 0, maximum: 100 },
     away: { type: 'boolean' },
+    place: { type: 'string', enum: ['left', 'middle', 'right'] },
+    redZone: { type: 'boolean' },
     league: {
       type: ['object', 'null'],
       required: ['leagueId', 'teamId', 'name'],
@@ -326,7 +328,18 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     app.get('/api/update', async (req) => { requireUser(req); return update.status(); });
     app.post('/api/update', async (req) => { requireUser(req); await update.start(); return { ok: true }; });
   }
-  registerFantasy(app, new Fantasy(fantasyStore(db), opener(http), opts.nflUrl, opts.leagues));
+  // The desktop app looks more often: it warns when a player gets close to scoring.
+  const fantasy = new Fantasy(fantasyStore(db), opener(http), opts.nflUrl, opts.leagues, opts.desktop ? 8_000 : undefined);
+  registerFantasy(app, fantasy);
+  if (opts.desktop) {
+    app.get<P<{ game: string }>>('/api/accounts/:id/games/:game', { schema: { params: params({ game: ID }) } }, async (req) => {
+      const { userId, account } = open(req);
+      const games = await fantasy.games();
+      const game = games.find((g) => g.id === req.params.game);
+      if (!game) throw notFound('This game');
+      return catalog.channelsFor(userId, account, game, games);
+    });
+  }
   registerMedia(app, http, links, accounts);
 
   // ---- Web app ----

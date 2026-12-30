@@ -1,6 +1,6 @@
 import {
-  allowedPoints, assignSlots, DEFAULT_SETTINGS, pointsFor, round, WEIGHTS,
-  type FantasyPlayer, type FantasyScores, type FantasySettings, type FantasySide, type LeagueInfo, type PlayerScore, type Stat, type Stats,
+  allowedPoints, assignSlots, DEFAULT_SETTINGS, pointsFor, round, WEIGHTS, winOdds,
+  type Game, type GameTeam, type FantasyPlayer, type FantasyScores, type FantasySettings, type FantasySide, type LeagueInfo, type PlayerScore, type Stat, type Stats,
 } from '../shared/fantasy.ts';
 import { AppError } from './errors.ts';
 import { leagueInfo, leaguePath, LEAGUES, leagueWeights, matchup, type LeagueAccess, type LeagueSide } from './league.ts';
@@ -10,7 +10,7 @@ import { leagueInfo, leaguePath, LEAGUES, leagueWeights, matchup, type LeagueAcc
 export const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 
 const SECOND = 1000;
-const LIVE = 4 * SECOND; // As often as ESPN refreshes the feed.;
+const LIVE = 4 * SECOND; // As often as ESPN refreshes the feed.
 const FINISHED = 10 * 60 * SECOND;
 const ROSTERS = 12 * 60 * 60 * SECOND;
 const POSITIONS: Record<string, string> = { QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE', PK: 'K', K: 'K' };
@@ -30,10 +30,12 @@ export class Fantasy {
   #store: SettingsStore;
   #open: Open;
   #base: string;
+  #boardAge: number;
   #leagues: LeagueAccess;
   #cache = new Map<string, { at: number; value?: Json; pending?: Promise<Json>; failed?: boolean }>();
 
-  constructor(store: SettingsStore, open: Open, base = ESPN, leagues?: LeagueAccess) {
+  constructor(store: SettingsStore, open: Open, base = ESPN, leagues?: LeagueAccess, boardAge = 20 * SECOND) {
+    this.#boardAge = boardAge;
     this.#leagues = leagues ?? { get: (path) => open(LEAGUES + path) };
     this.#store = store;
     this.#open = open;
@@ -75,7 +77,7 @@ export class Fantasy {
 
   async scores(userId: number): Promise<FantasyScores> {
     const settings = this.settings(userId);
-    const nothing: FantasyScores = { home: null, away: null, note: null, refresh: 300 };
+    const nothing: FantasyScores = { home: null, away: null, note: null, odds: null, games: [], refresh: 300 };
     if (!settings.league && !settings.mine.length && !settings.theirs.length) return nothing;
 
     const { board, season, week } = await this.#week();
@@ -93,51 +95,58 @@ export class Fantasy {
       weights = leagueWeights(league);
     } else {
       const manual = (name: string, mine: boolean, players: FantasyPlayer[]): LeagueSide =>
-        ({ name, mine, total: 0, players: assignSlots(players).map((p) => ({ ...p, official: null })) });
+        ({ name, mine, total: 0, players: assignSlots(players).map((p) => ({ ...p, official: null, projected: null })) });
       const you = manual('You', true, settings.mine);
       const them = manual('Opponent', false, settings.theirs);
       sides = settings.away ? { home: them, away: you } : { home: you, away: them };
     }
     const lineup = [...sides.home.players, ...sides.away.players];
 
-    const games = list(board?.events).map((e) => {
+    const events = list(board?.events).map((e) => {
       const c = e?.competitions?.[0];
-      const type = (c?.status ?? e?.status)?.type;
+      const status = c?.status ?? e?.status;
+      const type = status?.type;
       return {
-        id: String(e?.id), state: String(type?.state), label: String(type?.shortDetail ?? ''), start: Date.parse(e?.date),
+        id: String(e?.id), state: String(type?.state), label: String(type?.shortDetail ?? ''), start: Date.parse(e?.date), left: timeLeft(status),
         teams: new Map<string, string>(list(c?.competitors).map((t) => [String(t?.team?.id ?? t?.id), String(t?.team?.abbreviation ?? '')])),
       };
     }).filter((g) => /^\d+$/.test(g.id));
 
     const scored = new Map<string, Omit<PlayerScore, 'points'> & { team: string; final: boolean }>();
-    await Promise.all(games.map(async (g) => {
+    await Promise.all(events.map(async (g) => {
       const here = lineup.filter((p) => g.teams.has(p.teamId));
       if (!here.length) return;
       const summary = g.state === 'pre' ? null : await this.#get(`/summary?event=${g.id}`, g.state === 'in' ? LIVE : FINISHED);
       for (const p of here) {
         const stats = summary ? statsFor(p, summary) : {};
-        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
+        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, left: g.left, projected: null, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
       }
     }));
     const finish = (side: LeagueSide): FantasySide => {
-      const players = side.players.map(({ official, ...p }) => {
-        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, game: '', team: p.team, final: false };
+      const players = side.players.map(({ official, projected, ...p }) => {
+        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, left: 0, game: '', team: p.team, final: false };
         // During a game the live stats are fresher; afterwards ESPN's figure includes bonuses and corrections.
-        return { ...p, ...s, points: final && official !== null ? official : s.calc };
+        return { ...p, ...s, projected, points: final && official !== null ? official : s.calc };
       });
       return { name: side.name, mine: side.mine, players, total: round(settings.league ? side.total : players.reduce((n, p) => n + p.points, 0)) };
     };
 
-    const relevant = games.filter((g) => lineup.some((p) => g.teams.has(p.teamId)));
+    const relevant = events.filter((g) => lineup.some((p) => g.teams.has(p.teamId)));
     const soon = relevant.some((g) => g.state === 'pre' && g.start - Date.now() < 15 * 60 * SECOND);
+    const [home, away] = [finish(sides.home), finish(sides.away)];
     return {
-      home: finish(sides.home), away: finish(sides.away), note,
+      home, away, note, odds: winOdds(home, away), games: gamesOf(board),
       refresh: relevant.some((g) => g.state === 'in') ? 5 : soon ? 30 : 300,
     };
   }
 
+  /** This week's games. */
+  async games(): Promise<Game[]> {
+    return gamesOf((await this.#week()).board);
+  }
+
   async #week(): Promise<{ board: Json; season: number; week: number | null }> {
-    const board = await this.#get('/scoreboard', 20 * SECOND);
+    const board = await this.#get('/scoreboard', this.#boardAge);
     const REGULAR = 2;
     return {
       board,
@@ -211,6 +220,39 @@ export class Fantasy {
       throw new AppError(502, 'scores_unavailable', 'Live NFL stats are not available right now. Try again in a minute.');
     }
   }
+}
+
+/** The part of a game still to come. Overtime counts as a little. */
+function timeLeft(status: Json): number {
+  const state = status?.type?.state;
+  if (state === 'post') return 0;
+  if (state !== 'in') return 1;
+  const period = Number(status?.period) || 1;
+  if (period > 4) return 0.04;
+  return ((4 - period) * 900 + Math.min(900, Math.max(0, Number(status?.clock) || 0))) / 3600;
+}
+
+export function gamesOf(board: Json): Game[] {
+  return list(board?.events).flatMap((e): Game[] => {
+    const c = e?.competitions?.[0];
+    const type = (c?.status ?? e?.status)?.type;
+    const team = (side: string): GameTeam | null => {
+      const t = list(c?.competitors).find((x) => x?.homeAway === side);
+      return t?.team ? { id: String(t.team.id), abbr: String(t.team.abbreviation ?? ''), place: String(t.team.location ?? ''), name: String(t.team.name ?? ''), score: num(t.score) } : null;
+    };
+    const [away, home] = [team('away'), team('home')];
+    if (!away || !home || !/^\d+$/.test(String(e?.id))) return [];
+    const state = type?.state === 'in' || type?.state === 'post' ? type.state : 'pre';
+    const s = state === 'in' ? c?.situation : null;
+    // After a score the feed still says red zone, with no down, until the next kick.
+    const close = s?.isRedZone === true && Number(s.down) > 0 && [away.id, home.id].includes(String(s.possession));
+    return [{
+      id: String(e.id), state, label: String(type?.shortDetail ?? ''), start: Date.parse(e.date) || 0, teams: [away, home],
+      networks: list(c?.broadcasts).flatMap((b) => list(b?.names)).map(String),
+      redZone: close ? { teamId: String(s.possession), text: String(s.downDistanceText ?? s.possessionText ?? '') } : null,
+      play: s?.lastPlay?.id && s.lastPlay.text ? { id: String(s.lastPlay.id), text: String(s.lastPlay.text).trim() } : null,
+    }];
+  });
 }
 
 /** Reads one player's (or defense's) numbers from a game summary. */

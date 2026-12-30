@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { assignSlots, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
+import { assignSlots, gameOf, isOn, pairUp, type FantasyPlayer, type FantasySettings, type FantasySide, type Game, type ScoredPlayer, type Stats } from '../../../shared/fantasy.ts';
 import { FANTASY_URL } from '../../../shared/links.ts';
 import { api } from '../api.ts';
 import { LinkLeague } from '../components/LinkLeague.tsx';
 import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Bar } from '../components/Scoreboard.tsx';
+import { clearMatched } from '../player/behind.ts';
+import { useDesktop, useWatchGame } from '../games.ts';
 import { ErrorNotice, Loading, SearchBox } from '../components/ui.tsx';
 import { showPopup, useFantasy, useSaveFantasy, useScores } from '../fantasy.ts';
 
@@ -16,6 +18,7 @@ export function Fantasy() {
   const query = useFantasy();
   const scores = useScores(query.data);
   const save = useSaveFantasy();
+  const desktop = useDesktop();
   if (query.isPending) return <Loading label="Loading your lineup…" />;
   if (query.isError) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
 
@@ -52,7 +55,7 @@ export function Fantasy() {
       ) : <LinkLeague link={(league) => set({ league })} />}
 
       {(!s.league || (home && away)) && (
-        <Matchup sides={sides} home={home} away={away} settings={s} set={set} updatedAt={scores.dataUpdatedAt} live={scores.data?.refresh === LIVE_REFRESH} />
+        <Matchup sides={sides} home={home} away={away} settings={s} set={set} games={desktop ? scores.data?.games : undefined} updatedAt={scores.dataUpdatedAt} live={scores.data?.refresh === LIVE_REFRESH} />
       )}
       {!s.league && (
         <div className="lineups">
@@ -78,14 +81,32 @@ export function Fantasy() {
         </label>
         <div className="board-setting">
           <div className="board-preview" aria-hidden="true">
-            <Bar home={{ ...sides[0], total: home?.total ?? 0 }} away={{ ...sides[1], total: away?.total ?? 0 }} opacity={s.opacity} />
+            <Bar home={{ ...sides[0], total: home?.total ?? 0 }} away={{ ...sides[1], total: away?.total ?? 0 }} opacity={s.opacity}
+              {...(desktop && { odds: scores.data?.odds ?? 0.5, place: s.place })} />
           </div>
           <OpacitySlider label="Opacity on screen" />
+          {desktop && (
+            <label>
+              Scoreboard position
+              <select value={s.place} onChange={(e) => set({ place: e.target.value as FantasySettings['place'] })}>
+                <option value="left">Top left corner</option>
+                <option value="middle">Top middle</option>
+                <option value="right">Top right corner</option>
+              </select>
+              <small>The chance to win is this app’s own estimate, from the scores and the playing time left.</small>
+            </label>
+          )}
         </div>
         <label className="check">
           <input type="checkbox" checked={s.popups} onChange={(e) => set({ popups: e.target.checked })} />
           Show scores and big plays, with the football animation for plays worth 5 points or more
         </label>
+        {desktop && (
+          <label className="check">
+            <input type="checkbox" checked={s.redZone} onChange={(e) => set({ redZone: e.target.checked })} />
+            Say when one of my players’ teams gets inside the 20
+          </label>
+        )}
         <div className="pair">
           <label>
             Show gains of at least
@@ -95,10 +116,13 @@ export function Fantasy() {
           </label>
           <label>
             Delay, to avoid spoilers
-            <select value={s.delay} onChange={(e) => set({ delay: Number(e.target.value) })}>
-              {[0, 10, 20, 30, 45, 60, 90, 120].map((n) => <option key={n} value={n}>{n === 0 ? 'None' : `${n} seconds`}</option>)}
+            <select value={s.delay} onChange={(e) => { clearMatched(); set({ delay: Number(e.target.value) }); }}>
+              {[...new Set([0, 10, 20, 30, 45, 60, 90, 120, s.delay])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? 'None' : `${n} seconds`}</option>)}
             </select>
-            <small>Streams run behind live. If scores appear before the play does, raise this.</small>
+            <small>
+              {desktop ? 'Streams run behind live. While a game is on, use “Match scores to video” in the player to set this. Pauses and buffering are added by themselves.'
+                : 'Streams run behind live. If scores appear before the play does, raise this.'}
+            </small>
           </label>
         </div>
         <div className="actions">
@@ -115,9 +139,9 @@ type Change = (c: Partial<FantasySettings>) => void;
 type Row = FantasyPlayer & { slot: string; score?: ScoredPlayer };
 
 /** Both teams side by side, place by place from quarterback to kicker, as in ESPN's app. */
-function Matchup({ sides, home, away, settings, set, updatedAt, live }: {
+function Matchup({ sides, home, away, settings, set, games, updatedAt, live }: {
   sides: Pick<FantasySide, 'name' | 'mine'>[]; home: FantasySide | null; away: FantasySide | null;
-  settings: FantasySettings; set: Change; updatedAt: number; live: boolean;
+  settings: FantasySettings; set: Change; games: Game[] | undefined; updatedAt: number; live: boolean;
 }) {
   const manual = !settings.league;
   const rows = (side: FantasySide | null, mine: boolean): Row[] => (manual
@@ -139,11 +163,11 @@ function Matchup({ sides, home, away, settings, set, updatedAt, live }: {
       <ol>
         {pairUp(rows(home, h.mine), rows(away, a.mine)).map((row, i) => (
           <li key={`${row.slot}${i}`}>
-            <PlayerCell player={row.home} remove={manual ? remove(h.mine) : undefined} />
+            <PlayerCell player={row.home} games={games} remove={manual ? remove(h.mine) : undefined} />
             <b>{row.home && (row.home.score?.points ?? 0).toFixed(1)}</b>
             <span className="slot">{row.slot}</span>
             <b>{row.away && (row.away.score?.points ?? 0).toFixed(1)}</b>
-            <PlayerCell player={row.away} remove={manual ? remove(a.mine) : undefined} />
+            <PlayerCell player={row.away} games={games} remove={manual ? remove(a.mine) : undefined} />
           </li>
         ))}
       </ol>
@@ -154,11 +178,13 @@ function Matchup({ sides, home, away, settings, set, updatedAt, live }: {
   );
 }
 
-function PlayerCell({ player: p, remove }: { player: Row | undefined; remove?: (id: string) => void }) {
+function PlayerCell({ player: p, games, remove }: { player: Row | undefined; games: Game[] | undefined; remove?: (id: string) => void }) {
+  const watch = useWatchGame();
   if (!p) return <div className="muted">Empty</div>;
+  const game = gameOf(games, p.teamId);
   return (
     <div>
-      <p>{p.name} <span className="muted">{[p.score?.team || p.team, p.slot !== p.pos && p.pos].filter(Boolean).join(' ')}</span></p>
+      <p>{isOn(game) ? <button type="button" className="link" title={`Watch ${p.name}’s game`} onClick={() => void watch(game)}>{p.name}</button> : p.name} <span className="muted">{[p.score?.team || p.team, p.slot !== p.pos && p.pos].filter(Boolean).join(' ')}</span></p>
       <p className="muted">{p.score ? p.score.game || 'No game this week' : 'Loading…'}</p>
       {p.score && <p className="muted">{describe(p.score.stats)}</p>}
       {remove && <button type="button" className="link" aria-label={`Remove ${p.name}`} onClick={() => remove(p.id)}>Remove</button>}
