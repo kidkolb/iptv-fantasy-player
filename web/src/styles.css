@@ -407,6 +407,7 @@ dt { color: var(--muted); }
 }
 .galaxy body { background: none; }
 /* Content scrolls beneath these. */
+.galaxy .context-menu, .galaxy .toast { background: #1a2146; }
 .galaxy .top, .galaxy .channels .search, .galaxy .manage-tools { background: #0d1228; }
 .galaxy .main-nav { background-color: #0d1228; }
 .galaxy .top { box-shadow: 0 1px 24px rgb(110 120 255 / 0.14); }
