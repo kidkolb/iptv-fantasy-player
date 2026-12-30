@@ -11,6 +11,11 @@ function Wait-For([string]$what, [scriptblock]$test) {
     try { $r = & $test; if ($r) { Write-Host "ok: $what"; return $r } } catch {}
     Start-Sleep -Milliseconds 500
   }
+  Write-Host "Running:"
+  Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'IPTV*' } | ForEach-Object { Write-Host "  $($_.ProcessId) from $($_.ParentProcessId): $($_.CommandLine)" }
+  Get-Process 'IPTV*' -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { Write-Host "  window of $($_.Id): $($_.MainWindowTitle)" }
+  try { (Invoke-RestMethod http://127.0.0.1:9333/json) | ForEach-Object { Write-Host "  page: $($_.type) $($_.url)" } } catch { Write-Host "  no debug port: $_" }
+  Get-ChildItem $app, $data -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName) $($_.LastWriteTime)" }
   throw "Timed out: $what"
 }
 
@@ -59,6 +64,7 @@ if ($newer) {
     Wait-For 'update installed' { (Get-Item "$app\IPTV Player.exe").VersionInfo.ProductVersion -like '99.0.0*' } | Out-Null
     Wait-For 'new version opens by itself' { Get-Process 'IPTV Player' | Where-Object { $_.MainWindowTitle -eq 'IPTV Player' } } | Out-Null
     Close-App
+    Wait-For 'installer finished' { -not (Get-Process 'IPTV-Player-Setup*' -ErrorAction SilentlyContinue) } | Out-Null
     Start-Process "$app\IPTV Player.exe" '--remote-debugging-port=9333'
     Wait-For 'account kept after the update' { (Invoke-RestMethod http://127.0.0.1:9333/json) | Where-Object { $_.type -eq 'page' -and $_.url -like '*/a/*/live' } } | Out-Null
     Close-App

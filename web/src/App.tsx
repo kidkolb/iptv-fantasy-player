@@ -7,6 +7,7 @@ import { RedZone } from './components/RedZone.tsx';
 import { ErrorNotice, Loading } from './components/ui.tsx';
 import { About } from './pages/About.tsx';
 import { Accounts } from './pages/Accounts.tsx';
+import { Chess } from './pages/Chess.tsx';
 import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
 import { useCurrentAccount, useDesktop } from './games.ts';
@@ -68,6 +69,7 @@ function Header() {
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
+        {desktop && <NavLink to="/chess">Chess</NavLink>}
         <NavLink to="/fantasy">Fantasy</NavLink>
         <NavLink to="/accounts">Accounts</NavLink>
       </div>
@@ -97,6 +99,7 @@ const router = createBrowserRouter([{
     { path: '/', element: <Home /> },
     { path: '/accounts', element: <Accounts /> },
     { path: '/about', element: <About /> },
+    { path: '/chess', element: <Chess /> },
     { path: '/fantasy', element: <Fantasy /> },
     {
       path: '/a/:accountId', element: <AccountScope />, children: [

@@ -27,7 +27,8 @@ async function loadSecret(): Promise<string> {
     try {
       const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(readFileSync(file));
       return shouldReEncrypt ? await save(result) : result;
-    } catch {
+    } catch (err) {
+      if (quitting) throw err; // Closed while starting, which says nothing about the key.
       // The profile was moved or reset. Saved logins cannot be recovered; the app asks for them again.
       renameSync(file, `${file}.unreadable`);
     }

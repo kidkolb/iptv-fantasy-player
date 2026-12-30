@@ -271,6 +271,12 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Sources:** `site.api.espn.com` (live stats) and `lm-api-reads.fantasy.espn.com` (leagues), which ESPN's own pages use. ESPN does not document or guarantee them. If they change, only this feature is affected.
 
+### Chess
+
+**Chess**, beside Fantasy in the Windows app, is a game against the computer at 23 strengths, from 100 to 2000 Elo. Drag pieces or click twice, take moves back, and play either color. A game stays where it was when you go to watch something. The rules and the computer player are in `web/src/chess`, written for this app, and run on the PC without a connection.
+
+The levels are approximate. In matches against Stockfish 16 set to a known rating, those from 1250 up came within about 60 points of their number. The lower ones are spaced by playing them against each other, as Stockfish's ratings start at 1320.
+
 ## Provider behaviour assumed
 
 There is no official specification for this API. The player uses only these widely supported actions of `player_api.php`: login (no action), `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`, `get_vod_info`, `get_series_categories`, `get_series`, `get_series_info`, `get_short_epg` and `get_simple_data_table`. It also assumes:
