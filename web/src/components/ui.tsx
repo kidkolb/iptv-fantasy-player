@@ -98,6 +98,12 @@ export function NoMatches({ favorites, searching, what }: { favorites: boolean; 
     : <Empty title={`No matching ${what}`}><p>Try another word or category.</p></Empty>;
 }
 
+/** The part of the page that scrolls, if it is not the whole page. A margin only counts from there. */
+export function scroller(e: HTMLElement) {
+  const list = e.closest('.channels');
+  return list && getComputedStyle(list).overflowY === 'auto' ? list : null;
+}
+
 /** Loads the next page when scrolled near, and stays usable as a plain button. */
 export function MoreButton({ busy, onMore }: { busy: boolean; onMore: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -105,7 +111,7 @@ export function MoreButton({ busy, onMore }: { busy: boolean; onMore: () => void
   latest.current = onMore;
   useEffect(() => {
     if (busy) return;
-    const seen = new IntersectionObserver((e) => e[0]?.isIntersecting && latest.current(), { rootMargin: '600px' });
+    const seen = new IntersectionObserver((e) => e[0]?.isIntersecting && latest.current(), { rootMargin: '1200px', root: scroller(ref.current!) });
     seen.observe(ref.current!);
     return () => seen.disconnect();
   }, [busy]);

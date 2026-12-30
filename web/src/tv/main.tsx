@@ -8,12 +8,14 @@ import { FANTASY_URL } from '../../../shared/links.ts';
 import { App, MenuExtra } from '../App.tsx';
 import { queryClient, useLocal } from '../api.ts';
 import { Galaxy } from '../components/Galaxy.tsx';
+import { expectVisitors } from '../visitors.ts';
 import { startRemote } from './focus.ts';
-import { localBackend } from './local.ts';
+import { startBackend } from './backend.ts';
 import { Update } from './Update.tsx';
 
-useLocal(localBackend());
+useLocal(startBackend());
 startRemote();
+expectVisitors();
 
 // There is no other browser window on a TV: ESPN opens over the app, and nothing else may leave it.
 window.open = (url) => { if (String(url) === FANTASY_URL) window.Tv.espn(); return null; };

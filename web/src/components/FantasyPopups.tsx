@@ -9,9 +9,9 @@ import { isBig, onPopup, useWatchScores, type Popup } from '../fantasy.ts';
 const SHOWN = 8_000;
 const sceneOf = (p: Popup): Scene | null => (!isBig(p) ? null : /touchdown/i.test(p.items[0]!.text) ? 'touchdown' : 'big');
 
-// The 3D films, for the Windows app. Their code is only fetched when they are wanted.
-const films = TV ? null : () => import('../films/index.ts');
-const useFilms = () => useDesktop() && films !== null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The 3D films, for the installed apps. The TV app plays them as clips. Only fetched when they are wanted.
+const films = () => import('../films/index.ts');
+export const useFilms = () => (useDesktop() || TV) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The full-screen element, which is the only place anything shows while there is one. */
 export function useScreen() {
@@ -33,7 +33,7 @@ export function FantasyPopups() {
   const filmed = useFilms();
   useEffect(() => {
     if (!filmed) return;
-    const t = setTimeout(() => void films?.().catch(() => {}), 6_000); // So the first one starts at once.
+    const t = setTimeout(() => void films().catch(() => {}), 6_000); // So the first one starts at once.
     return () => clearTimeout(t);
   }, [filmed]);
 
@@ -102,7 +102,7 @@ const WORDS: Record<Scene, string> = { touchdown: 'Touchdown!', big: 'Big play!'
 
 /** One of the 3D films, over the whole window for a touchdown and over the video for the rest. */
 function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRight: boolean; mine: boolean; started: (hit: number) => void; failed: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const [film, setFilm] = useState<{ length: number; full?: boolean } | null>(null);
   const tell = useRef({ started, failed });
   tell.current = { started, failed };
@@ -111,7 +111,7 @@ function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRig
     let stop = () => {};
     const giveUp = () => { if (over) return; over = true; tell.current.failed(); };
     const patience = setTimeout(giveUp, 4_000);
-    films!().then((m) => (over ? null : m.show(canvas.current!, play, { toRight, mine }))).then((showing) => {
+    films().then((m) => (over ? null : m.show(box.current!, play, { toRight, mine }))).then((showing) => {
       clearTimeout(patience);
       if (!showing) return;
       if (over) return showing.stop();
@@ -121,7 +121,7 @@ function FilmStage({ play, toRight, mine, started, failed }: { play: Play; toRig
     }).catch((err) => { clearTimeout(patience); console.warn('No 3D animation:', err); giveUp(); });
     return () => { over = true; clearTimeout(patience); stop(); };
   }, [play, toRight, mine]);
-  return <canvas ref={canvas} className={`play-stage film ${film ? 'on' : ''} ${film?.full ? 'full' : ''}`} style={{ '--length': `${film?.length ?? 0}s` } as CSSProperties} aria-hidden="true" />;
+  return <div ref={box} className={`play-stage film ${film ? 'on' : ''} ${film?.full ? 'full' : ''}`} style={{ '--length': `${film?.length ?? 0}s` } as CSSProperties} aria-hidden="true" />;
 }
 
 /** The words, one letter after another. Screen readers get the word once. */

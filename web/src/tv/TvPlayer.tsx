@@ -100,7 +100,9 @@ function usePlayback(path: string, smooth: boolean) {
         if (live) return fail({ code: 'network', message: 'The channel stopped sending video.' });
         resume.current.at = 0;
       }
-      setInfo({ live, playing: e.playing, position: e.position, duration: e.duration });
+      // On a live channel nothing on screen follows the position, so the page need not be drawn twice a second.
+      const next = { live, playing: e.playing, position: live ? 0 : e.position, duration: live ? 0 : e.duration };
+      setInfo((i) => (i.live === next.live && i.playing === next.playing && i.position === next.position && i.duration === next.duration ? i : next));
       if (e.state === 'buffering') {
         if (since) setState((s) => (s.phase === 'ready' ? { phase: 'buffering' } : s));
         return;
@@ -188,6 +190,7 @@ export function Player({ path, title, onClose }: { path: string; title: string; 
     const next = rows[rows.findIndex((r) => r.hasAttribute('aria-current')) + by];
     if (!next) return;
     remember(next.getAttribute('href')!);
+    next.scrollIntoView({ block: 'center' }); // So that the list loads further ahead.
     next.click();
   };
   const seek = (by: number) => {

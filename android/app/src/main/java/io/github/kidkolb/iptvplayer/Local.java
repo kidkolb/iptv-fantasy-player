@@ -1,6 +1,8 @@
 package io.github.kidkolb.iptvplayer;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
@@ -32,16 +34,18 @@ import java.util.Map;
 final class Local {
     private static final String LEAGUES = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl";
     private static final int MAX_IMAGE = 5 << 20;
+    private static final int MAX_WIDE = 480; // Wider than any artwork is shown.
     private static final long MAX_CACHE = 60 << 20;
-    private static final String POLICY = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    private static final String POLICY = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     private final Context context;
     private final File images;
 
     Local(Context context) {
         this.context = context;
-        images = new File(context.getCacheDir(), "images");
+        images = new File(context.getCacheDir(), "art");
         images.mkdirs();
+        new Thread(this::forgetOld).start();
     }
 
     WebResourceResponse answer(WebResourceRequest request) {
@@ -61,6 +65,15 @@ final class Local {
         } catch (IOException | RuntimeException e) {
             return plain(502, "network");
         }
+    }
+
+    /** Versions before 1.8 kept artwork at its full size. */
+    private void forgetOld() {
+        File old = new File(context.getCacheDir(), "images");
+        File[] files = old.listFiles();
+        if (files == null) return;
+        for (File f : files) f.delete();
+        old.delete();
     }
 
     private static WebResourceResponse respond(String type, int status, String note, InputStream body) {
@@ -83,7 +96,8 @@ final class Local {
         String name = file ? path : "/tv.html";
         String type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css"
                 : name.endsWith(".html") ? "text/html" : name.endsWith(".woff2") ? "font/woff2"
-                : name.endsWith(".svg") ? "image/svg+xml" : "text/plain";
+                : name.endsWith(".svg") ? "image/svg+xml" : name.endsWith(".webp") ? "image/webp"
+                : name.endsWith(".webm") ? "video/webm" : "text/plain";
         try {
             return respond(type, 200, "ok", context.getAssets().open("web" + name));
         } catch (IOException e) {
@@ -151,11 +165,37 @@ final class Local {
                     if (out.size() > MAX_IMAGE) return plain(404, "ok");
                 }
             }
-            byte[] data = out.toByteArray();
+            byte[] data = smaller(out.toByteArray());
             store(saved, data);
             return respond("image/*", 200, "ok", new ByteArrayInputStream(data));
         } finally {
             c.disconnect();
+        }
+    }
+
+    /**
+     * Posters are often sent far larger than they are shown. Kept that way, a page of them takes hundreds of
+     * megabytes to show, which is what makes scrolling through them slow.
+     */
+    private static byte[] smaller(byte[] data) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        if (o.outWidth <= MAX_WIDE || o.outHeight <= 0) return data; // Small enough, or of a kind only the browser knows.
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = Integer.highestOneBit(o.outWidth / MAX_WIDE);
+        Bitmap large = null, small = null;
+        try {
+            large = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (large == null) return data;
+            small = Bitmap.createScaledBitmap(large, MAX_WIDE, Math.max(1, Math.round((float) large.getHeight() * MAX_WIDE / large.getWidth())), true);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            return small.compress(Bitmap.CompressFormat.WEBP, 82, out) ? out.toByteArray() : data;
+        } catch (OutOfMemoryError tooLarge) {
+            return data;
+        } finally {
+            if (large != null) large.recycle();
+            if (small != null) small.recycle();
         }
     }
 

@@ -1,5 +1,6 @@
 // Now and then something odd happens: a duel among the stars, or Bigfoot and the guide.
-import { duel, DUEL, DUEL_SIZE } from './sky/duel.ts';
+import { DUEL } from './sky/duel.ts';
+import { VISIT } from './sky/tear.ts';
 
 const KEY = 'visitors';
 const sky = () => import('./sky/index.ts');
@@ -12,7 +13,7 @@ export const wait = (random = Math.random()) => (180 + random * 120) * 1000;
 
 /** Something the user is doing, or watching full screen, that must not be disturbed. */
 const busy = () => document.hidden || document.fullscreenElement !== null || matchMedia('(prefers-reduced-motion: reduce)').matches
-  || document.querySelector('.fantasy-popups, .game-picker, .context-menu, dialog[open], .visitor') !== null || (document.activeElement?.matches('input:not([type=checkbox], [type=range]), select, textarea') ?? false);
+  || document.querySelector('.fantasy-popups, .game-picker, .context-menu, .tv-player, .tv-menu, dialog[open], .visitor') !== null || (document.activeElement?.matches('input:not([type=checkbox], [type=range]), select, textarea') ?? false);
 
 /** Something with enough on screen to be worth tearing up. */
 function prey(selectors: string) {
@@ -47,24 +48,21 @@ export async function invite(who: Visitor, anywhere = false): Promise<boolean> {
     if (who === 'duel') {
       const home = document.querySelector('.sky');
       if (!home) return gone(), false;
-      const canvas = document.createElement('canvas'), ratio = Math.min(devicePixelRatio, 2);
-      canvas.className = 'duel';
-      canvas.width = DUEL_SIZE[0] * ratio; canvas.height = DUEL_SIZE[1] * ratio;
-      canvas.style.left = `${20 + Math.random() * 60}%`; canvas.style.top = `${28 + Math.random() * 38}%`;
-      const pen = canvas.getContext('2d')!, draw = duel(Math.random() < 0.5 ? 0 : 1);
-      pen.scale(ratio, ratio);
-      home.append(canvas);
-      leave = run(DUEL, (t) => draw(pen, t), () => { canvas.remove(); gone(); });
+      const act = await (await sky()).spar();
+      Object.assign(act.stage.style, { left: `${20 + Math.random() * 60}%`, top: `${28 + Math.random() * 38}%` });
+      act.stage.className = 'duel';
+      home.append(act.stage);
+      leave = run(DUEL, act.draw, () => { act.stage.remove(); act.close(); gone(); });
       return true;
     }
     const target = prey('.guide, .channels') ?? (anywhere ? prey('main') : null);
     if (!target) return gone(), false;
     const m = await sky(), act = m.visit(target);
-    await act.ready().catch(() => {});
+    try { await act.ready(); } catch (err) { act.close(); throw err; }
     // Whoever wants to use the app gets it back at once.
     const abort = new AbortController(), shoo = (e: Event) => { if (e.type !== 'resize' || e.target === window) leave?.(); }; // Videos have a resize of their own.
-    for (const type of ['pointerdown', 'keydown', 'wheel', 'resize', 'popstate', 'fullscreenchange']) window.addEventListener(type, shoo, { signal: abort.signal, capture: true, passive: true });
-    leave = run(m.VISIT, (t) => { if (!target.isConnected) return false; act.draw(t); }, () => { abort.abort(); act.close(); gone(); });
+    for (const type of ['pointerdown', 'keydown', 'wheel', 'resize', 'popstate', 'fullscreenchange', 'remote']) window.addEventListener(type, shoo, { signal: abort.signal, capture: true, passive: true });
+    leave = run(VISIT, (t) => { if (!target.isConnected) return false; act.draw(t); }, () => { abort.abort(); act.close(); gone(); });
     return true;
   } catch (err) {
     console.warn('No visitor:', err);

@@ -42,7 +42,7 @@ export interface PlayerEvent {
 }
 export interface UpdateEvent { type: 'update'; state: 'downloading' | 'permission' | 'asked' | 'cancelled' | 'key' | 'failed'; percent: number }
 export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'playpause' | 'play' | 'pause' | 'rewind' | 'forward' | 'channelup' | 'channeldown' | 'menu';
-export type TvEvent = PlayerEvent | UpdateEvent | { type: 'key'; key: Key } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
+export type TvEvent = PlayerEvent | UpdateEvent | { type: 'key'; key: Key; repeat?: boolean } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
 
 declare global {
   interface Window { Tv: Native; tvEvent: (e: TvEvent) => void }

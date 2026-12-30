@@ -9,11 +9,15 @@ const tv: Plugin = {
   name: 'tv',
   enforce: 'pre',
   resolveId(id) {
-    if (/\/(films|sky)\/index\.ts$/.test(id)) return '\0no-films'; // Too heavy for a TV, and never asked for.
+    // Drawn in 3D elsewhere. That is too much for a TV, so it plays clips of the same.
+    const drawn = /\/(films|sky)\/index\.ts$/.exec(id)?.[1];
+    if (drawn) return resolve(`web/src/tv/${drawn}.ts`);
+    // Windows only, and never opened here.
+    if (/\/(pages\/(Chess|Multiview)|components\/(RedZone|GamePicker))\.tsx$/.test(id)) return '\0none';
     // Same pages, but video plays in the TV's own player.
     return id.endsWith('/player/Player.tsx') ? resolve('web/src/tv/TvPlayer.tsx') : null;
   },
-  load: (id) => (id === '\0no-films' ? 'export {}' : null),
+  load: (id) => (id === '\0none' ? 'export const Chess = () => null, Multiview = Chess, RedZone = Chess, GamePicker = Chess;' : null),
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: licenses('.', 'tv') });
   },

@@ -10,11 +10,14 @@ let asked: string[] = [];
 let api: (method: string, path: string, body?: unknown) => Promise<any>;
 const realFetch = globalThis.fetch;
 const g = globalThis as any;
+const device = () => ({
+  saved: store, save: (d: string) => { store = d; }, espnFound: async () => '',
+  fetch: async (address: string) => { const r = await fetch(address); return { status: r.status, note: r.headers.get('x-native')!, body: await r.arrayBuffer() }; },
+});
 
 describe('TV backend', () => {
   before(async () => {
     g.location = { origin: 'https://appassets.androidplatform.net' };
-    g.window = { Tv: { load: () => store, save: (d: string) => { store = d; }, espnFound: () => '' } };
     globalThis.fetch = (async (input: string) => {
       const u = new URL(new URL(input, g.location.origin).searchParams.get('u')!);
       asked.push(u.href);
@@ -26,9 +29,9 @@ describe('TV backend', () => {
       return new Response(JSON.stringify(data), { headers: { 'x-native': 'ok' } });
     }) as typeof fetch;
     const { localBackend } = await import('../web/src/tv/local.ts');
-    api = localBackend() as typeof api;
+    api = localBackend(device()) as typeof api;
   });
-  after(() => { globalThis.fetch = realFetch; delete g.window; delete g.location; });
+  after(() => { globalThis.fetch = realFetch; delete g.location; });
 
   const account = { name: 'Home', serverUrl: 'tv.test:8080', username: 'jo', password: 'good', authorised: true };
 
@@ -48,7 +51,7 @@ describe('TV backend', () => {
     await api('POST', `/accounts/${id}/live/hidden`, { target: 'categories', hide: true, ids: ['2'] });
     await api('POST', `/accounts/${id}/live/favorites`, { id: '3', favorite: true });
     const { localBackend } = await import('../web/src/tv/local.ts');
-    api = localBackend() as typeof api;
+    api = localBackend(device()) as typeof api;
     const page = await api('GET', `/accounts/${id}/live`);
     assert.deepEqual([page.total, page.hidden], [2, 1]);
     assert.deepEqual((await api('GET', `/accounts/${id}/live?favorites=true`)).items.map((i: any) => i.id), ['3']);

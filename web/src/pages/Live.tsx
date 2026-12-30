@@ -1,3 +1,4 @@
+import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { gameName } from '../../../shared/fantasy.ts';
@@ -6,7 +7,7 @@ import { api } from '../api.ts';
 import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Guide } from '../components/Guide.tsx';
-import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
+import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, scroller, SearchBox } from '../components/ui.tsx';
 import { useShownScores } from '../fantasy.ts';
 import { channelHref, setPick } from '../games.ts';
 import { Player } from '../player/Player.tsx';
@@ -20,12 +21,9 @@ export function Live() {
   const c = useCatalog(accountId, 'live');
   const menus = useMenus(accountId, 'live', c);
 
-  const hrefFor = (id: string) => {
-    const next = new URLSearchParams(params);
-    next.set('ch', id);
-    next.delete('game');
-    return `?${next}`;
-  };
+  const rest = new URLSearchParams(params);
+  rest.delete('ch');
+  rest.delete('game');
 
   if (c.items.isSuccess && c.total === 0 && c.hidden > 0 && !c.filtered && !channelId) return <main className="page"><AllHidden what="channels" /></main>;
   if (c.items.isSuccess && c.total === 0 && !c.filtered && !channelId) {
@@ -48,23 +46,15 @@ export function Live() {
         <SearchBox label="Search channels" value={c.q} onChange={c.setSearch} />
         <ManageLink hidden={c.hidden} what="channels" />
         {c.items.isPending ? <Loading label="Loading channels…" />
-          : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
+          : c.items.isError && c.pages.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
           : c.total === 0 ? <NoMatches favorites={c.onFavorites} searching={c.q !== ''} what="channels" />
           : (
-            <ul>
-              {c.list.map((ch) => (
-                <li key={ch.id} className="starred-row" onContextMenu={menus.onItem(ch, hrefFor(ch.id))}>
-                  <Link to={hrefFor(ch.id)} className="channel" aria-current={ch.id === channelId ? 'true' : undefined}
-                    replace={TV && channelId !== null}
-                    onClick={() => window.scrollTo({ top: 0 })}>
-                    <span className="number">{ch.number}</span>
-                    <Art src={ch.image} name={ch.name} className="logo" />
-                    <span className="name">{ch.name}</span>
-                  </Link>
-                  <FavoriteButton accountId={accountId} kind="live" item={ch} />
-                </li>
+            <>
+              {c.pages.map((items, i) => (
+                <Channels key={i} accountId={accountId} items={items} rest={String(rest)} onMenu={menus.onItem}
+                  current={items.some((ch) => ch.id === channelId) ? channelId : null} replace={TV && channelId !== null} />
               ))}
-            </ul>
+            </>
           )}
         {c.items.hasNextPage && <MoreButton busy={c.items.isFetchingNextPage} onMore={() => void c.items.fetchNextPage()} />}
         {c.items.isSuccess && <RefreshLink refresh={c.refresh} />}
@@ -76,6 +66,33 @@ export function Live() {
     </main>
   );
 }
+
+/** One page of the list. Left alone while nothing about it changes, and empty while far out of sight, so that a list can get very long. */
+const Channels = memo(function Channels({ accountId, items, rest, current, replace, onMenu }: {
+  accountId: string; items: Item[]; rest: string; current: string | null; replace: boolean; onMenu: (e: MouseEvent, item: Item, href: string) => void;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const [height, setHeight] = useState<number | null>(null); // Only when empty.
+  useEffect(() => {
+    const e = list.current!;
+    const seen = new IntersectionObserver((all) => setHeight(all.at(-1)!.isIntersecting ? null : (h) => h ?? e.offsetHeight), { rootMargin: '1500px', root: scroller(e) });
+    seen.observe(e);
+    return () => seen.disconnect();
+  }, []);
+  return <ul ref={list} style={height === null ? undefined : { height }}>{height === null && items.map((ch) => {
+    const href = `?${rest && `${rest}&`}ch=${encodeURIComponent(ch.id)}`;
+    return (
+      <li key={ch.id} className="starred-row" onContextMenu={(e) => onMenu(e, ch, href)}>
+        <Link to={href} className="channel" aria-current={ch.id === current ? 'true' : undefined} replace={replace} onClick={() => window.scrollTo({ top: 0 })}>
+          <span className="number">{ch.number}</span>
+          <Art src={ch.image} name={ch.name} className="logo" />
+          <span className="name">{ch.name}</span>
+        </Link>
+        <FavoriteButton accountId={accountId} kind="live" item={ch} />
+      </li>
+    );
+  })}</ul>;
+});
 
 function Stage({ accountId, channelId }: { accountId: string; channelId: string }) {
   const navigate = useNavigate();

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { existsSync, readFileSync } from 'node:fs';
 import { shuffled } from '../web/src/films/bag.ts';
 import { FILMS } from '../web/src/films/index.ts';
 import { Stage } from '../web/src/films/stage.ts';
@@ -37,6 +38,14 @@ describe('play films', () => {
       assert.equal(new Set(seen).size, 10);
       assert.notEqual(seen[0], last);
       last = seen[9]!;
+    }
+  });
+
+  it('has an up to date clip of every film for the TV', () => {
+    const media = new URL('../web/src/tv/media/', import.meta.url), clips: Record<string, { file: string; hit: number; length: number; full: boolean }[]> = JSON.parse(readFileSync(new URL('films.json', media), 'utf8'));
+    for (const [play, [, films]] of Object.entries(FILMS)) {
+      assert.deepEqual(clips[play]!.map(({ hit, length, full }) => ({ hit, length, full })), films.map((f) => ({ hit: f.hit, length: f.length, full: !!f.full })), 'run dev/tv-media/render.ts');
+      for (const { file } of clips[play]!) for (const side of ['gold', 'red']) assert.ok(existsSync(new URL(`${file}-${side}.webm`, media)), `${file}-${side}`);
     }
   });
 });

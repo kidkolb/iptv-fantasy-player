@@ -1,13 +1,13 @@
 // Bigfoot wanders in, tears up the guide, notices he is being watched, and tapes it back together.
 import { Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three';
 import { cardRenderer } from '../films/card.ts';
+import { fuse } from '../films/fuse.ts';
 import { box, group, orb, paint, rod, turned } from '../films/props.ts';
-import { fast, keys, mix, rand, slow, smooth, span, spring, surroundings } from '../films/stage.ts';
+import { keys, mix, rand, smooth, span, spring } from '../films/ease.ts';
+import { surroundings } from '../films/stage.ts';
+import { CAUGHT, DONE, EAT, fixAt, FIX, GRAB, hopping, pulled, RIP, tear, THROW, VISIT, walk } from './tear.ts';
 
 const { PI, sin, cos, abs, max, min } = Math;
-export const VISIT = 15;
-/** When he grabs it, tears it, throws it, eats some, is caught, and has tidied up. */
-const GRAB = 3, RIP = 3.7, THROW = 4.9, EAT = 7.2, CAUGHT = 9, FIX = 9.9, DONE = 12.3;
 const UP = new Vector3(0, 1, 0);
 type Side = -1 | 1;
 
@@ -86,49 +86,6 @@ function bigfoot() {
   };
 }
 
-/** A panel cut into torn pieces. The real one stays in its place, unseen, and still works. */
-function shreds(target: HTMLElement, layer: HTMLElement) {
-  const seen = target.getBoundingClientRect(), [top, left, right, bottom] = [max(0, seen.top), max(0, seen.left), min(innerWidth, seen.right), min(innerHeight, seen.bottom)];
-  const w = right - left, h = bottom - top;
-  const copy = (from: HTMLElement): HTMLElement => {
-    // Rows out of sight only need their height. Channel lists can be long.
-    const r = from.getBoundingClientRect(), c = from.cloneNode(false) as HTMLElement;
-    c.removeAttribute('id');
-    if (from !== target && (r.bottom < 0 || r.top > innerHeight)) { if (r.height) c.style.height = `${r.height}px`; c.style.visibility = 'hidden'; return c; }
-    for (const n of from.childNodes) c.append(n instanceof HTMLElement ? copy(n) : n.cloneNode(true));
-    return c;
-  };
-  const whole = copy(target);
-  Object.assign(whole.style, { position: 'absolute', left: `${seen.left - left}px`, top: `${seen.top - top}px`, width: `${seen.width}px`, height: `${seen.height}px`, margin: '0', boxSizing: 'border-box' });
-  const rows = max(2, min(4, Math.round(h / 110))), edge = (n: number) => (x: number) => sin(x * 0.13 + n * 9) * 5 + sin(x * 0.41 + n * 5) * 4 + sin(x * 1.07 + n) * 2.5;
-  /** The outline of a piece: wavy where torn, straight at the panel's own edges. */
-  const outline = (col: number, row: number, inset: number) => {
-    const p: string[] = [], mid = w / 2, y0 = h * row / rows, y1 = h * (row + 1) / rows, x0 = col ? mid : 0, x1 = col ? w : mid;
-    const across = (y: number, n: number, torn: boolean) => (x: number) => y + (torn ? edge(n)(x) : 0), down = (y: number) => edge(3)(y) * 1.6;
-    const topAt = across(y0, row + 10 * col, row > 0), lowAt = across(y1, row + 1 + 10 * col, row < rows - 1);
-    const N = 26, put = (x: number, y: number) => p.push(`${x.toFixed(1)}px ${y.toFixed(1)}px`);
-    const wall = (x: number, y: number) => (x === mid ? mid + down(y) + (col ? inset : -inset) : x);
-    for (let i = 0; i <= N; i++) { const x = mix(x0, x1, i / N); put(i % N ? x : wall(x, y0), topAt(x) + (row ? inset : 0)); }
-    for (let i = 1; i <= N / 2; i++) { const y = mix(y0, y1, i / (N / 2)); put(wall(x1, y), y); }
-    for (let i = N; i >= 0; i--) { const x = mix(x0, x1, i / N); put(i % N ? x : wall(x, y1), lowAt(x) - (row < rows - 1 ? inset : 0)); }
-    for (let i = N / 2 - 1; i > 0; i--) { const y = mix(y0, y1, i / (N / 2)); put(wall(x0, y), y); }
-    return `polygon(${p.join(',')})`;
-  };
-  const pieces = Array.from({ length: rows * 2 }, (_, i) => {
-    const col = i % 2, row = Math.floor(i / 2), all = document.createElement('div'), paper = document.createElement('div'), front = document.createElement('div');
-    const cx = w * (0.25 + col * 0.5), cy = h * (row + 0.5) / rows;
-    all.className = 'shred'; paper.className = 'paper'; front.className = 'front';
-    Object.assign(all.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px`, transformOrigin: `${cx}px ${cy}px` });
-    paper.style.clipPath = outline(col, row, 0); front.style.clipPath = outline(col, row, 3);
-    front.append(i ? whole.cloneNode(true) : whole);
-    all.append(paper, front); layer.append(all);
-    const home = { x: left + cx, y: top + cy };
-    return { col, row, home, start: null as { x: number; y: number; turn: number } | null, set(x: number, y: number, turn: number, size = 1) { all.style.transform = `translate(${x - home.x}px, ${y - home.y}px) rotate(${turn}rad) scale(${size})`; }, torn(on: boolean) { paper.style.visibility = on ? '' : 'hidden'; if (!on) front.style.clipPath = outline(col, row, -1); else front.style.clipPath = outline(col, row, 3); } };
-  });
-  for (const f of layer.querySelectorAll<HTMLElement>('.front > *')) f.scrollTop = target.scrollTop;
-  return { pieces, rows, left, top, w, h };
-}
-
 /** Sets the visit up over a panel. Throws without a graphics card. */
 export function visit(target: HTMLElement) {
   const layer = document.createElement('div'), canvas = document.createElement('canvas');
@@ -136,7 +93,7 @@ export function visit(target: HTMLElement) {
   (document.fullscreenElement ?? document.body).append(layer);
   let renderer: ReturnType<typeof cardRenderer>;
   try { renderer = cardRenderer(canvas); } catch (err) { layer.remove(); throw err; }
-  const sheet = shreds(target, layer), { pieces } = sheet;
+  const sheet = tear(target, layer), { pieces } = sheet;
   layer.append(canvas);
   const before = target.style.opacity;
   target.style.opacity = '0';
@@ -156,23 +113,14 @@ export function visit(target: HTMLElement) {
   const mid = sheet.left + sheet.w / 2, wx = (mid - vw / 2) / scale, from = mid < vw / 2 ? -1 : 1, away = from * (vw / 2 / scale + 2);
   const grabY = max(1.5, min(3, world(mid, sheet.top + sheet.h * 0.42, 1).y));
 
-  const lands = pieces.map((p, i) => ({ x: max(60, min(vw - 60, p.home.x + (p.col ? 1 : -1) * rand(60, 330))), y: vh - rand(24, 70), turn: rand(-2.4, 2.4), up: rand(0.25, 0.55) * vh, late: i * 0.03, dx: rand(-7, 7), dy: rand(-5, 5), tilt: rand(-0.055, 0.055) }));
-  const EATEN = 2, fixAt = (i: number) => FIX + 0.12 + i * 0.21;
-  const { rows } = sheet, tapes = Array.from({ length: rows * 2 - 1 }, (_, i) => {
-    const el = document.createElement('div'), row = i < rows ? (i + 0.5) / rows : (i - rows + 1) / rows;
-    el.className = 'tape'; if (i === 1) el.textContent = 'good as new';
-    Object.assign(el.style, { left: `${sheet.left + sheet.w * (i < rows ? 0.5 : i % 2 ? 0.24 : 0.76)}px`, top: `${sheet.top + sheet.h * row}px` });
-    layer.insertBefore(el, canvas);
-    return { el, at: fixAt(i) + 0.3, turn: rand(-0.35, 0.35) + (i < rows ? 0 : PI / 2) };
-  });
-  let torn: boolean | null = null;
+  const place = fuse(scene);
 
   function draw(t: number) {
     // Where he is, and which way he faces.
     const [x, face] = keys(t, [[0, away, -from * 1.4], [1.9, wx, -from * 1.4], [2.35, wx, 0], [DONE + 0.75, wx, 0], [DONE + 1, wx, from * 1.4], [VISIT - 0.3, away, from * 1.4]], (k) => k) as [number, number];
-    const walking = t < 1.95, leaving = t > DONE + 0.85, stride = walking ? t * 7.2 : t * 19;
+    const { walking, leaving, stride } = walk(t);
     him.all.position.set(x, 0, 0); him.all.rotation.y = face;
-    const jumping = t > THROW + 0.35 && t < EAT - 0.3, hop = jumping ? abs(sin((t - THROW - 0.35) * 5.4)) : 0;
+    const jumping = hopping(t), hop = jumping ? abs(sin((t - THROW - 0.35) * 5.4)) : 0;
     let y = 2 + hop * 0.75, lean = 0.06, roll = 0;
     if (walking) { y = 1.96 + abs(sin(stride)) * 0.1; lean = 0.2; roll = sin(stride) * 0.07; }
     if (leaving) { y = 1.95 + abs(sin(stride)) * 0.18; lean = 0.42; }
@@ -187,7 +135,7 @@ export function visit(target: HTMLElement) {
     }
 
     // Hands, from one job to the next. In his own space, except where they hold a piece.
-    const apart = fast(span(t, RIP, RIP + 0.35)), hold = (s: Side): [number, number, number] => [s * (0.3 + apart * 1.95), grabY + apart * 0.35 + (t > RIP ? 0 : sin(t * 60) * 0.03 * span(t, GRAB, RIP)), 1.05 - apart * 0.35];
+    const apart = pulled(t), hold = (s: Side): [number, number, number] => [s * (0.3 + apart * 1.95), grabY + apart * 0.35 + (t > RIP ? 0 : sin(t * 60) * 0.03 * span(t, GRAB, RIP)), 1.05 - apart * 0.35];
     const rest = (s: Side): [number, number, number] => { const a = walking || leaving ? sin(stride + (s > 0 ? 0 : PI)) : 0; return [s * 1.2, 1.35 + abs(a) * 0.15, (walking || leaving ? -a * 0.85 : 0.15)]; };
     const target = (s: Side): [number, number, number] => {
       if (t < 2.3) return rest(s);
@@ -221,26 +169,10 @@ export function visit(target: HTMLElement) {
     him.all.updateMatrixWorld(true);
     const held = ([-1, 1] as const).map((s) => pixels(him.arms[s].end.getWorldPosition(new Vector3())));
     const grabbed = ([-1, 1] as const).map((s) => pixels(new Vector3(wx + s * 0.3, grabY, 1.05)));
-    const now = t > RIP;
-    if (now !== torn) { torn = now; for (const p of pieces) p.torn(now); }
-    const thud = walking ? max(0, cos(stride * 2)) ** 8 * 3 * span(t, 0.4, 1.9) : t > RIP - 0.55 && t < RIP ? sin(t * 90) * 3 : 0;
-    const swung = pieces.map((p) => {
-      const s = p.col, h = held[s]!, g = grabbed[s]!, turn = (s ? 1 : -1) * apart * 0.3 + (t > THROW - 0.45 ? (s ? 1 : -1) * smooth(span(t, THROW - 0.45, THROW)) * 0.5 : 0) + (t > RIP ? sin(t * 9 + p.row) * 0.03 : 0);
-      const dx = p.home.x - g.x, dy = p.home.y - g.y;
-      return { x: h.x + dx * cos(turn) - dy * sin(turn), y: h.y + dx * sin(turn) + dy * cos(turn), turn };
-    });
-    pieces.forEach((p, i) => {
-      const l = lands[i]!, back = smooth(span(t, fixAt(i), fixAt(i) + 0.24));
-      if (t < RIP) return p.set(p.home.x, p.home.y + thud, 0);
-      if (t < THROW) return p.set(swung[i]!.x, swung[i]!.y, swung[i]!.turn);
-      const k = span(t, THROW + l.late, THROW + l.late + 1.15), from = p.start ??= swung[i]!;
-      let px = mix(from.x, l.x, k), py = mix(from.y, l.y, k < 0.7 ? slow(k / 0.7) : 1) - sin(min(1, k / 0.7) * PI) * l.up + (k > 0.7 ? -sin((k - 0.7) / 0.3 * PI) * 26 : 0), turn = mix(from.turn, l.turn, fast(k)), size = mix(1, 0.62, k);
-      if (jumping && k === 1) py -= max(0, cos((t - THROW - 0.35) * 10.8)) * 9;
-      if (i === EATEN && t > EAT + 0.2) { const h = held[1]!, bite = span(t, EAT + 0.65, EAT + 0.95); px = mix(px, h.x, span(t, EAT + 0.2, EAT + 0.3)); py = mix(py, h.y, span(t, EAT + 0.2, EAT + 0.3)); turn = t * 0.8; size = 0.62 * (1 - bite) * mix(1, 0.7, span(t, EAT + 0.2, EAT + 0.6)); }
-      p.set(mix(px, p.home.x + l.dx, back), mix(py, p.home.y + l.dy, back) - sin(back * PI) * 60, mix(turn, l.tilt, back), mix(size, 1, back));
-    });
-    for (const a of tapes) { const k = spring(span(t, a.at, a.at + 0.18)); a.el.style.transform = `translate(-50%, -50%) rotate(${a.turn}rad) scale(${k})`; }
+    sheet.set(t, held, grabbed);
+    place();
     renderer.render(scene, camera);
+    return { held, grabbed };
   }
   let open = true;
   return {

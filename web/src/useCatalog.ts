@@ -52,7 +52,7 @@ export function useCatalog(accountId: string, kind: Kind, manage = false) {
     category, q, categories, items, refresh,
     setCategory: (v: string) => set('cat', v),
     setSearch: (v: string) => set('q', v),
-    list: items.data?.pages.flatMap((p) => p.items) ?? [],
+    pages: items.data?.pages.map((p) => p.items) ?? [],
     hidden: items.data?.pages[0]?.hidden ?? 0,
     total: items.data?.pages[0]?.total ?? 0,
     filtered: category !== '' || q !== '',

@@ -1,7 +1,8 @@
 // What the films share: who is on the field, how a ball flies, and how to celebrate.
 import type { ball } from './props.ts';
 import { player, type Build, type Player } from './props.ts';
-import { mix, smooth, span, type Stage } from './stage.ts';
+import { mix, smooth, span } from './ease.ts';
+import type { Stage } from './stage.ts';
 
 export type Spot = [x: number, y: number, z: number];
 export type Ball = ReturnType<typeof ball>;

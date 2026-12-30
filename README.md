@@ -49,7 +49,7 @@ web/src/            React app, shared by web and desktop
 desktop/            Electron shell, installer and uninstaller script
 android/            Fire TV shell: player, storage, networking
 web/src/tv/         remote control, player screen and local backend for Fire TV
-dev/                mock provider with synthetic video, TV preview
+dev/                mock provider with synthetic video, TV preview, TV clips
 tests/              server, unit and retry-logic tests
 ```
 
@@ -187,6 +187,8 @@ is.gd/kolbtv
 
 **How it differs:** there is no server. `web/src/tv/local.ts` runs the same provider and scoring code on the TV, and `android/` supplies encrypted storage, network access and Android's Media3 player, which uses the TV's own decoders. Logins are encrypted with a key held in Android's key store.
 
+**Speed:** a TV has a slow processor and little memory, so the app avoids work there. Provider lists are read and searched in a worker, beside the page. The 3D scenes are filmed ahead of time with `node dev/tv-media/render.ts`, which has to be run again after a change to `web/src/films` or `web/src/sky`; the clips are in `web/src/tv/media`. They are VP9 with an alpha channel, which the browser decodes itself, so the TV's video decoder stays with the channel. The galaxy is a few pictures moved by the graphics chip. Artwork is saved no wider than 480 pixels.
+
 **Build it:** needs the Android SDK and Java 17 or later.
 
 ```bash
@@ -250,9 +252,9 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 ### Fantasy matchup
 
-**The galaxy** behind the app is drawn in 3D: drifting gas, a turning spiral of stars, a ringed planet and shooting stars. It holds still while a video plays. TVs, and machines without a graphics card, get a flat version. Turn it off under Accounts, Appearance.
+**The galaxy** behind the app is drawn in 3D: drifting gas, a turning spiral of stars, a ringed planet and shooting stars. It holds still while a video plays. TVs, and machines without a graphics card, get pictures of it that turn and drift. Turn it off under Accounts, Appearance.
 
-**Surprise visitors** come by every three to five minutes: Bigfoot tears up the guide or the channel list (and tapes it back together), or two little figures fight a duel with glowing swords on a far asteroid. They stay away from full-screen video, while you type, and on devices set to reduce motion; any click or key sends Bigfoot off and puts everything back. Accounts, Appearance has the switch, and buttons to see each now. Not on TVs.
+**Surprise visitors** come by every three to five minutes: Bigfoot tears up the guide or the channel list (and tapes it back together), or two little figures fight a duel with glowing swords on a far asteroid. They stay away from full-screen video, while you type, and on devices set to reduce motion; any click or key sends Bigfoot off and puts everything back. Accounts, Appearance has the switch, and buttons to see each now.
 
 **Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video and both lineups down its sides (home left, away right, each with its own on/off button, and an opacity slider), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 5 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
 
@@ -263,7 +265,7 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Big plays** worth 5 points or more, and touchdowns, get a full-screen animation. Try them with the buttons on the Fantasy page. Devices set to reduce motion show only the score card.
 
-In the Windows app the animations are 3D films in the style of a bowling alley's score screen, with clumsy football players, and each kind of play has its own: passing, receiving, rushing and defensive touchdowns fill the window; interceptions, fumbles, sacks, field goals good and missed, blocked kicks, and catches and runs worth 5 points or more play over the video. Smaller plays that are not gains of yards, such as a sack or a field goal, get one too. Most kinds have two or three, in random order, all shown before any repeats. The Fantasy page has a button to try each. They are in `web/src/films`, drawn with [three.js](https://threejs.org); every character and letter is built in code. PCs that cannot draw 3D with their graphics card get the flat animation instead.
+In the Windows and Fire TV apps the animations are 3D films in the style of a bowling alley's score screen, with clumsy football players, and each kind of play has its own: passing, receiving, rushing and defensive touchdowns fill the window; interceptions, fumbles, sacks, field goals good and missed, blocked kicks, and catches and runs worth 5 points or more play over the video. Smaller plays that are not gains of yards, such as a sack or a field goal, get one too. Most kinds have two or three, in random order, all shown before any repeats. The Fantasy page has a button to try each. They are in `web/src/films`, drawn with [three.js](https://threejs.org); every character and letter is built in code. PCs that cannot draw 3D with their graphics card get the flat animation instead, and TVs play them as clips (see [Fire TV app](#fire-tv-app)).
 
 **In the Windows app** there is more:
 

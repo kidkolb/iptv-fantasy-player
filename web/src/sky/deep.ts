@@ -12,7 +12,7 @@ const NOISE = /* glsl */ `
 const FLAT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** Gas that folds slowly into itself. Drawn small and stretched, which suits clouds and costs little. */
-const gas = () => new ShaderMaterial({
+export const gas = () => new ShaderMaterial({
   depthTest: false, depthWrite: false, uniforms: { time: { value: 0 }, aspect: { value: 1.6 }, look: { value: new Vector2() } }, vertexShader: FLAT,
   fragmentShader: `varying vec2 vUv; uniform float time, aspect; uniform vec2 look; ${NOISE}
   void main() {
@@ -29,7 +29,7 @@ const gas = () => new ShaderMaterial({
     gl_FragColor = vec4(vec3(0.012, 0.014, 0.045) + c * thick * (1.0 - dust * 0.8) * 0.95, 1.0);
   }`,
 });
-const stretched = (map: WebGLRenderTarget) => new ShaderMaterial({
+export const stretched = (map: WebGLRenderTarget) => new ShaderMaterial({
   depthTest: false, depthWrite: false, uniforms: { map: { value: map.texture }, time: { value: 0 } }, vertexShader: FLAT,
   // A trace of grain, or the dark parts show steps.
   fragmentShader: `varying vec2 vUv; uniform sampler2D map; ${NOISE} void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb + (hash(gl_FragCoord.xy * 0.713) - 0.5) / 170.0, 1.0); }`,
@@ -62,7 +62,7 @@ function points(count: number, material: ShaderMaterial, fill: (i: number) => { 
 }
 
 /** Four arms of stars around a warm bulge, with clouds of gas and pink nurseries along them. */
-function spiral() {
+export function spiral() {
   const see = 'void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); float tw = 0.8 + 0.2 * sin(time * (0.6 + kind.z) + kind.z * 40.0); vColor = vec4(tint, kind.y * tw); vStar = kind.w; gl_PointSize = clamp(kind.x * scale / -p.z, 1.0, 420.0); gl_Position = projectionMatrix * p; }';
   const warm = new Color('#ffd9a0'), blue = new Color('#8fb4ff'), violet = new Color('#a986ff'), pink = new Color('#ff6fae'), teal = new Color('#57d6ff');
   const arm = (r: number, wide: number) => { const main = Math.random() < 0.66; return (main ? Math.floor(Math.random() * 2) * Math.PI : Math.PI / 2 + Math.floor(Math.random() * 2) * Math.PI) + Math.log(1 + r * 9) * 2.35 + bell() * wide * (main ? 1 : 1.5) * (1 - r * 0.45); };
@@ -85,7 +85,7 @@ function spiral() {
 }
 
 /** A banded giant with rings, lit by the galaxy. */
-function planet() {
+export function planet() {
   const light = { value: new Vector3(0.75, 0.32, 0.55).normalize() }, time = { value: 0 };
   const see = 'varying vec3 vN, vAt, vEye; void main() { vN = normalize(mat3(modelMatrix) * normal); vAt = position; vec4 w = modelMatrix * vec4(position, 1.0); vEye = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }';
   const globe = new Mesh(new SphereGeometry(1, 64, 48), new ShaderMaterial({
@@ -125,6 +125,18 @@ function planet() {
   return { all: new Group().add(tilted, moon), step(t: number) { time.value = t; const a = t * 0.035 + 0.6; moon.position.set(Math.cos(a) * 3.3, Math.sin(a) * 0.8, Math.sin(a) * 3.3); } };
 }
 
+/** Stars all around, streaming slowly past. */
+export function field() {
+  const near = dots(`uniform vec2 look;
+    void main() { vec3 q = position; q.x = mod(q.x - time * (0.25 + kind.z * 0.5) + 60.0, 120.0) - 60.0; q.y = mod(q.y + time * 0.1 + 35.0, 70.0) - 35.0;
+      vec4 p = modelViewMatrix * vec4(q, 1.0); float tw = 0.62 + 0.38 * sin(time * (0.7 + kind.z * 2.2) + kind.z * 90.0);
+      vColor = vec4(tint, kind.y * tw); vStar = kind.w; gl_PointSize = clamp(kind.x * scale / -p.z * (0.85 + 0.25 * tw), 1.2, 90.0); gl_Position = projectionMatrix * p; }`);
+  return { look: near, all: points(2_600, near, () => {
+    const star = Math.random() < 0.045;
+    return { at: [(Math.random() - 0.5) * 120, (Math.random() - 0.5) * 70, -14 - Math.random() * 50], tint: TINTS[Math.floor(Math.random() * TINTS.length)]!, kind: [star ? 0.9 + Math.random() * 1.1 : 0.1 + Math.random() * 0.13, star ? 0.95 : 0.45 + Math.random() * 0.5, Math.random(), star ? 1 : 0] };
+  }) };
+}
+
 const TRAIL = new Vector3(1, 0, 0);
 
 /** Sets the sky up on a canvas. Throws without a graphics card. */
@@ -141,15 +153,8 @@ export function deepSky(canvas: HTMLCanvasElement) {
   const disk = new Group().add(galaxy.turning);
   scene.add(disk, giant.all);
 
-  // Stars all around, streaming slowly past.
-  const near = dots(`uniform vec2 look;
-    void main() { vec3 q = position; q.x = mod(q.x - time * (0.25 + kind.z * 0.5) + 60.0, 120.0) - 60.0; q.y = mod(q.y + time * 0.1 + 35.0, 70.0) - 35.0;
-      vec4 p = modelViewMatrix * vec4(q, 1.0); float tw = 0.62 + 0.38 * sin(time * (0.7 + kind.z * 2.2) + kind.z * 90.0);
-      vColor = vec4(tint, kind.y * tw); vStar = kind.w; gl_PointSize = clamp(kind.x * scale / -p.z * (0.85 + 0.25 * tw), 1.2, 90.0); gl_Position = projectionMatrix * p; }`);
-  scene.add(points(2_600, near, () => {
-    const star = Math.random() < 0.045;
-    return { at: [(Math.random() - 0.5) * 120, (Math.random() - 0.5) * 70, -14 - Math.random() * 50], tint: TINTS[Math.floor(Math.random() * TINTS.length)]!, kind: [star ? 0.9 + Math.random() * 1.1 : 0.1 + Math.random() * 0.13, star ? 0.95 : 0.45 + Math.random() * 0.5, Math.random(), star ? 1 : 0] };
-  }));
+  const { look: near, all: around } = field();
+  scene.add(around);
 
   const comet = new Mesh(new PlaneGeometry(1, 1).translate(-0.5, 0, 0), new ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending, uniforms: { life: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -159,7 +164,7 @@ export function deepSky(canvas: HTMLCanvasElement) {
   scene.add(comet);
   let flight: { from: Vector3; way: Vector3; start: number } | null = null, next = 4;
 
-  let ratio = Math.min(devicePixelRatio, 1.25), time = 0, w = 1, h = 1;
+  let ratio = Math.min(devicePixelRatio, 1.25), time = 0, drawn = 0, w = 1, h = 1;
   const aim = new Vector2(), look = new Vector2();
   const resize = () => {
     w = Math.max(1, innerWidth); h = Math.max(1, innerHeight);
@@ -194,8 +199,8 @@ export function deepSky(canvas: HTMLCanvasElement) {
       const k = flight ? (time - flight.start) / 1.15 : 1;
       comet.visible = k < 1;
       if (flight && k < 1) { comet.position.copy(flight.from).addScaledVector(flight.way, k); comet.quaternion.setFromUnitVectors(TRAIL, flight.way.clone().normalize()); comet.scale.set(7 * Math.min(1, k * 4), 0.34, 1); (comet.material as ShaderMaterial).uniforms.life!.value = Math.min(1, k * 8) * (1 - k); } else if (flight) { flight = null; next = time + 5 + Math.random() * 10; }
-      renderer.setRenderTarget(small); renderer.render(gasScene, flat);
-      renderer.setRenderTarget(null); renderer.clear(); renderer.render(backScene, flat); renderer.render(scene, camera);
+      if (drawn++ % 3 === 0) { renderer.setRenderTarget(small); renderer.render(gasScene, flat); renderer.setRenderTarget(null); } // Too slow to see, and dear to draw.
+      renderer.clear(); renderer.render(backScene, flat); renderer.render(scene, camera);
     },
     close() { small.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };

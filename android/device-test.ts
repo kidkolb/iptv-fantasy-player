@@ -168,14 +168,30 @@ try {
   await until('account is still there after a restart', `document.querySelectorAll('.channels a.channel').length > 20`);
   check('no login readable on disk', !/demo-pass/.test(shell(`run-as ${APP} cat files/vault 2>/dev/null || true`)));
   await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Fantasy').click(); }`);
-  await until('fantasy page', `document.body.innerText.includes('Show a touchdown')`);
+  await until('fantasy page', `document.body.innerText.includes('Touchdown pass')`);
   await sleep(5000);
   shot('6-fantasy');
-  await page(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'Show a touchdown').click()`);
-  for (const n of [1, 2, 3, 4]) {
-    await sleep(700);
-    shot(`7-touchdown-${n}`);
-  }
+  const tap = (label: string) => page(`[...document.querySelectorAll('button')].find((b) => b.textContent === '${label}').click()`);
+  // The clips fall back to a flat animation where they cannot play, so what is looked for is the clip itself.
+  await tap('Touchdown pass');
+  await until('touchdown film plays', `document.querySelector('.film.on video')?.currentTime > 2.5`);
+  shot('7-touchdown');
+  await until('touchdown film ends', `!document.querySelector('.fantasy-popups')`);
+  await tap('Interception');
+  await until('see-through film plays', `document.querySelector('.film.on video')?.currentTime > 2.5`);
+  shot('7-interception');
+  await until('see-through film ends', `!document.querySelector('.fantasy-popups')`);
+  await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Accounts').click(); }`);
+  await until('accounts page', `document.body.innerText.includes('Call Bigfoot')`);
+  await tap('Call Bigfoot');
+  await until('Bigfoot tears the page', `document.querySelector('.visitor video')?.currentTime > 5`);
+  shot('7-bigfoot');
+  await press('down');
+  await until('a button sends him off', `!document.querySelector('.visitor')`, 5);
+  await tap('Start a duel');
+  await until('duel plays', `document.querySelector('.sky .duel')?.currentTime > 3`);
+  shot('7-duel');
+  check('lists are handled beside the page', await page(`performance.getEntriesByType('resource').every((r) => !/assets\\/local-/.test(r.name))`));
 
   // Updating, the way a viewer does it.
   const version = () => /versionName=(\S+)/.exec(shell(`dumpsys package ${APP}`))?.[1];

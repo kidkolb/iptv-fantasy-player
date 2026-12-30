@@ -42,7 +42,7 @@ export function Manage({ kind }: { kind: Kind }) {
   const count = onCategories ? categories.length : c.total;
   const rows = onCategories
     ? categories.map((x) => ({ id: x.id, name: x.name, hidden: ticks.get(x.id) ?? x.hidden, note: x.count.toLocaleString(), image: undefined }))
-    : c.list.map((x) => ({ id: x.id, name: x.name, hidden: ticks.get(x.id) ?? x.hidden, note: '', image: x.image }));
+    : c.pages.flat().map((x) => ({ id: x.id, name: x.name, hidden: ticks.get(x.id) ?? x.hidden, note: '', image: x.image }));
   const noun = onCategories ? (count === 1 ? 'category' : 'categories') : what;
   const filtered = c.q !== '' || (!onCategories && c.category !== '');
   const label = `${filtered ? '' : 'all '}${count.toLocaleString()} ${filtered ? 'matching ' : ''}${noun}`;

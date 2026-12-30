@@ -6,7 +6,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
 const SKIP = '.fantasy-popups, .posters .star, [hidden]';
 /** Where to begin on a new page, best first. */
 const START = ['[role="alert"] button', '.channels [aria-current]', '.channels li a', '.posters a', 'main form input[name]', '.episodes button', 'main .actions .primary', 'main a, main button, main input', '.top a'];
-const NEARBY = 150; // Lists can hold thousands of rows; only these many either way are measured.
+const NEARBY = 150; // Lists can hold thousands of rows; only these many either way are always measured.
 
 type Handler = (key: Key) => boolean;
 let handler: Handler | null = null;
@@ -62,10 +62,8 @@ function reach(a: DOMRect, b: DOMRect, key: Key) {
   return { gap, side, score: across(key) ? gap + side * 3 + center * 0.2 : gap * 10 + side + center * 0.2 };
 }
 
-function move(key: Key) {
-  const from = current();
-  if (!from || (key === 'down' && from.closest('.top'))) return start();
-  const all = [...scope().querySelectorAll(FOCUSABLE)].filter((e) => !e.closest(SKIP));
+/** The best place to go from here in the direction, out of those given. */
+function nearest(from: Element, all: Element[], key: Key): { best: Element | null; bestRect: DOMRect | null } {
   const at = all.indexOf(from);
   const a = from.getBoundingClientRect();
   const group = from.closest('ul, ol, nav, .actions');
@@ -73,7 +71,13 @@ function move(key: Key) {
   let bestScore = Infinity;
   let bestRect: DOMRect | null = null;
   all.forEach((e, i) => {
-    if (e === from || (Math.abs(i - at) > NEARBY && e.closest('li, .category-list'))) return;
+    if (e === from) return;
+    const entry = Math.abs(i - at) > NEARBY && e.closest('li, .category-list');
+    if (entry) { // Too many to measure, except what is on screen beside this.
+      if (!across(key)) return;
+      const r = entry.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) return;
+    }
     const b = e.getBoundingClientRect();
     if (!b.width || !b.height) return;
     const r = reach(a, b, key);
@@ -88,16 +92,35 @@ function move(key: Key) {
     if (group?.contains(e)) score -= across(key) ? 0 : 100_000; // Keep to the list while it lasts.
     if (score < bestScore) { best = e; bestScore = score; bestRect = b; }
   });
+  return { best, bestRect };
+}
 
+/** The entries around this one in its own list. Nearly every press ends here, however long the list. */
+function neighbours(from: Element): Element[] {
+  const entry = from.closest('.channels li, .posters li, .category-list > *');
+  if (!entry) return [];
+  const found = [entry], far = entry.closest('.posters') ? 8 : 1; // More than a row of posters.
+  for (let e = entry.previousElementSibling, n = 0; e && n < far; e = e.previousElementSibling, n++) found.unshift(e);
+  for (let e = entry.nextElementSibling, n = 0; e && n < far; e = e.nextElementSibling, n++) found.push(e);
+  return found.flatMap((e) => (e.matches(FOCUSABLE) ? e : [...e.querySelectorAll(FOCUSABLE)]));
+}
+
+function move(key: Key) {
+  const from = current();
+  if (!from || (key === 'down' && from.closest('.top'))) return start();
+  const near = nearest(from, neighbours(from), key).best;
+  if (near) return focusOn(near);
+  const { best, bestRect } = nearest(from, [...scope().querySelectorAll(FOCUSABLE)].filter((e) => !e.closest(SKIP)), key);
+  const group = from.closest('ul, ol, nav, .actions');
   const H = innerHeight;
   if (!across(key) && !from.closest('.channels, .category-list, .top')) {
     // Long text between two buttons: scroll through it first.
-    const far = bestRect === null || (key === 'down' ? (bestRect as DOMRect).top > H * 1.2 : (bestRect as DOMRect).bottom < -H * 0.2);
+    const far = bestRect === null || (key === 'down' ? bestRect.top > H * 1.2 : bestRect.bottom < -H * 0.2);
     const page = document.scrollingElement!;
     const room = key === 'down' ? page.scrollTop + H < page.scrollHeight - 2 : page.scrollTop > 2;
     if (far && room) return window.scrollBy({ top: (key === 'down' ? 1 : -1) * H * 0.6 });
   }
-  let target = best as Element | null;
+  let target = best;
   const list = target?.closest('.category-list');
   if (list && list !== group) target = list.querySelector('[aria-pressed="true"]') ?? target;
   if (target?.closest('.top') && !from.closest('.top')) target = document.querySelector('.top .active') ?? target;
@@ -187,6 +210,7 @@ function back() {
 export const remember = (href: string) => { latest = null; lastOn.set(location.pathname, href); };
 
 export function startRemote() {
+  let drawing = false;
   onTv((e) => {
     if (e.type === 'text') {
       const box = typing;
@@ -197,6 +221,10 @@ export function startRemote() {
     }
     if (e.type !== 'key') return;
     const { key } = e;
+    // A button held down repeats faster than some TVs draw. What cannot be shown is left out, or it would run on after.
+    if (e.repeat && drawing) return;
+    if (!drawing) { drawing = true; requestAnimationFrame(() => { drawing = false; }); }
+    dispatchEvent(new Event('remote'));
     if (!document.querySelector('.tv-menu') && handler?.(key)) return;
     const slider = current();
     if (across(key) && slider instanceof HTMLInputElement && slider.type === 'range') {

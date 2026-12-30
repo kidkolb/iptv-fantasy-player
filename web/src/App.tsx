@@ -7,11 +7,9 @@ import { RedZone } from './components/RedZone.tsx';
 import { ErrorNotice, Loading } from './components/ui.tsx';
 import { About } from './pages/About.tsx';
 import { Accounts } from './pages/Accounts.tsx';
-import { Chess } from './pages/Chess.tsx';
 import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
 import { useCurrentAccount, useDesktop } from './games.ts';
-import { Multiview } from './pages/Multiview.tsx';
 import { Live } from './pages/Live.tsx';
 import { SignIn } from './pages/SignIn.tsx';
 import { Manage } from './pages/Manage.tsx';
@@ -99,13 +97,13 @@ const router = createBrowserRouter([{
     { path: '/', element: <Home /> },
     { path: '/accounts', element: <Accounts /> },
     { path: '/about', element: <About /> },
-    { path: '/chess', element: <Chess /> },
+    { path: '/chess', lazy: async () => ({ Component: (await import('./pages/Chess.tsx')).Chess }) },
     { path: '/fantasy', element: <Fantasy /> },
     {
       path: '/a/:accountId', element: <AccountScope />, children: [
         { index: true, element: <Navigate replace to="live" /> },
         { path: 'live', element: <Live /> },
-        { path: 'multiview', element: <Multiview /> },
+        { path: 'multiview', lazy: async () => ({ Component: (await import('./pages/Multiview.tsx')).Multiview }) },
         { path: 'live/manage', element: <Manage key="live" kind="live" /> },
         { path: 'movies/manage', element: <Manage key="movies" kind="movies" /> },
         { path: 'series/manage', element: <Manage key="series" kind="series" /> },

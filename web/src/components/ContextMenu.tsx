@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import type { Category, HideTarget, Item, Kind } from '../../../shared/types.ts';
@@ -89,13 +89,17 @@ export function useMenus(accountId: string, kind: Kind, list: { category: string
       choices: [...choices, { label: `Hide or show ${many}…`, run: () => navigate('manage') }] });
   };
   const starred = (on: boolean) => (on ? 'Remove from favorites' : 'Add to favorites');
+  const itemMenu = useRef<(e: MouseEvent, item: Item, href: string) => void>(null!);
+  itemMenu.current = (e, item, href) => show(e, item.name, [
+    { label: kind === 'live' ? 'Watch' : 'Open', run: () => navigate(href) },
+    { label: starred(item.favorite), run: () => star.mutate({ id: item.id, favorite: !item.favorite }, { onError: failed }) },
+    { label: `Hide this ${one}`, run: () => hideOne('items', item.id, item.name) },
+  ]);
+  const onItem = useCallback((e: MouseEvent, item: Item, href: string) => itemMenu.current(e, item, href), []);
 
   return {
-    onItem: (item: Item, href: string) => (e: MouseEvent) => show(e, item.name, [
-      { label: kind === 'live' ? 'Watch' : 'Open', run: () => navigate(href) },
-      { label: starred(item.favorite), run: () => star.mutate({ id: item.id, favorite: !item.favorite }, { onError: failed }) },
-      { label: `Hide this ${one}`, run: () => hideOne('items', item.id, item.name) },
-    ]),
+    /** Always the same function, so that long lists need not be drawn again. */
+    onItem,
     onCategory: (c: Category) => (e: MouseEvent) => show(e, c.name, [
       { label: 'Open', run: () => list.setCategory(c.id) },
       { label: starred(c.favorite), run: () => pin.mutate({ id: c.id, favorite: !c.favorite }, { onError: failed }) },

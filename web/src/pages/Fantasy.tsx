@@ -7,6 +7,7 @@ import { LinkLeague } from '../components/LinkLeague.tsx';
 import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Bar } from '../components/Scoreboard.tsx';
 import { clearMatched } from '../player/behind.ts';
+import { useFilms } from '../components/FantasyPopups.tsx';
 import { useDesktop, useWatchGame } from '../games.ts';
 import { ErrorNotice, Loading, SearchBox } from '../components/ui.tsx';
 import { showPopup, useFantasy, useSaveFantasy, useScores } from '../fantasy.ts';
@@ -19,6 +20,7 @@ export function Fantasy() {
   const scores = useScores(query.data);
   const save = useSaveFantasy();
   const desktop = useDesktop();
+  const filmed = useFilms();
   if (query.isPending) return <Loading label="Loading your lineup…" />;
   if (query.isError) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
 
@@ -100,7 +102,7 @@ export function Fantasy() {
         </div>
         <label className="check">
           <input type="checkbox" checked={s.popups} onChange={(e) => set({ popups: e.target.checked })} />
-          Show scores and big plays, with {desktop ? 'an animation for each kind of play' : 'the football animation for plays worth 5 points or more'}
+          Show scores and big plays, with {filmed ? 'an animation for each kind of play' : 'the football animation for plays worth 5 points or more'}
         </label>
         {desktop && (
           <label className="check">
@@ -127,7 +129,7 @@ export function Fantasy() {
           </label>
         </div>
         <div className="actions">
-          {desktop ? EXAMPLES.map(([label, ...example]) => <button key={label} type="button" onClick={() => preview(...example)}>{label}</button>) : (
+          {filmed ? EXAMPLES.map(([label, ...example]) => <button key={label} type="button" onClick={() => preview(...example)}>{label}</button>) : (
             <>
               <button type="button" onClick={() => preview(9.4, 'Touchdown catch, 24 receiving yards')}>Show a touchdown</button>
               <button type="button" onClick={() => preview(6.1, '41 receiving yards')}>Show a big play</button>
@@ -140,7 +142,7 @@ export function Fantasy() {
   );
 }
 
-/** One of each animation in the Windows app: its button, and what the score card says. */
+/** One of each animation in the installed apps: its button, and what the score card says. */
 const EXAMPLES: [label: string, points: number, text: string, play: Play, pos?: string][] = [
   ['Touchdown pass', 5.2, 'Touchdown pass, 30 passing yards', 'passTd', 'QB'], ['Touchdown catch', 9.4, 'Touchdown catch, 24 receiving yards', 'recTd', 'WR'],
   ['Rushing touchdown', 7.2, 'Rushing touchdown, 12 rushing yards', 'rushTd', 'RB'], ['Defensive touchdown', 8, 'Interception, Defensive touchdown', 'returnTd', 'D/ST'],

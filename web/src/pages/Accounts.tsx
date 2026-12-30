@@ -57,18 +57,14 @@ function Appearance() {
         <input type="checkbox" checked={on} onChange={(e) => setGalaxy(e.target.checked)} />
         <span>Galaxy background<br /><small>The stars hold still while a video plays, so playback stays smooth.</small></span>
       </label>
-      {!TV && (
-        <>
           <label className="check">
             <input type="checkbox" checked={visitors} onChange={(e) => { setVisitors(e.target.checked); setShown(e.target.checked); }} />
-            <span>Surprise visitors<br /><small>Every three to five minutes, but never over full-screen video. Click or press any key to send Bigfoot away.</small></span>
+            <span>Surprise visitors<br /><small>Every three to five minutes, but never over full-screen video. {TV ? 'Press any button' : 'Click or press any key'} to send Bigfoot away.</small></span>
           </label>
           <div className="actions">
             <button type="button" onClick={() => void invite('bigfoot', true)}>Call Bigfoot</button>
             {on && <button type="button" onClick={() => void invite('duel')}>Start a duel</button>}
           </div>
-        </>
-      )}
     </section>
   );
 }

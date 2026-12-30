@@ -12,9 +12,13 @@ html { scrollbar-width: none; }
 .channels .channel:focus, .category-list button:focus { outline-offset: -3px; background: var(--raised); border-radius: var(--radius); }
 .posters { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
 .posters .star { display: none; }
-.posters a { transition: transform 0.15s; }
+/* Nothing here fades or glows softly: each of those is a picture to draw again for every press. */
+.posters .art { transition: none; }
 .posters a:focus { transform: scale(1.06); outline: none; }
-.posters a:focus .art { box-shadow: 0 0 0 4px #ffd36b, 0 10px 40px rgb(100 110 255 / 0.5); }
+.posters a:focus .art, .galaxy .posters a:focus-visible .art { box-shadow: 0 0 0 4px #ffd36b; }
+.posters li { content-visibility: auto; contain-intrinsic-size: auto 17rem; overflow-clip-margin: 1rem; }
+.category-list button { content-visibility: auto; contain-intrinsic-size: auto 2.75rem; }
+.film.on.full { animation-name: film-fade; }
 .sign-in { padding-top: 14vh; }
 
 /* The picture is behind the page, so while watching the page steps aside. */

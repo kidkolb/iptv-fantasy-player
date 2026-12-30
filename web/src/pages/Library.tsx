@@ -1,7 +1,10 @@
+import { memo, type MouseEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import type { Item } from '../../../shared/types.ts';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
 import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
+import { TV } from '../tv/mode.ts';
 import { useCatalog } from '../useCatalog.ts';
 import { AllHidden, ManageLink, RefreshLink } from './Live.tsx';
 
@@ -35,20 +38,11 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
         </div>
         <ManageLink hidden={c.hidden} what={title.toLowerCase()} />
         {c.items.isPending ? <Loading label={`Loading ${title.toLowerCase()}…`} />
-          : c.items.isError && c.list.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
+          : c.items.isError && c.pages.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
           : c.total === 0 ? <NoMatches favorites={c.onFavorites} searching={c.q !== ''} what={title.toLowerCase()} />
           : (
             <ul className="posters">
-              {c.list.map((m) => (
-                <li key={m.id} onContextMenu={menus.onItem(m, m.id)}>
-                  <Link to={m.id}>
-                    <Art src={m.image} name={m.name} className="poster" />
-                    <span className="name">{m.name}</span>
-                    {(m.year || m.rating) && <span className="muted">{[m.year, m.rating && `${m.rating}/10`].filter(Boolean).join(', ')}</span>}
-                  </Link>
-                  <FavoriteButton accountId={accountId} kind={kind} item={m} />
-                </li>
-              ))}
+              {c.pages.map((items, i) => <Posters key={i} accountId={accountId} kind={kind} items={items} onMenu={menus.onItem} />)}
             </ul>
           )}
         {c.items.hasNextPage && <MoreButton busy={c.items.isFetchingNextPage} onMore={() => void c.items.fetchNextPage()} />}
@@ -57,3 +51,19 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
     </main>
   );
 }
+
+/** One page of the grid. Left alone while nothing about it changes, however long the grid gets. */
+const Posters = memo(function Posters({ accountId, kind, items, onMenu }: {
+  accountId: string; kind: 'movies' | 'series'; items: Item[]; onMenu: (e: MouseEvent, item: Item, href: string) => void;
+}) {
+  return items.map((m) => (
+    <li key={m.id} onContextMenu={(e) => onMenu(e, m, m.id)}>
+      <Link to={m.id}>
+        <Art src={m.image} name={m.name} className="poster" />
+        <span className="name">{m.name}</span>
+        {(m.year || m.rating) && <span className="muted">{[m.year, m.rating && `${m.rating}/10`].filter(Boolean).join(', ')}</span>}
+      </Link>
+      {!TV && <FavoriteButton accountId={accountId} kind={kind} item={m} />}
+    </li>
+  ));
+});

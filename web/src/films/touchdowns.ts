@@ -1,7 +1,8 @@
 // Films for touchdowns, by the way they were scored. The goal line is at z = 0, the end zone behind it.
 import { hero, hop, official, party, place, rival, toss } from './action.ts';
 import { ball, box, boxers, goalpost, group, orb, paint, rod, turned } from './props.ts';
-import { fast, mix, rand, slow, smooth, span, type Film, type Stage } from './stage.ts';
+import { fast, mix, rand, slow, smooth, span } from './ease.ts';
+import type { Film, Stage } from './stage.ts';
 
 const { PI, sin, cos, abs } = Math;
 const TURF = '#7ccf86';

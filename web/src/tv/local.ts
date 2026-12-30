@@ -22,23 +22,22 @@ interface Saved {
 
 const ME = 1;
 
+/** What this needs from the device. The page provides it, because this runs beside the page, not in it. */
+export interface Device {
+  /** The saved data, as last given to `save`. */
+  saved: string;
+  save(data: string): void;
+  /** Bytes from one of the addresses in Local.java. The note says what went wrong, or is 'ok'. */
+  fetch(address: string, timeout: number): Promise<{ status: number; note: string; body: ArrayBuffer }>;
+  espnFound(): Promise<string>;
+}
+let device: Device;
+
 async function get(route: string, param: string, timeout: number): Promise<{ status: number; text: string }> {
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), timeout);
-  try {
-    const res = await fetch(`${route}${encodeURIComponent(param)}`, { signal: abort.signal });
-    const problem = res.headers.get('x-native');
-    if (problem === 'timeout') throw new AppError(504, 'provider_timeout', 'The provider took too long to respond.');
-    if (problem !== 'ok') throw new AppError(502, 'provider_unreachable', 'Could not connect to the provider. Check the address and your network.');
-    return { status: res.status, text: await res.text() };
-  } catch (err) {
-    if (err instanceof AppError) throw err;
-    throw abort.signal.aborted
-      ? new AppError(504, 'provider_timeout', 'The provider took too long to respond.')
-      : new AppError(502, 'provider_unreachable', 'Could not connect to the provider. Check the address and your network.');
-  } finally {
-    clearTimeout(timer);
-  }
+  const { status, note, body } = await device.fetch(`${route}${encodeURIComponent(param)}`, timeout);
+  if (note === 'timeout') throw new AppError(504, 'provider_timeout', 'The provider took too long to respond.');
+  if (note !== 'ok') throw new AppError(502, 'provider_unreachable', 'Could not connect to the provider. Check the address and your network.');
+  return { status, text: new TextDecoder().decode(body) };
 }
 
 async function json(url: URL): Promise<unknown> {
@@ -54,9 +53,10 @@ async function json(url: URL): Promise<unknown> {
   }
 }
 
-export function localBackend() {
-  const saved: Saved = { accounts: [], hidden: {}, favorites: {}, fantasy: null, ...JSON.parse(window.Tv.load() || '{}') };
-  const save = () => window.Tv.save(JSON.stringify(saved));
+export function localBackend(on: Device) {
+  device = on;
+  const saved: Saved = { accounts: [], hidden: {}, favorites: {}, fantasy: null, ...JSON.parse(device.saved || '{}') };
+  const save = () => device.save(JSON.stringify(saved));
 
   const hidden = {
     get(account: string, kind: Kind): HiddenSets {
@@ -111,7 +111,7 @@ export function localBackend() {
     ESPN,
     {
       get: (path) => get('/native/league?p=', path, 15_000),
-      found: async () => JSON.parse(window.Tv.espnFound() || 'null'),
+      found: async () => JSON.parse(await device.espnFound() || 'null'),
     },
   );
 

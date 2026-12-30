@@ -191,6 +191,7 @@ label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accen
 .fantasy-card.big { position: absolute; left: 50%; bottom: 6.5rem; width: min(32rem, calc(100vw - 2rem)); translate: -50% 0; animation: slam 0.45s calc(var(--hit) + 0.45s) cubic-bezier(0.2, 1.5, 0.4, 1) backwards; border-top: 5px solid var(--accent-fill); }
 .play-stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .film { opacity: 0; }
+.film > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .film.on { opacity: 1; animation: film-fade var(--length) linear both; background: radial-gradient(ellipse at 50% 55%, rgb(3 6 18 / 0.8), rgb(3 6 18 / 0.5) 60%, rgb(3 6 18 / 0.2)); }
 .film.on.full { background: #03060f; animation-name: film-iris; }
 @keyframes film-fade { from, to { opacity: 0; } 5%, 94% { opacity: 1; } }
@@ -489,20 +490,28 @@ dt { color: var(--muted); }
 /* Galaxy. The sky sits behind everything; panels stay solid enough to read on. */
 .sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
 .sky canvas { position: absolute; }
-.sky .clouds { inset: -12%; width: 124%; height: 124%; animation: drift 90s ease-in-out infinite alternate; }
-.sky .stars { inset: 0; width: 100%; height: 100%; }
-.spiral { position: absolute; right: -14vmax; top: 34%; width: 62vmax; height: 62vmax; opacity: 0.85; transform: perspective(1400px) rotateX(58deg) rotateY(-16deg); }
-.spiral canvas { inset: 0; width: 100%; height: 100%; animation: spin 260s linear infinite reverse; }
+/* The still sky: pictures that only move, turn and fade, which costs the processor nothing. */
+.still { opacity: 0.88; }
+.still > *, .still .spiral img { position: absolute; max-width: none; }
+.still .back { inset: -6%; width: 112%; height: 112%; object-fit: cover; animation: drift 90s ease-in-out infinite alternate; }
+.still .spiral { right: -8vmax; top: 24%; width: 74vmax; height: 74vmax; transform: perspective(1400px) rotateX(56deg) rotateY(-16deg); }
+.still .spiral img { inset: 0; width: 100%; height: 100%; animation: spin 280s linear infinite reverse; }
+.still .planet { right: 5%; top: 6%; width: 24vmax; height: 24vmax; animation: bob 70s ease-in-out infinite alternate; }
+.still .glint { width: 1.75rem; height: 1.75rem; background: radial-gradient(circle, rgb(255 255 255 / 0.95), rgb(190 212 255 / 0.35) 12%, transparent 45%), linear-gradient(90deg, transparent, rgb(200 215 255 / 0.5) 50%, transparent) center / 100% 1px no-repeat, linear-gradient(transparent, rgb(200 215 255 / 0.5) 50%, transparent) center / 1px 100% no-repeat; animation: twinkle 5s ease-in-out infinite alternate; }
+.still .comet { width: 22vmax; height: 3px; border-radius: 3px; opacity: 0; background: linear-gradient(90deg, transparent, rgb(120 110 255 / 0.6) 60%, #fff); }
+.sky .resting * { animation-play-state: paused; }
+@keyframes bob { from { transform: translate(-1.5vmax, 1vmax); } to { transform: translate(1.5vmax, -1vmax) rotate(3deg); } }
+@keyframes twinkle { from { opacity: 0.15; } to { opacity: 1; } }
 .sky .deep { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
 .sky .deep.shown { opacity: 0.88; }
-.sky .duel { width: 35rem; height: 25rem; translate: -50% -50%; }
-.sky .resting * { animation-play-state: paused; }
-@keyframes drift { from { transform: translate(-3%, -2.5%) scale(1); } to { transform: translate(3%, 2.5%) scale(1.12) rotate(2.5deg); } }
-@media (prefers-reduced-motion: reduce) { .sky canvas { animation: none; } }
+.sky .duel { position: absolute; width: 35rem; height: 25rem; translate: -50% -50%; }
+@keyframes drift { from { transform: translate(-2%, -1.5%); } to { transform: translate(2%, 1.5%) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .sky * { animation: none !important; } }
 
 /* Bigfoot, and what he tears up. */
 .visitor { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
 .visitor > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.visitor > video { position: absolute; }
 .shred, .shred > div { position: absolute; }
 .shred > div { inset: 0; overflow: hidden; }
 .shred .paper { background: #dfe4f7; }

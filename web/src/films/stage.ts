@@ -4,28 +4,9 @@ import {
   PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, Vector3, type BufferGeometry, type Material, type Texture, type WebGLRenderer,
 } from 'three';
 import { cardRenderer } from './card.ts';
+import { bounce, clamp, keys, rand, slow, smooth, span, spring } from './ease.ts';
+import { fuse } from './fuse.ts';
 import { box, chrome, drawing, field, lettering, lit, paint, stands } from './props.ts';
-
-export const clamp = (n: number) => Math.min(1, Math.max(0, n));
-/** How far `t` is from `a` to `b`, 0 to 1. */
-export const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-export const smooth = (k: number) => k * k * (3 - 2 * k);
-export const fast = (k: number) => 1 - (1 - k) ** 3;
-export const slow = (k: number) => k * k * k;
-/** Overshoots, then settles. */
-export const spring = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
-export const bounce = (k: number): number => { const n = 7.5625; return k < 1 / 2.75 ? n * k * k : k < 2 / 2.75 ? n * (k -= 1.5 / 2.75) * k + 0.75 : k < 2.5 / 2.75 ? n * (k -= 2.25 / 2.75) * k + 0.9375 : n * (k -= 2.625 / 2.75) * k + 0.984375; };
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
-/** Values at a time, eased between keyframes of [time, ...values]. */
-export function keys(t: number, frames: number[][], ease = smooth): number[] {
-  const i = frames.findIndex((f) => f[0]! > t);
-  if (i === 0) return frames[0]!.slice(1);
-  if (i < 0) return frames.at(-1)!.slice(1);
-  const a = frames[i - 1]!, b = frames[i]!;
-  const k = ease(span(t, a[0]!, b[0]!));
-  return a.slice(1).map((v, n) => mix(v, b[n + 1]!, k));
-}
 
 type V = [x: number, y: number, z: number];
 export type Intro = 'drop' | 'spin' | 'zoom' | 'gather' | 'roll' | 'rise';
@@ -263,6 +244,7 @@ export function surroundings(renderer: WebGLRenderer): Texture {
 export function open(canvas: HTMLCanvasElement, film: Film, look: Look) {
   const renderer = cardRenderer(canvas);
   const stage = new Stage(film, look);
+  const place = fuse(stage.scene);
   let fine = Math.min(devicePixelRatio, 1600 / Math.max(1, canvas.clientWidth));
   const fit = () => { renderer.setPixelRatio(fine); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); stage.resize(canvas.clientWidth / Math.max(1, canvas.clientHeight)); };
   renderer.shadowMap.enabled = true;
@@ -276,8 +258,8 @@ export function open(canvas: HTMLCanvasElement, film: Film, look: Look) {
   return {
     stage,
     /** Compiles everything first, so the film starts without a hitch. */
-    ready: async () => { stage.step(0); await Promise.all([renderer.compileAsync(stage.scene, stage.camera), renderer.compileAsync(stage.hud, stage.hudCamera)]); },
-    draw() { renderer.clear(); renderer.render(stage.scene, stage.camera); renderer.clearDepth(); renderer.render(stage.hud, stage.hudCamera); },
+    ready: async () => { stage.step(0); place(); await Promise.all([renderer.compileAsync(stage.scene, stage.camera), renderer.compileAsync(stage.hud, stage.hudCamera)]); },
+    draw() { place(); renderer.clear(); renderer.render(stage.scene, stage.camera); renderer.clearDepth(); renderer.render(stage.hud, stage.hudCamera); },
     resize: fit,
     /** For slower machines. */
     coarser() { fine *= 0.7; fit(); },

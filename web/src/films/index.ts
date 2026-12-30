@@ -13,18 +13,21 @@ export const FILMS: Record<Play, [words: string, films: Film[]]> = {
 };
 const bags = new Map<Film[], () => number>();
 
-export interface Showing { film: Film; stop: () => void }
+export interface Showing { film: Pick<Film, 'hit' | 'length' | 'full'>; stop: () => void }
 
-/** Gets a film for the play ready on a canvas and starts it. Fails without a graphics card that can draw it. */
-export async function show(canvas: HTMLCanvasElement, play: Play, player: { mine: boolean; toRight: boolean }): Promise<Showing> {
+/** Gets a film for the play ready inside an element and starts it. Fails without a graphics card that can draw it. */
+export async function show(box: HTMLElement, play: Play, player: { mine: boolean; toRight: boolean }): Promise<Showing> {
   const [text, films] = FILMS[play];
   if (!bags.has(films)) bags.set(films, shuffled(films.length));
   const film = films[bags.get(films)!()]!;
   // The hero is whoever came out ahead, which is not the one who lost the ball.
   const mine = player.mine !== wentWrong(play);
   await document.fonts.load('900 40px "Archivo Variable"').catch(() => {}); // For the numbers.
-  const screen = open(canvas, film, { mine, toRight: player.toRight, text, full: !!film.full });
-  try { await screen.ready(); } catch (err) { screen.close(); throw err; }
+  const canvas = document.createElement('canvas');
+  box.append(canvas);
+  let screen: ReturnType<typeof open>;
+  try { screen = open(canvas, film, { mine, toRight: player.toRight, text, full: !!film.full }); } catch (err) { canvas.remove(); throw err; }
+  try { await screen.ready(); } catch (err) { screen.close(); canvas.remove(); throw err; }
   screen.draw();
 
   const sizes = new ResizeObserver(() => screen.resize());
@@ -46,6 +49,7 @@ export async function show(canvas: HTMLCanvasElement, play: Play, player: { mine
     cancelAnimationFrame(frame);
     sizes.disconnect();
     screen.close();
+    canvas.remove();
   };
   return { film, stop };
 }

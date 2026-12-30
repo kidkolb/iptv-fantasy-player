@@ -3,7 +3,8 @@
 import { CylinderGeometry, MeshStandardMaterial } from 'three';
 import { hero, hop, official, party, place, rival, toss } from './action.ts';
 import { ball, cleat, drawing, goalpost, helmetOnly, paint, part } from './props.ts';
-import { bounce, fast, keys, mix, slow, smooth, span, type Film, type Stage } from './stage.ts';
+import { bounce, fast, keys, mix, slow, smooth, span } from './ease.ts';
+import type { Film, Stage } from './stage.ts';
 
 const { PI, sin, cos, abs } = Math;
 const TURF = '#7ccf86';

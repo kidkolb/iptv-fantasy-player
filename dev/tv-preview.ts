@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 
 const PORT = Number(process.env.PORT ?? 3200);
-const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.webm': 'video/webm', '.txt': 'text/plain' };
 
 const fake = `<script>
 {
@@ -30,7 +30,7 @@ const fake = `<script>
     const key = keys[e.key] ?? (e.key === 'Enter' && !typing ? 'ok' : null);
     if (!key) return;
     e.preventDefault();
-    window.tvEvent({ type: 'key', key });
+    window.tvEvent({ type: 'key', key, repeat: e.repeat });
   });
 }
 </script>`;

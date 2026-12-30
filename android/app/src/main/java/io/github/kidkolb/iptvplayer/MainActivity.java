@@ -34,7 +34,6 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         video = new Video(this, root, this::send);
         updater = new Updater(this);
@@ -52,6 +51,7 @@ public final class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setTextZoom(100);
+        s.setMediaPlaybackRequiresUserGesture(false); // For the clips of big plays, which have no sound.
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         Local local = new Local(this);
@@ -97,6 +97,14 @@ public final class MainActivity extends Activity {
     private void send(String type, String key) {
         try {
             send(new JSONObject().put("type", type).putOpt("key", key));
+        } catch (org.json.JSONException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    private void press(String key, boolean repeat) {
+        try {
+            send(new JSONObject().put("type", "key").put("key", key).put("repeat", repeat));
         } catch (org.json.JSONException impossible) {
             throw new AssertionError(impossible);
         }
@@ -152,7 +160,7 @@ public final class MainActivity extends Activity {
         String key = nameOf(event.getKeyCode());
         if (key == null) return super.dispatchKeyEvent(event);
         boolean arrow = key.equals("up") || key.equals("down") || key.equals("left") || key.equals("right");
-        if (event.getAction() == KeyEvent.ACTION_DOWN && (arrow || event.getRepeatCount() == 0)) send("key", key);
+        if (event.getAction() == KeyEvent.ACTION_DOWN && (arrow || event.getRepeatCount() == 0)) press(key, event.getRepeatCount() > 0);
         return true;
     }
 
