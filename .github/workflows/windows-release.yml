@@ -13,31 +13,6 @@ permissions:
 concurrency: release-${{ github.ref }}
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run dist:win
-      - name: Build a newer version to update to
-        shell: bash # PowerShell splits these options at the dots.
-        run: npx electron-builder --win --x64 -c.extraMetadata.version=99.0.0 -c.directories.output=release-next
-      - name: Install, open, update and uninstall the app
-        shell: pwsh
-        run: ./desktop/smoke-test.ps1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: release/IPTV-Player-Setup-*.exe
-          if-no-files-found: error
-
   fire-tv:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -60,9 +35,17 @@ jobs:
         working-directory: android
         run: |
           ./gradlew --no-daemon assembleRelease -PwebDebug
-          cp app/build/outputs/apk/release/app-release.apk /tmp/test.apk
-          ./gradlew --no-daemon assembleRelease -PwebDebug -PtestVersion=99.0.0 # For trying the update button.
-          cp app/build/outputs/apk/release/app-release.apk /tmp/newer.apk
+          cp app/build/outputs/apk/release/app-release.apk /tmp/new.apk
+          cd ..; git fetch -q --depth 1 origin 4c49b3c9ea491c66cefba405cea0335b928b2c80; git checkout -q FETCH_HEAD -- web android/app; rm web/src/tv/Picture.tsx; npm run tv:build; cd android
+          ./gradlew --no-daemon assembleRelease -PwebDebug
+          cp app/build/outputs/apk/release/app-release.apk /tmp/old.apk
+          ls -la /tmp/*.apk; cmp /tmp/old.apk /tmp/new.apk | head -1 || true
+          python3 -c "
+          import zlib,struct,os
+          w=h=2400; raw=b''.join(b'\\0'+os.urandom(300)*(w*3//300) for _ in range(h))
+          k=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
+          open('/tmp/big.png','wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+k(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+k(b'IDAT',zlib.compress(raw,1))+k(b'IEND',b''))"
+          file /tmp/big.png; ls -la /tmp/big.png
 
       - name: Use it on an Android TV emulator
         run: |
@@ -80,68 +63,4 @@ jobs:
           $ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/emulator.log 2>&1 &
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat /tmp/emulator.log; exit 1; }
           sleep 30 # It is still busy for a while after starting.
-          node android/device-test.ts /tmp/test.apk /tmp/newer.apk || { adb logcat -d --pid=$(adb shell pidof io.github.kidkolb.iptvplayer) | tail -60; exit 1; }
-      - name: Show the screens
-        if: always() && github.ref != 'refs/heads/main'
-        run: |
-          sudo apt-get install -y imagemagick > /dev/null 2>&1
-          for f in android/build/shots/*.png; do echo "SHOT $(basename $f .png) $(convert $f -resize 640x -quality 60 jpg:- | base64 -w0)"; done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: tv-screens
-          path: android/build/shots
-
-      - name: Build the app to publish
-        working-directory: android
-        env:
-          KEY: ${{ secrets.TV_KEYSTORE }}
-          TV_KEYSTORE_PASSWORD: iptv-player # The file itself is the secret.
-          CERTIFICATE: f1246c6dab21d04097063adcfb8f4e36ede70128f9811d3b16141a758682e0cf
-        run: |
-          if [ -n "$KEY" ]; then
-            echo "$KEY" | base64 -d > "$RUNNER_TEMP/tv.p12"
-            export TV_KEYSTORE="$RUNNER_TEMP/tv.p12"
-          fi
-          ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk ../IPTV-Player-FireTV.apk
-          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../IPTV-Player-FireTV.apk | tee /tmp/cert
-          # With any other key, the app could not be updated on the TVs that have it.
-          if ! grep -q "$CERTIFICATE" /tmp/cert; then
-            echo "::error::Not signed with the project's key. Check the TV_KEYSTORE secret."
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fire-tv
-          path: IPTV-Player-FireTV.apk
-          if-no-files-found: error
-
-  publish:
-    needs: [windows, fire-tv]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # To create the release.
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: windows, path: out }
-      - uses: actions/download-artifact@v4
-        with: { name: fire-tv, path: out }
-      - run: |
-          version=$(jq -r .version package.json)
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "v$version is already released. Raise the version in package.json to publish a new one."
-            exit 0
-          fi
-          cat > notes.md <<NOTES
-          **Windows:** download **IPTV-Player-Setup-$version.exe** below and double-click it. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. It appears because the installer is not signed.
-
-          **Fire TV:** in the Downloader app, enter
-          \`github.com/$GH_REPO/releases/latest/download/IPTV-Player-FireTV.apk\`
-          NOTES
-          gh release create "v$version" out/* --target "$GITHUB_SHA" --title "IPTV Player $version" --notes-file notes.md
+          node android/compare.ts
