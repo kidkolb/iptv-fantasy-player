@@ -4,9 +4,10 @@ import { Link, useParams } from 'react-router';
 import { groupsOf } from '../../../shared/groups.ts';
 import type { Category, HideRequest, HideResult, Kind } from '../../../shared/types.ts';
 import { api } from '../api.ts';
-import { Art, Empty, ErrorNotice, Loading, MoreButton, SearchBox } from '../components/ui.tsx';
+import { Art, Empty, ErrorNotice, Loading, MoreButton, Rows, SearchBox } from '../components/ui.tsx';
 import { useCatalog } from '../useCatalog.ts';
 
+interface Row { key: string; ids: string[]; name: string; off: boolean; note: string; image?: string | null; only: string[] | null }
 type View = 'groups' | 'categories' | 'items';
 const NONE: Category[] = [];
 const WORDS = { live: 'channels', movies: 'movies', series: 'series' } as const;
@@ -62,7 +63,7 @@ export function Manage({ kind }: { kind: Kind }) {
   const onItems = view === 'items';
   const query = onItems ? c.items : c.categories;
   const count = onItems ? c.total : categories.length;
-  const rows = onItems
+  const rows: Row[] = onItems
     ? c.pages.flat().map((x) => ({ key: x.id, ids: [x.id], name: x.name, off: isHidden(x), note: '', image: x.image, only: null }))
     : view === 'categories' ? categories.map((x) => ({ key: x.id, ids: [x.id], name: x.name, off: isHidden(x), note: x.count.toLocaleString(), image: undefined, only: null }))
     : groups.filter((g) => matching(g.label ?? 'Everything else') || g.categories.some((x) => matching(x.name))).map((g) => {
@@ -138,8 +139,8 @@ export function Manage({ kind }: { kind: Kind }) {
         : query.isError && rows.length === 0 ? <ErrorNotice error={query.error} retry={() => void query.refetch()} />
         : rows.length === 0 ? <Empty title="Nothing matches"><p>Try another word.</p></Empty>
         : (
-          <ul className="manage-list">
-            {rows.map((x) => (
+          <div className="manage-list" key={`${view} ${c.q} ${c.category}`}>
+            <Rows items={rows} tall={3.25} as="ul">{(x) => (
               <li key={x.key}>
                 <label className={x.off ? 'off' : undefined}>
                   <input type="checkbox" checked={!x.off} onChange={() => toggle(x.ids, !x.off)} />
@@ -147,10 +148,10 @@ export function Manage({ kind }: { kind: Kind }) {
                   <span className="name">{x.name}</span>
                   <span className="count">{x.note}</span>
                 </label>
-                {x.only && <button type="button" aria-label={`Only ${x.name}`} onClick={() => only(x.only)}>Only this</button>}
+                {x.only && <button type="button" aria-label={`Only ${x.name}`} onClick={() => only(x.only!)}>Only this</button>}
               </li>
-            ))}
-          </ul>
+            )}</Rows>
+          </div>
         )}
       {onItems && c.items.hasNextPage && <MoreButton busy={c.items.isFetchingNextPage} onMore={() => void c.items.fetchNextPage()} />}
     </main>

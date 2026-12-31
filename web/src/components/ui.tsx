@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { Category } from '../../../shared/types.ts';
 import { TV } from '../tv/mode.ts';
 import { Picture } from '../tv/Picture.tsx';
@@ -98,18 +98,18 @@ const CategoryList = memo(function CategoryList({ items, value, onChange, onMenu
         <button type="button" aria-pressed={value === ''} onClick={() => onChange('')}><span>All</span></button>
         <button type="button" aria-pressed={value === FAVORITES} onClick={() => onChange(FAVORITES)}><span>★ Favorites</span></button>
         <button type="button" onClick={onManage}><span>Hide or show…</span></button>
-        {items.map((c) => (
+        <Rows items={items} tall={2.75} keep={(c) => c.id === value}>{(c) => (
           <button key={c.id} type="button" aria-pressed={c.id === value} onClick={() => onChange(c.id)} onContextMenu={onMenu(c)}>
             <span>{c.favorite && '★ '}{c.name}</span>
             <span className="count">{c.count}</span>
           </button>
-        ))}
+        )}</Rows>
       </nav>
-      <select className="category-select" aria-label="Category" value={value} onChange={(e) => onChange(e.target.value)}>
+      {!TV && <select className="category-select" aria-label="Category" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">All categories</option>
         <option value={FAVORITES}>★ Favorites</option>
         {items.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.count})</option>)}
-      </select>
+      </select>}
     </>
   );
 });
@@ -122,8 +122,35 @@ export function NoMatches({ favorites, searching, what }: { favorites: boolean; 
 
 /** The part of the page that scrolls, if it is not the whole page. A margin only counts from there. */
 export function scroller(e: HTMLElement) {
-  const list = e.closest('.channels');
+  const list = e.closest('.channels, .category-list');
   return list && getComputedStyle(list).overflowY === 'auto' ? list : null;
+}
+
+/** Null while a part of a list is near the screen, and otherwise the height to keep free for it. */
+export function useNear(ref: RefObject<HTMLElement | null>, first: string | null) {
+  const [height, setHeight] = useState(first);
+  useEffect(() => {
+    const e = ref.current!;
+    const seen = new IntersectionObserver((all) => setHeight(all.at(-1)!.isIntersecting ? null : (h) => h ?? `${e.offsetHeight}px`), { rootMargin: '1000px', root: scroller(e) });
+    seen.observe(e);
+    return () => seen.disconnect();
+  }, []);
+  return height;
+}
+
+const PART = 12;
+/** A long list in parts, of which only those near the screen are drawn. Every entry that is drawn has to be laid out again
+ *  and again, which holds up a TV. `tall` is about how high an entry is, in rem; `keep` marks one that is always drawn. */
+export function Rows<T>({ items, tall, keep, as = 'div', children }: { items: T[]; tall: number; keep?: (x: T) => boolean; as?: 'div' | 'ul'; children: (x: T) => ReactNode }) {
+  return Array.from({ length: Math.ceil(items.length / PART) }, (_, i) => {
+    const part = items.slice(i * PART, (i + 1) * PART);
+    return <Part key={i} as={as} first={i > 1 ? `${part.length * tall}rem` : null} keep={keep !== undefined && part.some(keep)}>{() => part.map(children)}</Part>;
+  });
+}
+function Part({ as: Tag, first, keep, children }: { as: 'div' | 'ul'; first: string | null; keep: boolean; children: () => ReactNode }) {
+  const ref = useRef<any>(null);
+  const height = useNear(ref, first), drawn = keep || height === null;
+  return <Tag ref={ref} data-rows="" style={drawn ? undefined : { height: height! }}>{drawn && children()}</Tag>;
 }
 
 /** Loads the next page when scrolled near, and stays usable as a plain button. */

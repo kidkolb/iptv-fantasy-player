@@ -9,7 +9,7 @@ const START = ['[role="alert"] button', '.board [tabindex="0"]', '.channels [ari
 const NEARBY = 150; // Lists can hold thousands of rows; only these many either way are always measured.
 
 /** Entries of a long list. */
-const ENTRY = '.channels li, .category-list > *, .manage-list li';
+const ENTRY = '.channels li, .category-list button, .manage-list li';
 /** What has taken the place of an entry that was hidden. */
 function successor(): Element | null {
   if (!spot || spot.path !== location.pathname) return null;
@@ -75,6 +75,9 @@ function reach(a: DOMRect, b: DOMRect, key: Key) {
   return { gap, side, score: across(key) ? gap + side * 3 + center * 0.2 : gap * 10 + side + center * 0.2 };
 }
 
+/** What holds all the parts of the long list that this is in. */
+const whole = (e: Element) => e.closest('[data-rows]')?.parentElement;
+
 /** The best place to go from here in the direction, out of those given. */
 function nearest(from: Element, all: Element[], key: Key): { best: Element | null; bestRect: DOMRect | null } {
   const at = all.indexOf(from);
@@ -96,11 +99,12 @@ function nearest(from: Element, all: Element[], key: Key): { best: Element | nul
     const r = reach(a, b, key);
     if (!r || !visible(e)) return;
     if (!across(key) && e.closest('.category-list') && !from.closest('.category-list')) return; // Its own column.
+    if (!across(key) && from.closest('.category-list') && !e.closest('.category-list, .top')) return;
     if (!across(key) && Boolean(from.closest('.board')) !== Boolean(e.closest('.board')) && !e.closest('.top')) return; // Beside each other.
     if (across(key) && Boolean(from.closest('.top')) !== Boolean(e.closest('.top'))) return; // The menu is a row of its own.
     if (across(key) && r.side > 0 && from.closest('li, .category-list')) {
       // Sideways out of a list goes to the next column, whatever its scroll position.
-      if (e.closest('li, .category-list') === null || e.closest('ul, ol, nav') === group) return;
+      if (e.closest('li, .category-list') === null || e.closest('ul, ol, nav') === group || (whole(from) && whole(e) === whole(from))) return;
     }
     let score = r.score;
     if (group?.contains(e)) score -= across(key) ? 0 : 100_000; // Keep to the list while it lasts.
@@ -109,9 +113,16 @@ function nearest(from: Element, all: Element[], key: Key): { best: Element | nul
   return { best, bestRect };
 }
 
-// A long list of channels is in several parts, one after another.
-const before = (e: Element) => e.previousElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.previousElementSibling?.querySelector(':scope > li:last-child') : null);
-const after = (e: Element) => e.nextElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.nextElementSibling?.querySelector(':scope > li') : null);
+// A long list is in several parts, one after another.
+const PART = '[data-rows]';
+const before = (e: Element) => {
+  const b = e.previousElementSibling ?? (e.parentElement!.matches(PART) ? e.parentElement!.previousElementSibling : null);
+  return b?.matches(PART) ? b.lastElementChild : b?.matches(FOCUSABLE) || b?.matches('li') ? b : null;
+};
+const after = (e: Element) => {
+  const a = e.nextElementSibling ?? (e.parentElement!.matches(PART) ? e.parentElement!.nextElementSibling : null);
+  return a?.matches(PART) ? a.firstElementChild : a?.matches(FOCUSABLE) || a?.matches('li') ? a : null;
+};
 
 /** Several entries on at once, as far as they are drawn. False when there is nowhere to go. */
 function hop(key: 'up' | 'down', n: number): boolean {
@@ -125,7 +136,7 @@ function hop(key: 'up' | 'down', n: number): boolean {
 
 /** The entries around this one in its own list. Nearly every press ends here, however long the list. */
 function neighbours(from: Element): Element[] {
-  const entry = from.closest('.channels li, .posters li, .category-list > *');
+  const entry = from.closest('.channels li, .posters li, .category-list button, .manage-list li, .tv-menu button');
   if (!entry) return [];
   const found = [entry], far = entry.closest('.posters') ? 8 : 1; // More than a row of posters.
   for (let e = before(entry), n = 0; e && n < far; e = before(e), n++) found.unshift(e);
@@ -136,6 +147,7 @@ function neighbours(from: Element): Element[] {
 function move(key: Key) {
   const from = current();
   if (!from || (key === 'down' && from.closest('.top'))) return start();
+  if (key === 'up' && from.closest('.top')) return; // Nothing is above it but rows that have scrolled away.
   const near = nearest(from, neighbours(from), key).best;
   if (near) return focusOn(near);
   const { best, bestRect } = nearest(from, [...scope().querySelectorAll(FOCUSABLE)].filter((e) => !e.closest(SKIP)), key);

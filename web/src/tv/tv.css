@@ -16,8 +16,8 @@ html { scrollbar-width: none; }
 .posters .art { transition: none; }
 .posters a:focus { transform: scale(1.06); outline: none; }
 .posters a:focus .art, .galaxy .posters a:focus-visible .art { box-shadow: 0 0 0 4px #ffd36b; }
-.posters li { content-visibility: auto; contain-intrinsic-size: 1px 17rem; contain-intrinsic-size: auto 17rem; overflow-clip-margin: 1rem; }
-.category-list button { content-visibility: auto; contain-intrinsic-size: 1px 2.75rem; contain-intrinsic-size: auto 2.75rem; }
+.posters[data-rows] + .posters[data-rows] { margin-top: 1.5rem; }
+.tv-menu button { content-visibility: auto; contain-intrinsic-size: 1px 2.75rem; contain-intrinsic-size: auto 2.75rem; }
 .film.on.full { animation-name: film-fade; }
 .sign-in { padding-top: 14vh; }
 

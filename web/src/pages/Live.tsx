@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { memo, useEffect, useRef, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { gameName } from '../../../shared/fantasy.ts';
@@ -7,7 +7,7 @@ import { api } from '../api.ts';
 import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { Guide } from '../components/Guide.tsx';
-import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, scroller, SearchBox } from '../components/ui.tsx';
+import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox, useNear } from '../components/ui.tsx';
 import { useShownScores } from '../fantasy.ts';
 import { channelHref, setPick } from '../games.ts';
 import { Player } from '../player/Player.tsx';
@@ -94,14 +94,8 @@ const Channels = memo(function Channels({ accountId, items, later, rest, current
   accountId: string; items: Item[]; later: boolean; rest: string; current: string | null; replace: boolean; onMenu: (e: MouseEvent, item: Item, href: string) => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const [height, setHeight] = useState<string | null>(later ? `${items.length * 3.75}rem` : null); // Only when empty.
-  useEffect(() => {
-    const e = list.current!;
-    const seen = new IntersectionObserver((all) => setHeight(all.at(-1)!.isIntersecting ? null : (h) => h ?? `${e.offsetHeight}px`), { rootMargin: '1000px', root: scroller(e) });
-    seen.observe(e);
-    return () => seen.disconnect();
-  }, []);
-  return <ul ref={list} style={height === null ? undefined : { height }}>{height === null && items.map((ch) => {
+  const height = useNear(list, later ? `${items.length * 3.75}rem` : null);
+  return <ul ref={list} data-rows="" style={height === null ? undefined : { height }}>{height === null && items.map((ch) => {
     const href = `?${rest && `${rest}&`}ch=${encodeURIComponent(ch.id)}`;
     return (
       <li key={ch.id} className="starred-row" onContextMenu={(e) => onMenu(e, ch, href)}>
