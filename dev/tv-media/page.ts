@@ -9,6 +9,7 @@ import { BATTLE } from '../../web/src/sky/battle.ts';
 import { visit } from '../../web/src/sky/bigfoot.ts';
 import { blackHole, field, gas, planet, spiral, stretched } from '../../web/src/sky/deep.ts';
 import { duel, DUEL, DUEL_SIZE } from '../../web/src/sky/duel.ts';
+import { intruder } from '../../web/src/sky/intruder.ts';
 import { VISIT, type Point } from '../../web/src/sky/tear.ts';
 
 const RATE = 30;
@@ -56,6 +57,14 @@ for (const [i, film] of BATTLE.entries()) {
     });
   }
 }
+clips.set('intruder', {
+  name: 'intruder', frames: intruder.length * RATE,
+  start() {
+    const canvas = sheet(540, 540), screen = open(canvas, intruder, { mine: true, toRight: true, text: '', full: false });
+    // Empty at first: see clip.ts.
+    return { canvas, draw(frame) { screen.stage.step(frame ? 1 / RATE : 0); if (!frame) screen.stage.scene.visible = false; screen.draw(); screen.stage.scene.visible = true; }, done() { screen.close(); } };
+  },
+});
 for (const [i, seed] of [0.11, 0.37, 0.62, 0.88].entries()) {
   clips.set(`duel-${i + 1}`, {
     name: `duel-${i + 1}`, frames: DUEL * RATE,

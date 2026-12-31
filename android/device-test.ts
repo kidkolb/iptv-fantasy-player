@@ -270,6 +270,10 @@ try {
   await page(`{ const i = [...document.querySelectorAll('.backdrops input')].find((i) => /battle/i.test(i.value + i.closest('label').textContent)); i.click(); }`);
   await until('battle plays', `(() => { const v = document.querySelector('video.battlefield'); return !!v && v.classList.contains('shown') && v.currentTime > 1 && v.videoWidth > 0; })()`, 30);
   shot('6-battle');
+  await page(`{ [...document.querySelectorAll('button')].find((b) => b.textContent === 'Summon the intruder').click(); }`);
+  await until('the intruder points', `document.querySelector('.intruder video')?.currentTime > 6.5`, 40);
+  shot('6-intruder');
+  await until('the intruder is gone', `!document.querySelector('.intruder')`, 30);
   await page(`{ const i = [...document.querySelectorAll('.backdrops input')].find((i) => /galaxy/i.test(i.closest('label').textContent)); i.click(); }`); // The duel is part of the galaxy.
   await until('galaxy again', `!!document.querySelector('.sky .still') && [...document.querySelectorAll('button')].some((b) => b.textContent === 'Start a duel')`, 10);
 

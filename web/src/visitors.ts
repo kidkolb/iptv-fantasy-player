@@ -1,10 +1,11 @@
-// Now and then something odd happens: a duel among the stars, or Bigfoot and the guide.
+// Now and then something odd happens: a duel among the stars, Bigfoot and the guide, or an unwelcome guest in the battle.
 import { DUEL } from './sky/duel.ts';
+import { DREAD } from './sky/dread.ts';
 import { VISIT } from './sky/tear.ts';
 
 const KEY = 'visitors';
 const sky = () => import('./sky/index.ts');
-export type Visitor = 'duel' | 'bigfoot';
+export type Visitor = 'duel' | 'bigfoot' | 'intruder';
 export const visitorsOn = () => localStorage.getItem(KEY) !== 'off';
 export const setVisitors = (on: boolean) => localStorage.setItem(KEY, on ? 'on' : 'off');
 
@@ -55,6 +56,15 @@ export async function invite(who: Visitor, anywhere = false): Promise<boolean> {
       leave = run(DUEL, act.draw, () => { act.stage.remove(); act.close(); gone(); });
       return true;
     }
+    if (who === 'intruder') {
+      const home = document.querySelector('.sky');
+      if (!home?.querySelector('.battlefield')) return gone(), false;
+      const act = await (await import('./sky/cameo.ts')).cameo();
+      home.append(act.stage);
+      try { await act.start(); } catch (err) { act.close(); throw err; }
+      leave = run(DREAD.length + 0.5, () => { if (!home.isConnected || !home.querySelector('.battlefield')) return false; act.draw(); }, () => { act.close(); gone(); });
+      return true;
+    }
     const target = prey('.guide, .channels') ?? (anywhere ? prey('main') : null);
     if (!target) return gone(), false;
     const m = await sky(), act = m.visit(target);
@@ -77,7 +87,7 @@ export function expectVisitors() {
   const come = async () => {
     if (!visitorsOn()) return void setTimeout(come, wait());
     if (busy()) return void setTimeout(come, 15_000);
-    const order: Visitor[] = last === 'duel' || (last === null && Math.random() < 0.5) ? ['bigfoot', 'duel'] : ['duel', 'bigfoot'];
+    const order: Visitor[] = (last !== null && last !== 'bigfoot') || (last === null && Math.random() < 0.5) ? ['bigfoot', 'duel', 'intruder'] : ['duel', 'intruder', 'bigfoot'];
     for (const who of order) if (await invite(who)) { last = who; break; }
     setTimeout(come, wait());
   };

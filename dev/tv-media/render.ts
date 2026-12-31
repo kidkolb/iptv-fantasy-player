@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build, preview } from 'vite';
 
-// Clips go here, and pictures of the sky to web/src/sky/still.
+// Clips go here, the intruder and pictures of the sky to web/src/sky/still.
 const OUT = resolve('web/src/tv/media');
 const [part, parts] = (process.argv[2] ?? '1/1').split('/').map(Number) as [number, number];
 const only = process.argv[3] ?? '';
@@ -32,7 +32,7 @@ await page.goto(`http://127.0.0.1:${4400 + part}/page.html`);
 await page.waitForFunction('window.studio');
 
 /** Runs ffmpeg on pictures that come one after another. */
-const home = (file: string) => file.endsWith('.webp') ? resolve('web/src/sky/still') : file.startsWith('large-') ? resolve('web/src/sky/battle') : OUT;
+const home = (file: string) => file === 'intruder.webm' ? resolve('web/src/sky') : file.endsWith('.webp') ? resolve('web/src/sky/still') : file.startsWith('large-') ? resolve('web/src/sky/battle') : OUT;
 function encoder(file: string, args: string[], rate = 30) {
   const f = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(rate), '-c:v', 'png', '-i', '-', ...args, join(home(file), file.replace('large-', ''))], { stdio: ['pipe', 'inherit', 'inherit'] });
   const over = once(f, 'close');

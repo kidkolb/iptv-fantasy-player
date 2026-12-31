@@ -109,6 +109,7 @@ function Appearance() {
           </label>
           <div className="actions">
             <button type="button" onClick={() => void invite('bigfoot', true)}>Call Bigfoot</button>
+            {back === 'battle' && <button type="button" onClick={() => void invite('intruder')}>Summon the intruder</button>}
             {back === 'galaxy' && <button type="button" onClick={() => void invite('duel')}>Start a duel</button>}
             {back === 'galaxy' && <button type="button" onClick={() => feed()}>Feed the black hole</button>}
           </div>
