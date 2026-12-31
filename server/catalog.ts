@@ -35,7 +35,7 @@ function inOrder(items: CatalogItem[], ids: ReadonlySet<string>) {
 function filterItems(items: CatalogItem[], f: { q?: string; category?: string }) {
   const words = searchable(f.q ?? '').split(/\s+/).filter(Boolean);
   return items.filter((i) =>
-    (!f.category || i.categoryIds.includes(f.category)) && words.every((w) => i.search.includes(w)));
+    (!f.category || i.categoryIds.includes(f.category)) && words.every((w) => (i.search ??= searchable(i.name)).includes(w)));
 }
 
 type Links = Pick<MediaLinks, 'image' | 'media'>;
@@ -113,7 +113,8 @@ export class Catalog {
       id: i.id, name: i.name, number: i.number, year: i.year, rating: i.rating,
       hidden: this.#hidden.get(a.id, kind).items.has(i.id),
       favorite: this.#favorites.get(a.id, kind).has(i.id),
-      image: i.image && this.#links.image(userId, i.image),
+      image: i.image && URL.canParse(i.image) ? this.#links.image(userId, i.image) : null,
+      categoryIds: i.categoryIds,
     };
   }
 

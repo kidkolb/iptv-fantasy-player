@@ -218,7 +218,7 @@ Add an account with server `http://127.0.0.1:8090` and one of these logins:
 
 ## Hiding what you don't use
 
-Choose **Hide or show channels** above any list (movies and series have the same). Untick categories or single entries, or search and use **Hide … matching** to hide them all at once, with undo. Hidden entries leave the lists and search. The choice is saved per account and nothing changes at the provider. New channels in a hidden category stay hidden.
+Right-click a channel or category, or hold OK on it on a TV, to hide it, its whole category, or every category with the same label in front (such as `UK|`). For more at once, choose **Hide or show** in the side list: **Countries and groups** lists those labels, and **Only this** hides everything else. Movies and series have the same. Untick categories or single entries, or search and use **Hide … matching** to hide them all at once, with undo. Hidden entries leave the lists and search. The choice is saved per account and nothing changes at the provider. New channels in a hidden category stay hidden.
 
 ## Tests
 

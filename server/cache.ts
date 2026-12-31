@@ -4,7 +4,19 @@ export interface CachePolicy {
   ttlMs: number;
   /** After the TTL, how long the old value may still be served while a refresh runs or fails. */
   staleMs: number;
+  /** Also kept in the keeper, if there is one. */
+  keep?: boolean;
 }
+
+/** Somewhere that outlasts the app being closed. */
+export interface Keeper {
+  load(key: string): Promise<{ at: number; value: unknown } | null>;
+  save(key: string, value: unknown): Promise<void>;
+  clear(prefix: string): Promise<void>;
+}
+
+/** An old copy is shown for a while before it is replaced, so that opening the app is not held up. */
+const SETTLE = 90_000;
 
 /**
  * Bounded in-memory cache for provider metadata; never used for media.
@@ -17,7 +29,10 @@ export class Cache {
   #weight = 0;
   #maxWeight: number;
 
-  constructor(maxWeight: number) {
+  #keeper: Keeper | undefined;
+
+  constructor(maxWeight: number, keeper?: Keeper) {
+    this.#keeper = keeper;
     this.#maxWeight = maxWeight;
   }
 
@@ -33,30 +48,39 @@ export class Cache {
       }
       return hit.value as T;
     }
-    return this.#load(key, policy, load);
+    return this.#load(key, policy, load, !refresh);
   }
 
-  #load<T>(key: string, policy: CachePolicy, load: () => Promise<T>): Promise<T> {
+  #load<T>(key: string, policy: CachePolicy, load: () => Promise<T>, useKept = false): Promise<T> {
     const running = this.#loading.get(key);
     if (running) return running as Promise<T>;
-    const p: Promise<T> = load()
-      .then((value) => {
-        // Skipped if the key was cleared while loading.
-        if (this.#loading.get(key) === p) this.#set(key, value, policy);
-        return value;
-      })
+    const keeper = policy.keep ? this.#keeper : undefined;
+    const current = () => this.#loading.get(key) === p; // Not if the key was cleared while loading.
+    const find = async () => {
+      const kept = useKept && keeper ? await keeper.load(key).catch(() => null) : null;
+      if (kept && Date.now() < kept.at + policy.ttlMs + policy.staleMs) {
+        if (current()) this.#set(key, kept.value, policy, kept.at);
+        return kept.value as T;
+      }
+      const value = await load();
+      if (current()) {
+        this.#set(key, value, policy);
+        if (!Array.isArray(value) || value.length) keeper?.save(key, value).catch(() => {});
+      }
+      return value;
+    };
+    const p: Promise<T> = find()
       .finally(() => {
-        if (this.#loading.get(key) === p) this.#loading.delete(key);
+        if (current()) this.#loading.delete(key);
       });
     this.#loading.set(key, p);
     return p;
   }
 
-  #set(key: string, value: unknown, policy: CachePolicy) {
+  #set(key: string, value: unknown, policy: CachePolicy, at = Date.now()) {
     this.#remove(key);
     const weight = Array.isArray(value) ? value.length + 1 : 10;
-    const now = Date.now();
-    this.#entries.set(key, { value, weight, freshUntil: now + policy.ttlMs, staleUntil: now + policy.ttlMs + policy.staleMs });
+    this.#entries.set(key, { value, weight, freshUntil: Math.max(at + policy.ttlMs, at < Date.now() - SETTLE ? Date.now() + SETTLE : 0), staleUntil: at + policy.ttlMs + policy.staleMs });
     this.#weight += weight;
     for (const [oldest, e] of this.#entries) {
       if (this.#weight <= this.#maxWeight || oldest === key) break;
@@ -73,6 +97,7 @@ export class Cache {
   }
 
   clear(prefix: string) {
+    this.#keeper?.clear(prefix).catch(() => {});
     for (const key of [...this.#entries.keys()]) if (key.startsWith(prefix)) this.#remove(key);
     for (const key of [...this.#loading.keys()]) if (key.startsWith(prefix)) this.#loading.delete(key);
   }

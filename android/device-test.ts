@@ -150,6 +150,12 @@ try {
   await until('back to the list', `!document.querySelector('.tv-player')`);
   await sleep(1000);
   check('stream is let go on the list', await streams() === 0, await streams());
+  shell('input keyevent --longpress 23');
+  await until('holding OK opens the menu', `/Hide this channel/.test(document.querySelector('.context-menu')?.textContent)`, 10);
+  shot('4-hold');
+  check('holding OK does not start the channel', await page(`!document.querySelector('.tv-player')`));
+  await press('back');
+  await until('back closes the menu', `!document.querySelector('.context-menu')`, 5);
   await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Movies').focus(); window.seen.length = 0; }`);
   await press('ok');
   await until('movies listed', `document.querySelectorAll('.posters a').length > 5`);
@@ -168,6 +174,7 @@ try {
   shell(`monkey -p ${APP} -c android.intent.category.LEANBACK_LAUNCHER 1`);
   page = await connect();
   await until('account is still there after a restart', `document.querySelectorAll('.channels a.channel').length > 20`);
+  check('lists are kept on the TV', await page(`new Promise((done) => { const r = indexedDB.open('iptv-player', 1); r.onsuccess = () => { const n = r.result.transaction('lists').objectStore('lists').count(); n.onsuccess = () => { r.result.close(); done(n.result); }; }; r.onerror = () => done(0); })`) >= 2);
   check('no login readable on disk', !/demo-pass/.test(shell(`run-as ${APP} cat files/vault 2>/dev/null || true`)));
   await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Fantasy').click(); }`);
   await until('fantasy page', `document.body.innerText.includes('Touchdown pass')`);

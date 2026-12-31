@@ -3,6 +3,7 @@
 import './polyfills.ts';
 import type { AppError } from '../../../server/errors.ts';
 import { localBackend, type Device } from './local.ts';
+import { shelf } from './shelf.ts';
 
 export type ToWorker =
   | { type: 'start'; saved: string }
@@ -29,6 +30,7 @@ onmessage = ({ data: m }: MessageEvent<ToWorker>) => {
       save: (data) => send({ type: 'save', data }),
       fetch: (address, timeout) => request((id) => ({ type: 'fetch', id, address, timeout })),
       espnFound: async () => (await request<{ league: string }>((id) => ({ type: 'find', id }))).league,
+      lists: shelf,
     };
     backend = localBackend(device);
     return send({ type: 'ready' });

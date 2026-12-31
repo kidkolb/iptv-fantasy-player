@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Category } from '../../../shared/types.ts';
 import { TV } from '../tv/mode.ts';
 import { Picture } from '../tv/Picture.tsx';
@@ -76,14 +76,28 @@ export function SearchBox({ value, onChange, label }: { value: string; onChange:
 }
 
 /** A side list on wide screens and a native select on narrow ones; CSS shows one of the two. */
-export function Categories({ items, value, onChange, onMenu }: {
-  items: Category[]; value: string; onChange: (id: string) => void; onMenu: (c: Category) => (e: MouseEvent) => void;
+export function Categories({ items, value, onChange, onMenu, onManage }: {
+  items: Category[] | undefined; value: string; onChange: (id: string) => void; onMenu: (c: Category) => (e: MouseEvent) => void; onManage: () => void;
+}) {
+  const latest = useRef({ onChange, onMenu, onManage });
+  latest.current = { onChange, onMenu, onManage };
+  return (
+    <CategoryList items={items ?? NONE} value={value} onChange={useCallback((id: string) => latest.current.onChange(id), [])}
+      onMenu={useCallback((c: Category) => (e: MouseEvent) => latest.current.onMenu(c)(e), [])} onManage={useCallback(() => latest.current.onManage(), [])} />
+  );
+}
+const NONE: Category[] = [];
+
+/** There can be hundreds, so they are left alone while the list beside them grows. */
+const CategoryList = memo(function CategoryList({ items, value, onChange, onMenu, onManage }: {
+  items: Category[]; value: string; onChange: (id: string) => void; onMenu: (c: Category) => (e: MouseEvent) => void; onManage: () => void;
 }) {
   return (
     <>
       <nav className="category-list" aria-label="Categories">
         <button type="button" aria-pressed={value === ''} onClick={() => onChange('')}><span>All</span></button>
         <button type="button" aria-pressed={value === FAVORITES} onClick={() => onChange(FAVORITES)}><span>★ Favorites</span></button>
+        <button type="button" onClick={onManage}><span>Hide or show…</span></button>
         {items.map((c) => (
           <button key={c.id} type="button" aria-pressed={c.id === value} onClick={() => onChange(c.id)} onContextMenu={onMenu(c)}>
             <span>{c.favorite && '★ '}{c.name}</span>
@@ -98,7 +112,7 @@ export function Categories({ items, value, onChange, onMenu }: {
       </select>
     </>
   );
-}
+});
 
 export function NoMatches({ favorites, searching, what }: { favorites: boolean; searching: boolean; what: string }) {
   return favorites && !searching

@@ -159,9 +159,31 @@ public final class MainActivity extends Activity {
         if (espn != null) return espn.key(event) || super.dispatchKeyEvent(event);
         String key = nameOf(event.getKeyCode());
         if (key == null) return super.dispatchKeyEvent(event);
+        if (key.equals("ok")) {
+            onOk(event);
+            return true;
+        }
         boolean arrow = key.equals("up") || key.equals("down") || key.equals("left") || key.equals("right");
         if (event.getAction() == KeyEvent.ACTION_DOWN && (arrow || event.getRepeatCount() == 0)) press(key, event.getRepeatCount() > 0);
         return true;
+    }
+
+    private boolean okDown, okHeld;
+
+    /** A press counts when let go. Held for half a second it is the menu button instead, which few remotes have. */
+    private void onOk(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() == 0) {
+                okDown = true;
+                okHeld = false;
+            } else if (okDown && !okHeld && (event.isLongPress() || event.getEventTime() - event.getDownTime() >= 500)) {
+                okHeld = true;
+                press("menu", false);
+            }
+        } else if (event.getAction() == KeyEvent.ACTION_UP) {
+            if (okDown && !okHeld && !event.isCanceled()) press("ok", false);
+            okDown = false;
+        }
     }
 
     void keepAwake(boolean on) {

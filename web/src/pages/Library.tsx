@@ -1,5 +1,5 @@
 import { memo, type MouseEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { Item } from '../../../shared/types.ts';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
 import { useMenus } from '../components/ContextMenu.tsx';
@@ -12,6 +12,7 @@ import { AllHidden, ManageLink, RefreshLink } from './Live.tsx';
 export function Library({ kind }: { kind: 'movies' | 'series' }) {
   const { accountId = '' } = useParams();
   const c = useCatalog(accountId, kind);
+  const navigate = useNavigate();
   const menus = useMenus(accountId, kind, c);
   const title = kind === 'movies' ? 'Movies' : 'Series';
 
@@ -29,7 +30,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
 
   return (
     <main className="library">
-      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} />
+      <Categories items={c.categories.data} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} onManage={() => void navigate('manage')} />
       {menus.view}
       <section aria-label={title}>
         <div className="library-head">

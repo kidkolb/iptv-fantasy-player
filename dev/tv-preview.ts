@@ -24,11 +24,11 @@ const fake = `<script>
     speed: say('speed'), type: (r) => { const q = JSON.parse(r); log.push(['type', q]); const value = prompt(q.label, q.value); window.tvEvent({ type: 'text', value: value ?? q.value }); }, espn: say('espn'), espnFound: () => '', exit: say('exit'), version: () => '1.0.0',
     update: (v) => { log.push(['update', v]); let percent = 0; const t = setInterval(() => { percent += 20; window.tvEvent({ type: 'update', state: percent > 100 ? 'key' : 'downloading', percent }); if (percent > 100) clearInterval(t); }, 200); },
   };
-  const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back' };
+  const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', PageDown: 'forward', PageUp: 'rewind' };
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return; // Sent on by the app itself.
     const typing = e.target.matches?.('input:not([type=checkbox]):not([type=range])');
-    const key = keys[e.key] ?? (e.key === 'Enter' && !typing ? 'ok' : null);
+    const key = keys[e.key] ?? (typing ? null : { Enter: 'ok', m: 'menu' }[e.key]);
     if (!key) return;
     e.preventDefault();
     e.stopPropagation(); // As on the TV, where the page never sees the button itself.

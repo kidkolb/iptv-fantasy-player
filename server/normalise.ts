@@ -38,17 +38,23 @@ export const safeExt = (v: unknown) => {
   return s && /^[a-z0-9]{1,5}$/.test(s) ? s : 'mp4';
 };
 
+/** Checked in full only for what is shown: there can be a hundred thousand. */
+const likelyUrl = (v: unknown) => {
+  const s = str(v);
+  return s && s.length < 2048 && /^https?:\/\/[^\s/?#]/i.test(s) ? s : null;
+};
 const httpUrl = (v: unknown) => {
   const s = str(v);
   return s && s.length < 2048 && /^https?:\/\//i.test(s) && URL.canParse(s) ? s : null;
 };
 
-export const searchable = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const searchable = (s: string) => (/^[\x00-\x7f]*$/.test(s) ? s : s.normalize('NFD').replace(/\p{M}/gu, '')).toLowerCase();
 
 export interface CatalogItem {
   id: string;
   name: string;
-  search: string;
+  /** Made when first searched: that takes a while for a long list. */
+  search?: string;
   image: string | null;
   number: number | null;
   year: string | null;
@@ -77,8 +83,7 @@ export function parseCatalog(raw: unknown, idField: 'stream_id' | 'series_id'): 
     out.push({
       id,
       name,
-      search: searchable(name),
-      image: httpUrl(o.stream_icon) ?? httpUrl(o.cover),
+      image: likelyUrl(o.stream_icon) ?? likelyUrl(o.cover),
       number: num(o.num),
       year: yearOf(o),
       rating: ratingOf(o),

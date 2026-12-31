@@ -46,6 +46,7 @@ export interface Item {
   rating: string | null;
   hidden: boolean;
   favorite: boolean;
+  categoryIds: string[];
 }
 
 /** `hidden` counts everything the owner has hidden in this section, whatever the filter. */

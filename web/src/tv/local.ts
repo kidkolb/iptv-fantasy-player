@@ -1,7 +1,7 @@
 import type { FantasySettings } from '../../../shared/fantasy.ts';
 import type { HideTarget, Kind, PlayKind } from '../../../shared/types.ts';
 import type { OpenAccount } from '../../../server/accounts.ts';
-import { Cache } from '../../../server/cache.ts';
+import { Cache, type Keeper } from '../../../server/cache.ts';
 import { Catalog } from '../../../server/catalog.ts';
 import { AppError, badRequest, notFound, statusError } from '../../../server/errors.ts';
 import { ESPN, Fantasy } from '../../../server/fantasy.ts';
@@ -30,6 +30,8 @@ export interface Device {
   /** Bytes from one of the addresses in Local.java. The note says what went wrong, or is 'ok'. */
   fetch(address: string, timeout: number): Promise<{ status: number; note: string; body: ArrayBuffer }>;
   espnFound(): Promise<string>;
+  /** Where lists stay when the app closes. */
+  lists?: Keeper;
 }
 let device: Device;
 
@@ -101,10 +103,10 @@ export function localBackend(on: Device) {
   };
 
   const xtream = new Xtream({ json });
-  const catalog = new Catalog(xtream, new Cache(300_000), {
+  const catalog = new Catalog(xtream, new Cache(300_000, device.lists), {
     image: (_user, url) => `/native/image?u=${encodeURIComponent(url)}`,
     media: (_user, _account, url) => url, // Goes straight to the player on this device.
-  }, hidden, favorites, { ttlMs: 12 * 3_600_000, staleMs: 24 * 3_600_000 }); // Reading a long list again takes a TV seconds, so not while someone is watching.
+  }, hidden, favorites, { ttlMs: 12 * 3_600_000, staleMs: 14 * 24 * 3_600_000, keep: true }); // Reading a long list takes a TV many seconds, so an old one is shown first.
   const fantasy = new Fantasy(
     { load: () => saved.fantasy, save: (_user, data) => { saved.fantasy = data; save(); } },
     (url) => get('/native/get?u=', url, 15_000),

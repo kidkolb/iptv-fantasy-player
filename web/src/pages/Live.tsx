@@ -19,6 +19,7 @@ export function Live() {
   const [params] = useSearchParams();
   const channelId = params.get('ch');
   const c = useCatalog(accountId, 'live');
+  const navigate = useNavigate();
   const menus = useMenus(accountId, 'live', c);
 
   // Another category or search starts at its top.
@@ -52,12 +53,12 @@ export function Live() {
   return (
     <main className={`live ${channelId ? 'watching' : ''}`}>
       <h1 className="visually-hidden">Live TV</h1>
-      <Categories items={c.categories.data ?? []} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} />
+      <Categories items={c.categories.data} value={c.category} onChange={c.setCategory} onMenu={menus.onCategory} onManage={() => void navigate('manage')} />
       {menus.view}
       <section ref={column} className="channels" aria-label="Channels">
         <SearchBox label="Search channels" value={c.q} onChange={c.setSearch} />
         <ManageLink hidden={c.hidden} what="channels" />
-        {c.items.isPending ? <Loading label="Loading channels…" />
+        {c.items.isPending ? <Loading label={TV ? 'Loading channels… The first time can take a minute.' : 'Loading channels…'} />
           : c.items.isError && c.pages.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />
           : c.total === 0 ? <NoMatches favorites={c.onFavorites} searching={c.q !== ''} what="channels" />
           : (
@@ -150,7 +151,7 @@ export function ManageLink({ hidden, what }: { hidden: number; what: string }) {
   return (
     <p className="manage-link">
       <Link to="manage">Hide or show {what}</Link>
-      {hidden > 0 && <span className="muted">{hidden.toLocaleString()} hidden</span>}
+      <span className="muted">{TV ? 'Hold OK' : 'Right-click'} on anything to hide it{hidden > 0 && ` · ${hidden.toLocaleString()} hidden`}</span>
     </p>
   );
 }

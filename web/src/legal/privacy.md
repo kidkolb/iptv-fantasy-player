@@ -10,7 +10,7 @@ The publisher receives no information about you. There are no ads, no analytics 
 
 - The name, server address, username and password of each provider account you add.
 - Your favorites, hidden channels and player settings.
-- Temporary copies of web files and artwork, so pages open faster.
+- Temporary copies of web files and artwork, and on Fire TV of your provider's channel and title lists, so pages open faster.
 
 ## How it is used
 

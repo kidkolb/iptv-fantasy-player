@@ -8,6 +8,15 @@ const SKIP = '.fantasy-popups, .posters .star, [hidden]';
 const START = ['[role="alert"] button', '.board [tabindex="0"]', '.channels [aria-current]', '.channels li a', '.posters a', 'main form input[name]', '.episodes button', 'main .actions .primary', 'main a, main button, main input', '.top a'];
 const NEARBY = 150; // Lists can hold thousands of rows; only these many either way are always measured.
 
+/** Entries of a long list. */
+const ENTRY = '.channels li, .category-list > *, .manage-list li';
+/** What has taken the place of an entry that was hidden. */
+function successor(): Element | null {
+  if (!spot || spot.path !== location.pathname) return null;
+  const e = document.elementFromPoint(spot.x, spot.y)?.closest(ENTRY);
+  return e ? (e.matches(FOCUSABLE) ? e : e.querySelector(FOCUSABLE)) : null;
+}
+
 type Handler = (key: Key) => boolean;
 let handler: Handler | null = null;
 /** Lets the player take the keys first. Return true when a key is used up. */
@@ -17,7 +26,7 @@ export function takeKeys(h: Handler) {
 }
 
 const lastOn = new Map<string, string>(); // The link used last on each page, to return to it.
-const scope = () => document.querySelector('.tv-menu') ?? document.querySelector('.tv-player') ?? document.getElementById('root')!;
+const scope = () => document.querySelector('.tv-menu') ?? document.querySelector('.context-menu') ?? document.querySelector('.tv-player') ?? document.getElementById('root')!;
 const visible = (e: Element) => {
   const r = e.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -27,6 +36,7 @@ const current = () => (document.activeElement instanceof HTMLElement && document
 
 const isText = (e: Element | null): e is HTMLInputElement => e instanceof HTMLInputElement && !['checkbox', 'radio', 'range'].includes(e.type);
 let latest: HTMLElement | null = null; // Where the focus was last put.
+let spot: { x: number; y: number; path: string } | null = null; // And where that was on screen.
 
 export function focusOn(e: Element | null | undefined) {
   if (!(e instanceof HTMLElement)) return;
@@ -37,6 +47,9 @@ export function focusOn(e: Element | null | undefined) {
   }
   e.focus({ preventScroll: true });
   if (!e.closest('.top')) e.scrollIntoView({ block: 'center', inline: 'nearest' });
+  if (e.closest('.context-menu, .tv-menu')) return; // Those close again, and it is the place behind them that counts.
+  const r = e.closest(ENTRY)?.getBoundingClientRect();
+  spot = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, path: location.pathname } : null;
 }
 
 /** The menu is only a fallback for a key press: on its own it would win while a page is still loading. */
@@ -96,14 +109,25 @@ function nearest(from: Element, all: Element[], key: Key): { best: Element | nul
   return { best, bestRect };
 }
 
+// A long list of channels is in several parts, one after another.
+const before = (e: Element) => e.previousElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.previousElementSibling?.querySelector(':scope > li:last-child') : null);
+const after = (e: Element) => e.nextElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.nextElementSibling?.querySelector(':scope > li') : null);
+
+/** Several entries on at once, as far as they are drawn. False when there is nowhere to go. */
+function hop(key: 'up' | 'down', n: number): boolean {
+  const from = current()?.closest(ENTRY);
+  let to = from;
+  for (let i = 0; to && i < n; i++) { const next = (key === 'down' ? after : before)(to); if (!next) break; to = next; }
+  if (!to || to === from) return false;
+  focusOn(to.matches(FOCUSABLE) ? to : to.querySelector(FOCUSABLE));
+  return true;
+}
+
 /** The entries around this one in its own list. Nearly every press ends here, however long the list. */
 function neighbours(from: Element): Element[] {
   const entry = from.closest('.channels li, .posters li, .category-list > *');
   if (!entry) return [];
   const found = [entry], far = entry.closest('.posters') ? 8 : 1; // More than a row of posters.
-  // A long list is in several parts, one after another.
-  const before = (e: Element) => e.previousElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.previousElementSibling?.querySelector(':scope > li:last-child') : null);
-  const after = (e: Element) => e.nextElementSibling ?? (e.parentElement!.matches('.channels ul') ? e.parentElement!.nextElementSibling?.querySelector(':scope > li') : null);
   for (let e = before(entry), n = 0; e && n < far; e = before(e), n++) found.unshift(e);
   for (let e = after(entry), n = 0; e && n < far; e = after(e), n++) found.push(e);
   return found.flatMap((e) => (e.matches(FOCUSABLE) ? e : [...e.querySelectorAll(FOCUSABLE)]));
@@ -203,6 +227,7 @@ function press() {
 function back() {
   const menu = document.querySelector('.tv-menu');
   if (menu) return void menu.dispatchEvent(new Event('close'));
+  if (document.querySelector('.context-menu')) return void current()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   const top = /^\/(a\/[^/]+\/(live|movies|series)|settings|chess|fantasy)?\/?$/.test(location.pathname);
   if (!top) return history.back();
   if (current()?.closest('.top')) return window.Tv.exit();
@@ -224,7 +249,7 @@ function onBoard(key: Key): boolean {
 export const remember = (href: string) => { latest = null; lastOn.set(location.pathname, href); };
 
 export function startRemote() {
-  let drawing = false;
+  let drawing = false, held = 0;
   onTv((e) => {
     if (e.type === 'text') {
       const box = typing;
@@ -246,6 +271,12 @@ export function startRemote() {
       const next = Number(slider.value) + (key === 'right' ? 10 : -10);
       return setValue(slider, String(Math.min(100, Math.max(0, next))));
     }
+    // The longer a button is held, the faster it goes. The skip buttons go ten at a time.
+    held = e.repeat ? held + 1 : 0;
+    if ((key === 'up' || key === 'down') && held > 8 && hop(key, held > 24 ? 8 : 3)) return;
+    if (key === 'forward' || key === 'channeldown') return void hop('down', 10);
+    if (key === 'rewind' || key === 'channelup') return void hop('up', 10);
+    if (key === 'menu') return void current()?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     if (key === 'up' || key === 'down' || across(key)) move(key);
     else if (key === 'ok') press();
     else if (key === 'back') back();
@@ -256,7 +287,8 @@ export function startRemote() {
     // A button that is busy loses the focus. Wait for it, instead of jumping elsewhere.
     if (latest?.isConnected && scope().contains(latest) && visible(latest)) {
       if (!latest.matches(':disabled')) focusOn(latest);
-    } else start(false);
+    } else if (latest && !latest.isConnected && successor()) focusOn(successor());
+    else start(false);
   }, 250);
 }
 export { move, press };

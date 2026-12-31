@@ -2,9 +2,12 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useSearchParams } from 'react-router';
 import type { Category, Item, Kind, Page } from '../../shared/types.ts';
 import { api } from './api.ts';
+import { TV } from './tv/mode.ts';
 
 /** Rows of channels are only drawn near the screen, so more of them can be fetched ahead. */
 const PAGE = 60, CHANNELS = 180;
+/** On a TV the lists only change here, and asking again means every page that was scrolled through. */
+const fresh = { staleTime: TV ? Infinity : 5 * 60_000 };
 /** Stands in for a category id in the URL. */
 export const FAVORITES = '*favorites';
 
@@ -23,11 +26,13 @@ export function useCatalog(accountId: string, kind: Kind, manage = false) {
   }, { replace: true });
 
   const categories = useQuery({
+    ...fresh,
     queryKey: ['catalog', accountId, kind, 'categories', manage],
     queryFn: ({ signal }) => api<Category[]>(`/accounts/${accountId}/${kind}/categories?manage=${manage}`, { signal }),
   });
 
   const items = useInfiniteQuery({
+    ...fresh,
     queryKey: ['catalog', accountId, kind, 'items', manage, category, q],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {

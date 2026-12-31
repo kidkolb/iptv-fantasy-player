@@ -20,8 +20,8 @@ async function load(address: string, timeout: number) {
 export function startBackend(): Backend {
   const asked = new Map<number, { done: (v: unknown) => void; fail: (e: unknown) => void }>();
   const backend = new Promise<Backend>((use) => {
-    const here = () => import('./local.ts').then((m) => use(m.localBackend({
-      saved: window.Tv.load(), save: (d) => window.Tv.save(d), fetch: load, espnFound: async () => window.Tv.espnFound(),
+    const here = () => Promise.all([import('./local.ts'), import('./shelf.ts')]).then(([m, { shelf }]) => use(m.localBackend({
+      saved: window.Tv.load(), save: (d) => window.Tv.save(d), fetch: load, espnFound: async () => window.Tv.espnFound(), lists: shelf,
     } satisfies Device)));
     let worker: Worker;
     try { worker = new Worker(new URL('./backend.worker.ts', import.meta.url), { type: 'module' }); } catch { return void here(); }
