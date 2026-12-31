@@ -15,7 +15,7 @@ export function useSaveFantasy() {
     onMutate: (part) => client.setQueryData<FantasySettings>(['fantasy'], (s) => s && { ...s, ...part }),
     onError: () => client.invalidateQueries({ queryKey: ['fantasy'] }),
     onSuccess: (_r, part) => {
-      if ('mine' in part || 'theirs' in part || 'away' in part || 'league' in part) void client.invalidateQueries({ queryKey: ['fantasy-scores'] });
+      if ('mine' in part || 'theirs' in part || 'league' in part) void client.invalidateQueries({ queryKey: ['fantasy-scores'] });
     },
   });
 }
@@ -28,7 +28,7 @@ export function usePreviewFantasy() {
 
 const lineupKey = (s: FantasySettings | undefined) => (s?.league
   ? `league ${s.league.leagueId} ${s.league.teamId}`
-  : [s?.away, ...s?.mine ?? [], '-', ...s?.theirs ?? []].map((p) => (typeof p === 'object' ? p.id : p)).join());
+  : [...s?.mine ?? [], '-', ...s?.theirs ?? []].map((p) => (typeof p === 'object' ? p.id : p)).join());
 
 export const useScores = (s: FantasySettings | undefined) =>
   useQuery({

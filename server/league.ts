@@ -11,6 +11,8 @@ export const LEAGUES = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
 export interface LeagueAccess {
   /** `players` asks for these only, by ESPN's numbers. */
   get(path: string, players?: number[]): Promise<{ status: number; text: string }>;
+  /** A team's own picture, which ESPN shows only to people who are signed in. */
+  picture?(url: string): Promise<Uint8Array | null>;
   /** The league last opened in the ESPN window, and the visitor's ESPN id. */
   found?(): Promise<{ leagueId: string; teamId: string | null; member: string | null } | null>;
 }
@@ -30,12 +32,15 @@ export const projectionsPath = (season: number, week: number) => `${standard(sea
 export const LEAGUE_PATH = /^\/seasons\/\d{4}\/segments\/0\/(leagues\/\d{1,15}|leaguedefaults\/3)\?[\w=&]*$/;
 export const playerFilter = (ids: number[]) => ({ 'x-fantasy-filter': JSON.stringify({ players: { filterIds: { value: ids.map(Number) } } }) });
 
+/** Pictures people sent to ESPN for their team. Nothing else on that server is ever asked for with a sign-in. */
+export const UPLOADED = /^https:\/\/mystique-api\.fantasy\.espn\.com\/apis\/v1\/domains\/lm\/images\/[\w-]{1,64}$/;
+
 /** The picture a team chose. Another member can point it anywhere, so nothing on the home network is asked for. */
 export function teamLogo(t: Json): string | null {
   const address = String(t?.logo ?? '');
   if (!URL.canParse(address)) return null;
   const url = new URL(address);
-  if (url.protocol !== 'https:' || url.port || url.username || !/\.[a-z]{2,}$/i.test(url.hostname) || /\.(local|lan|internal|home|arpa)$/i.test(url.hostname)) return null;
+  if (!/^https?:$/.test(url.protocol) || url.port || url.username || !/\.[a-z]{2,}$/i.test(url.hostname) || /\.(local|lan|internal|home|arpa)$/i.test(url.hostname)) return null;
   return url.href;
 }
 

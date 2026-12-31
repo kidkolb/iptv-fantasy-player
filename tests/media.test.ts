@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { UPLOADED } from '../server/league.ts';
+import { pictureType } from '../server/media.ts';
 import { logs, mock, PASSWORD, withAccount } from './helpers.ts';
 
 describe('media', () => {
@@ -54,6 +56,14 @@ describe('media', () => {
     const res = await call('GET', image);
     assert.equal(res.headers['content-type'], 'image/jpeg');
   });
+});
+
+it('uses an ESPN sign-in only for pictures sent to ESPN', () => {
+  const at = 'https://mystique-api.fantasy.espn.com/apis/v1/domains/lm/images/';
+  assert.ok(UPLOADED.test(`${at}14b70890-213c-11f1-925d-9707aef79b0b`));
+  for (const url of [at, `${at}a/b`, `${at}a?x=1`, `${at}..`, `${at}a\nb`, `http${at.slice(5)}a`, `https://a.example/${at}a`, at.replace('.com', '.com.a.example') + 'a', at.replace('https://', 'https://a@') + 'a']) assert.ok(!UPLOADED.test(url), url);
+  assert.equal(pictureType(Buffer.from('<svg onload="x">')), null);
+  assert.equal(pictureType(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
 });
 
 it('never exposes provider logins in responses or logs', async () => {

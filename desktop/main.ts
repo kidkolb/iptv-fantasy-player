@@ -6,7 +6,7 @@ import { dirname, join, sep } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, net, safeStorage, session, shell, utilityProcess } from 'electron';
 import { NOTICES_URL } from '../shared/edition.ts';
 import { DONATE_URL, FANTASY_URL } from '../shared/links.ts';
-import { findLeague, openFantasy, readLeague } from './fantasy.ts';
+import { findLeague, openFantasy, readLeague, readPicture } from './fantasy.ts';
 import type { ServerReady, ServerStart, ShellReply, ShellRequest } from './server.ts';
 import { Updater } from './update.ts';
 
@@ -64,6 +64,7 @@ async function startServer(): Promise<ServerReady> {
   const answer = async (r: ShellRequest) => {
     switch (r.ask) {
       case 'league': return readLeague(r.path, r.players);
+      case 'picture': return readPicture(r.url);
       case 'found': return findLeague();
       case 'update': return updater.status(r.now);
       case 'show': return r.file.startsWith(videoDir + sep) && shell.showItemInFolder(r.file);

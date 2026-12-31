@@ -4,7 +4,7 @@ import { useFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop } from '../games.ts';
 import { Logo } from './Logo.tsx';
 
-/** The matchup score over the video: home on the left, away on the right. */
+/** The matchup score over the video: the viewer's team on the left. */
 export function Scoreboard() {
   const settings = useFantasy().data;
   const scores = useShownScores();

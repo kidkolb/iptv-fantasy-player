@@ -53,7 +53,8 @@ export class Fantasy {
   settings(userId: number): FantasySettings {
     const data = this.#store.load(userId);
     if (!data) return DEFAULT_SETTINGS;
-    const { seeThrough, ...saved } = JSON.parse(data); // 0.6 had a tick box instead of the slider.
+    // 0.6 had a tick box instead of the slider, and up to 1.17 the viewer could be on the right.
+    const { seeThrough, away: _away, ...saved } = JSON.parse(data);
     return { ...DEFAULT_SETTINGS, ...(seeThrough && { opacity: 60 }), ...saved };
   }
 
@@ -99,14 +100,12 @@ export class Fantasy {
       if (this.#cache.get(key)?.failed) note = 'ESPN is not answering for your league, so totals may be behind. If this lasts, link the league again.';
       const found = matchup(league, teamId);
       if (!found) return { ...nothing, note: 'Your team has no matchup this week.' };
-      sides = found;
+      sides = found.away.mine ? { home: found.away, away: found.home } : found; // The viewer's own team is always on the left.
       weights = leagueWeights(league);
     } else {
       const manual = (name: string, mine: boolean, players: FantasyPlayer[]): LeagueSide =>
         ({ name, logo: null, mine, total: 0, players: assignSlots(players).map((p) => ({ ...p, official: null, projected: null })) });
-      const you = manual('You', true, settings.mine);
-      const them = manual('Opponent', false, settings.theirs);
-      sides = settings.away ? { home: them, away: you } : { home: you, away: them };
+      sides = { home: manual('You', true, settings.mine), away: manual('Opponent', false, settings.theirs) };
     }
     const lineup = [...sides.home.players, ...sides.away.players];
 

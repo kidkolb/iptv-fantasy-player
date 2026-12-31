@@ -161,6 +161,7 @@ final class Local {
     private WebResourceResponse image(String address, int wide) throws IOException {
         // SVG can carry scripts, so it is taken from ESPN only (fantasy team logos), and only ever shown as a picture.
         boolean drawing = address.matches("https://[a-z]+\\.espncdn\\.com/[\\w./-]+\\.svg");
+        boolean own = address.matches("https://mystique-api\\.fantasy\\.espn\\.com/apis/v1/domains/lm/images/[\\w-]{1,64}");
         String kind = drawing ? "image/svg+xml" : "image/*";
         File saved = new File(images, name(wide + address));
         if (saved.exists()) {
@@ -172,7 +173,14 @@ final class Local {
         if (before > now) return plain(404, "ok");
         HttpURLConnection c;
         try {
-            c = connect(address, null, PATIENCE);
+            // Pictures people sent to ESPN for their team are shown only to those signed in. The sign-in goes nowhere else.
+            String cookies = own ? CookieManager.getInstance().getCookie(address) : null;
+            c = connect(address, cookies, PATIENCE);
+            String next = cookies != null && c.getResponseCode() / 100 == 3 ? c.getHeaderField("Location") : null;
+            if (next != null) {
+                c.disconnect();
+                c = connect(new URL(new URL(address), next).toString(), null, PATIENCE);
+            }
         } catch (IOException e) {
             silent.put(host, before == 2 ? now + 10 * 60_000 : before > 2 ? 1 : before + 1);
             throw e;
@@ -180,7 +188,7 @@ final class Local {
         silent.remove(host);
         try {
             String type = c.getContentType() == null ? "" : c.getContentType().split(";")[0].trim().toLowerCase();
-            if (c.getResponseCode() != 200 || !type.matches(drawing ? "image/svg\\+xml" : "image/(jpe?g|pjpeg|png|gif|webp|avif|bmp|x-icon|vnd\\.microsoft\\.icon)")) return plain(404, "ok");
+            if (c.getResponseCode() != 200 || !own && !type.matches(drawing ? "image/svg\\+xml" : "image/(jpe?g|pjpeg|png|gif|webp|avif|bmp|x-icon|vnd\\.microsoft\\.icon)")) return plain(404, "ok");
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[16 << 10];
             try (InputStream in = c.getInputStream()) {
@@ -189,12 +197,20 @@ final class Local {
                     if (out.size() > MAX_IMAGE || SystemClock.elapsedRealtime() > end) return plain(404, "ok");
                 }
             }
+            if (own && !isPicture(out.toByteArray())) return plain(404, "ok");
             byte[] data = smaller(out.toByteArray(), wide);
             store(saved, data);
             return respond(kind, 200, "ok", new ByteArrayInputStream(data));
         } finally {
             c.disconnect();
         }
+    }
+
+    private static boolean isPicture(byte[] data) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        return o.outWidth > 0;
     }
 
     /**

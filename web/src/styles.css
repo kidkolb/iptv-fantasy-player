@@ -273,7 +273,7 @@ img.logo { object-fit: contain; }
 }
 /* Sized by the player, not the window: compact in the page, with game status in full screen. */
 .side-lineups { position: absolute; inset: calc(3.25rem * var(--size)) 0 7.75rem; container-type: size; pointer-events: none; color: #e9f0ee; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
-.side-lineups ol { position: absolute; top: 0; transform: scale(var(--fit, 1)); width: 12.75rem; font-size: 0.8125rem; line-height: 1.3; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); overflow: hidden; }
+.side-lineups ol { position: absolute; top: var(--top, 0); transform: scale(var(--fit, 1)); width: 12.75rem; font-size: 0.8125rem; line-height: 1.3; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); overflow: hidden; }
 .side-lineups .home { left: 0; transform-origin: top left; border-width: 1px 1px 1px 0; border-radius: 0 var(--radius) var(--radius) 0; }
 .side-lineups .away { right: 0; transform-origin: top right; border-width: 1px 0 1px 1px; border-radius: var(--radius) 0 0 var(--radius); }
 .side-lineups li { display: flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0.625rem; border-inline-start: 3px solid transparent; }

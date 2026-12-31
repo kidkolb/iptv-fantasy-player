@@ -265,7 +265,7 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 **Surprise visitors** come by every three to five minutes: Bigfoot tears up the guide or the channel list (and tapes it back together), or two little figures fight a duel with glowing swords on a far asteroid. They stay away from full-screen video, while you type, and on devices set to reduce motion; any click or key sends Bigfoot off and puts everything back. Settings, Appearance has the switch, and buttons to see each now.
 
-**Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video and both lineups down its sides (home left, away right, each with its own on/off button, and an opacity slider), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 5 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
+**Fantasy** follows a head-to-head matchup while you watch: a scoreboard over the video and both lineups down its sides (your team left, your opponent right, each with its own on/off button, and an opacity slider), pop-ups for scores, turnovers and gains of 5 yards or more, and a football animation for plays worth 5 points or more. Scores refresh every 5 seconds while games are on, and can be held back by up to 2 minutes, because streams run behind live.
 
 **Linking an ESPN league** fills in both lineups and uses ESPN's own team totals, with players scored live by the league's points (yardage bonuses are not included in the value shown for a single play, only in the totals).
 
@@ -283,7 +283,7 @@ In the Windows and Fire TV apps the animations are 3D films in the style of a bo
 - **Match scores to video**, in the player, measures how far a stream runs behind: press the button when the play it names happens on screen. Scores and alerts then wait that long, plus any pause or buffering since. It cannot hold back other apps or your phone.
 - **Projected scores** are the points so far plus ESPN's projection for the part of the game still to come. Lineups entered by hand use ESPN's standard full-PPR projections.
 - **Defenses:** "vs DAL 30th" beside a player is how Dallas ranks in points allowed to that position. 1st is the hardest to score on (red), 32nd the easiest (green).
-- **Team logos** beside the players come from ESPN while the app runs. None are part of this project.
+- **Team logos** beside the players, and the fantasy teams' own pictures, come from ESPN or wherever a team's picture is kept while the app runs. None are part of this project. ESPN shows uploaded pictures only to people who are signed in, so the apps ask for those with your ESPN sign-in; the web app cannot.
 - **Chance to win,** beside the scores, is this app's own estimate (`winOdds` in `shared/fantasy.ts`) from the points so far, the playing time left and ESPN's projections when the league has them. It is not ESPN's number.
 - **Red zone alerts** say when a player's team has the ball inside the 20, with a button that switches to the game.
 

@@ -22,8 +22,6 @@ export interface FantasySettings {
   place: 'left' | 'middle' | 'right';
   /** Says when one of the user's players is close to scoring, in the Windows app. */
   redZone: boolean;
-  /** Without a linked league: whether the user is the away team. */
-  away: boolean;
   /** A linked ESPN league replaces the lineups entered by hand. */
   league: { leagueId: string; teamId: string; name: string } | null;
 }
@@ -36,7 +34,7 @@ export interface LeagueInfo {
   mine: string | null;
 }
 
-export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, size: 100, place: 'right', redZone: true, away: false, league: null };
+export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, size: 100, place: 'right', redZone: true, league: null };
 
 /** ESPN's default full-PPR values. `allowed` already holds points, worked out from the tiers below. */
 export const WEIGHTS = {
@@ -105,12 +103,12 @@ export interface Game {
 export const gameName = (g: Game) => `${g.teams[0].abbr} @ ${g.teams[1].abbr}`;
 
 export interface FantasyScores {
-  /** Null when there is nothing to show: no lineups yet, or no matchup this week. */
+  /** The user's own side, shown on the left. Null when there is nothing to show: no lineups yet, or no matchup this week. */
   home: FantasySide | null;
   away: FantasySide | null;
   /** Something the user should know, such as an expired ESPN sign-in. */
   note: string | null;
-  /** The home side's chance to win the matchup, from 0 to 1. */
+  /** The user's chance to win the matchup, from 0 to 1. */
   odds: number | null;
   games: Game[];
   /** Seconds until it is worth asking again. */

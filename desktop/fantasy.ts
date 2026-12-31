@@ -1,5 +1,5 @@
 import { app, BrowserWindow, session, type Rectangle } from 'electron';
-import { LEAGUE_PATH, LEAGUES, playerFilter } from '../server/league.ts';
+import { LEAGUE_PATH, LEAGUES, playerFilter, UPLOADED } from '../server/league.ts';
 import { FANTASY_URL } from '../shared/links.ts';
 
 // ESPN's own site in a small window that floats above the player, full screen included. The visitor
@@ -43,6 +43,15 @@ export async function readLeague(path: string, players?: number[]): Promise<{ st
   } catch {
     return { status: 0, text: '' };
   }
+}
+
+/** A team's own picture, with the same sign-in; ESPN keeps those from anyone else. */
+export async function readPicture(url: string): Promise<Uint8Array | null> {
+  if (!UPLOADED.test(url)) return null;
+  const res = await espn().fetch(url, { credentials: 'include', signal: AbortSignal.timeout(15_000) });
+  if (!res.ok || Number(res.headers.get('content-length')) > 5 << 20) return null;
+  const data = new Uint8Array(await res.arrayBuffer());
+  return data.length <= 5 << 20 ? data : null;
 }
 
 const allowed = (url: string) => {

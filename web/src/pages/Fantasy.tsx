@@ -23,7 +23,7 @@ export function Fantasy() {
   const s = query.data;
   const set = (part: Partial<FantasySettings>) => save.mutate(part);
   const { home = null, away = null } = scores.data ?? {};
-  const sides = sidesOf(s, home, away);
+  const sides = sidesOf(home, away);
 
   return (
     <main className="page">
@@ -52,8 +52,7 @@ export function Fantasy() {
       )}
       {!s.league && (
         <p className="muted">
-          Not linking? Add only the players who are starting. Points then use ESPN’s standard full-PPR rules.{' '}
-          <button type="button" className="link" onClick={() => set({ away: !s.away })}>Swap home and away</button>
+          Not linking? Add only the players who are starting. Points then use ESPN’s standard full-PPR rules.
         </p>
       )}
 
@@ -82,10 +81,10 @@ function Matchup({ sides, home, away, settings, set, games, updatedAt, live }: {
   return (
     <section className="matchup-table" aria-label="Lineups">
       <div className="matchup-head">
-        <div><h2>{h.name}</h2><p className="muted">Home{!manual && h.mine && ', you'}</p></div>
+        <div><h2>{h.name}</h2>{!manual && <p className="muted">You</p>}</div>
         <b>{(home?.total ?? 0).toFixed(1)}</b>
         <b>{(away?.total ?? 0).toFixed(1)}</b>
-        <div><h2>{a.name}</h2><p className="muted">Away{!manual && a.mine && ', you'}</p></div>
+        <div><h2>{a.name}</h2>{!manual && <p className="muted">Opponent</p>}</div>
       </div>
       <ol>
         {pairUp(rows(home, h.mine), rows(away, a.mine)).map((row, i) => (

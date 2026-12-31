@@ -7,9 +7,9 @@ import { OverlaySlider } from './OverlaySlider.tsx';
 import { Bar } from './Scoreboard.tsx';
 
 type Side = Pick<FantasySide, 'name' | 'mine'> & { logo?: string | null };
-/** Who is home and who is away, also before there are scores. */
-export const sidesOf = (s: FantasySettings, home: FantasySide | null, away: FantasySide | null): [Side, Side] => (home && away ? [home, away]
-  : s.away ? [{ name: 'Opponent', mine: false }, { name: 'You', mine: true }] : [{ name: 'You', mine: true }, { name: 'Opponent', mine: false }]);
+/** The viewer's team first, also before there are scores. */
+export const sidesOf = (home: FantasySide | null, away: FantasySide | null): [Side, Side] => (home && away ? [home, away]
+  : [{ name: 'You', mine: true }, { name: 'Opponent', mine: false }]);
 
 /** What fantasy shows over the video. On the Fantasy page and among all settings. */
 export function WatchSettings({ title = 'While you watch' }: { title?: string }) {
@@ -21,7 +21,7 @@ export function WatchSettings({ title = 'While you watch' }: { title?: string })
   if (!s) return null;
   const set = (part: Partial<FantasySettings>) => save.mutate(part);
   const { home = null, away = null } = scores.data ?? {};
-  const sides = sidesOf(s, home, away);
+  const sides = sidesOf(home, away);
 
   const preview = (points: number, text: string, play: Play | null = null, pos?: string) => {
     const side = sides[0].mine ? 0 : 1;

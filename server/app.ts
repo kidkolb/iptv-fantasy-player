@@ -75,7 +75,6 @@ const fantasyBody = {
     lineups: { type: 'boolean' },
     opacity: { type: 'integer', minimum: 0, maximum: 100 },
     size: { type: 'integer', minimum: 50, maximum: 150 },
-    away: { type: 'boolean' },
     place: { type: 'string', enum: ['left', 'middle', 'right'] },
     redZone: { type: 'boolean' },
     league: {
@@ -347,7 +346,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       return catalog.channelsFor(userId, account, game, games);
     });
   }
-  registerMedia(app, http, links, accounts, watching);
+  registerMedia(app, http, links, accounts, watching, opts.leagues?.picture);
   if (opts.downloads) registerDownloads(app, opts.downloads, join(config.dataDir, 'downloads.json'), { accounts, catalog, xtream, http, watching: watching! });
 
   // ---- Web app ----

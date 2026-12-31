@@ -4,7 +4,7 @@ import { useFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop, useWatchGame } from '../games.ts';
 import { Logo } from './Logo.tsx';
 
-/** Both lineups down the sides of the video: home on the left, away on the right, quarterback first. */
+/** Both lineups down the sides of the video: the viewer's team on the left, quarterback first. */
 export function SideLineups() {
   const settings = useFantasy().data;
   const scores = useShownScores();
@@ -13,14 +13,18 @@ export function SideLineups() {
   const box = useRef<HTMLDivElement>(null);
   const rows = settings?.lineups && scores?.home && scores.away ? pairUp(scores.home.players, scores.away.players) : [];
   const size = (settings?.size ?? 100) / 100;
-  // As large as asked for, but never taller than the picture.
+  // As large as asked for, but never taller than the picture, and halfway down it unless the score is in the way.
   useLayoutEffect(() => {
     const room = box.current;
     if (!room) return;
     const lists = [...room.children] as HTMLElement[];
     const fit = () => {
       const tallest = Math.max(...lists.map((l) => l.offsetHeight));
-      if (tallest) room.style.setProperty('--fit', String(Math.min(size, Math.max(0.5, room.clientHeight / tallest))));
+      if (!tallest) return;
+      const scale = Math.min(size, Math.max(0.5, room.clientHeight / tallest)), height = tallest * scale;
+      const middle = (room.parentElement!.clientHeight - height) / 2 - room.offsetTop;
+      room.style.setProperty('--fit', String(scale));
+      room.style.setProperty('--top', `${Math.max(0, Math.min(middle, room.clientHeight - height))}px`);
     };
     fit();
     const watch = new ResizeObserver(fit);

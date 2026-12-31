@@ -261,6 +261,7 @@ try {
   shot('6-fantasy');
   const picture = (url: string) => page(`new Promise((done) => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = '/native/image?u=' + encodeURIComponent('${url}'); })`);
   const HELMET = 'https://g.espncdn.com/lm-static/logo-packs/ffl/CrazyHelmets-ToddDetwiler/Helmets_07.svg';
+  check('an uploaded team picture is not shown without a sign-in', await picture('https://mystique-api.fantasy.espn.com/apis/v1/domains/lm/images/14b70890-213c-11f1-925d-9707aef79b0b') === 0);
   check('team pictures', await picture(HELMET) > 0 && await picture(HELMET) > 0 && await picture('https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/lv.png&w=96&h=96') === 96);
 
   await page(`{ const s = [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Settings'); s.click(); }`);

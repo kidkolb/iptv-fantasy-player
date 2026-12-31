@@ -4,6 +4,7 @@ import { requireUser } from './auth.ts';
 import type { Sealer } from './crypto.ts';
 import type { Watching } from './downloads.ts';
 import { AppError, statusError } from './errors.ts';
+import { UPLOADED, type LeagueAccess } from './league.ts';
 import { rewritePlaylist } from './playlist.ts';
 import { readAll, type Upstream } from './upstream.ts';
 
@@ -51,10 +52,20 @@ function mediaType(upstreamType: string, url: URL): string {
   return TYPES[/\.(\w+)$/.exec(url.pathname)?.[1]?.toLowerCase() ?? ''] ?? 'application/octet-stream';
 }
 
+/** The kind of picture, from its first bytes. */
+export function pictureType(b: Uint8Array): string | null {
+  const start = Buffer.from(b.subarray(0, 12)).toString('latin1');
+  if (start.startsWith('\x89PNG')) return 'image/png';
+  if (start.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (start.startsWith('GIF8')) return 'image/gif';
+  if (/^RIFF.{4}WEBP/s.test(start)) return 'image/webp';
+  return /^.{4}ftypavi[fs]/s.test(start) ? 'image/avif' : null;
+}
+
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
 const gone = () => new AppError(410, 'link_expired', 'This playback link is no longer valid. Try again to get a new one.');
 
-export function registerMedia(app: FastifyInstance, http: Upstream, links: MediaLinks, accounts: AccountStore, watching?: Watching) {
+export function registerMedia(app: FastifyInstance, http: Upstream, links: MediaLinks, accounts: AccountStore, watching?: Watching, picture?: LeagueAccess['picture']) {
   // Aborting with the browser matters: an abandoned stream would hold one of the subscription's connections.
   const abortOnClose = (raw: { once(e: 'close', f: () => void): unknown }) => {
     const c = new AbortController();
@@ -116,6 +127,13 @@ export function registerMedia(app: FastifyInstance, http: Upstream, links: Media
   app.get<{ Params: { token: string } }>('/api/image/:token', { exposeHeadRoute: false }, async (req, reply) => {
     const url = links.openImage(requireUser(req).id, req.params.token);
     if (!url) throw gone();
+    const send = (type: string, image: Uint8Array) => reply.type(type).header('cache-control', 'private, max-age=604800')
+      .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox").send(image);
+    if (picture && UPLOADED.test(url)) {
+      const image = await picture(url), type = image && pictureType(image);
+      if (!type) throw new AppError(404, 'not_found', 'Image not available.');
+      return send(type, Buffer.from(image));
+    }
     const res = await http.open(new URL(url), { signal: abortOnClose(reply.raw) });
     const type = first(res.headers['content-type']).split(';')[0]!.trim().toLowerCase();
     // SVG can carry scripts, so it is taken from ESPN only (fantasy team logos), and what it may do is shut off below.
@@ -125,6 +143,6 @@ export function registerMedia(app: FastifyInstance, http: Upstream, links: Media
       throw new AppError(404, 'not_found', 'Image not available.');
     }
     const image = await readAll(res.body, 5 * 1024 * 1024);
-    return reply.type(type).header('cache-control', 'private, max-age=604800').header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox").send(image);
+    return send(type, image);
   });
 }
