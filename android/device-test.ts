@@ -54,7 +54,8 @@ async function connect(which: (url: string) => boolean = (url) => url.includes('
 
 const updates = mkdtempSync(join(tmpdir(), 'updates-'));
 copyFileSync(process.argv[3]!, join(updates, '99.0.0.apk'));
-writeFileSync(join(updates, 'latest.json'), JSON.stringify({ tag_name: 'v99.0.0', assets: [{ name: 'IPTV-Player-FireTV.apk' }] }));
+const release = (version: string) => writeFileSync(join(updates, 'latest.json'), JSON.stringify({ tag_name: `v${version}`, assets: [{ name: 'IPTV-Player-FireTV.apk' }] }));
+release('98.0.0');
 const releases = spawn('python3', ['-m', 'http.server', '8091', '--bind', '127.0.0.1', '--directory', updates], { stdio: 'ignore' });
 const mock = spawn('node', ['dev/mock-provider.ts'], { stdio: 'ignore', env: { ...process.env, MOCK_HOLD: '1', MOCK_CONNECTIONS: '6' } });
 try {
@@ -331,7 +332,7 @@ try {
   // Updating, the way a viewer does it.
   const version = () => /versionName=(\S+)/.exec(shell(`dumpsys package ${APP}`))?.[1];
   const button = `document.querySelector('.top .update')`;
-  await until('update offered', `${button}?.textContent === 'Update to 99.0.0'`);
+  await until('update offered', `${button}?.textContent === 'Update to 98.0.0'`);
   await page(`${button}.focus()`);
   shot('8-update');
   await press('ok');
@@ -343,6 +344,7 @@ try {
   shell(`am start -n ${APP}/.MainActivity`);
   page = await connect();
   await until('update offered again', `!!${button}`);
+  release('99.0.0'); // Out while the app is open. There is no file for 98, so only the newest can be installed.
   await page(`${button}.focus()`);
   await press('ok');
   // The question comes from Android, so it is answered through its own screen.

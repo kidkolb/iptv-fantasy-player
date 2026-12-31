@@ -27,6 +27,17 @@ async function check(): Promise<boolean> {
   return true;
 }
 
+/** Several versions can come out while the app stays open, so the newest is looked up again before anything is fetched. */
+async function install() {
+  const { version, percent } = found;
+  if (!version || percent !== null) return;
+  set({ percent: 0 });
+  await check();
+  if (!found.version) set({ version }); // As before, should the answer make no sense.
+  set({ percent: null });
+  window.Tv.update(found.version!);
+}
+
 /** In the menu, only while there is a newer version. */
 export function Update() {
   useEffect(() => {
@@ -50,7 +61,7 @@ function UpdateButton() {
   if (!version) return null;
   // Not disabled while busy: that would lose the remote's place. The Android side ignores a second press.
   return (
-    <button type="button" className="update" aria-busy={percent !== null} onClick={() => window.Tv.update(version)}>
+    <button type="button" className="update" aria-busy={percent !== null} onClick={() => void install()}>
       {percent === null ? `Update to ${version}` : `Downloading ${percent}%`}
     </button>
   );

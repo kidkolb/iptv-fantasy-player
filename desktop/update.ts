@@ -45,19 +45,23 @@ export class Updater {
   async status(now = false): Promise<UpdateState> {
     if (now && Date.now() - this.#asked > 5_000) this.#next = 0;
     if (Date.now() >= this.#next && !this.#busy) {
-      this.#next = Date.now() + EVERY;
-      this.#asked = Date.now();
-      try {
-        const res = await this.#o.fetch(this.#latest);
-        if (!res.ok) throw new Error('status');
-        this.#found = newer(await res.json(), this.#o.version, (v) => `IPTV-Player-Setup-${v}.exe`);
-        this.#checked = true;
-      } catch {
-        this.#checked = false;
-        this.#next = Date.now() + AGAIN; // No button then. The Settings page says why.
-      }
+      await this.#look();
     }
     return { version: this.#found?.version ?? null, state: this.#state, percent: this.#percent, checked: this.#checked };
+  }
+
+  async #look() {
+    this.#next = Date.now() + EVERY;
+    this.#asked = Date.now();
+    try {
+      const res = await this.#o.fetch(this.#latest);
+      if (!res.ok) throw new Error('status');
+      this.#found = newer(await res.json(), this.#o.version, (v) => `IPTV-Player-Setup-${v}.exe`);
+      this.#checked = true;
+    } catch {
+      this.#checked = false;
+      this.#next = Date.now() + AGAIN; // No button then. The Settings page says why.
+    }
   }
 
   get #busy() { return this.#state === 'downloading' || this.#state === 'installing'; }
@@ -66,7 +70,9 @@ export class Updater {
     if (!this.#found || this.#busy) return;
     this.#state = 'downloading';
     this.#percent = 0;
-    void this.#run(this.#found.asset).catch(() => { this.#state = 'failed'; });
+    const known = this.#found;
+    // Several versions can come out while the app stays open: the newest is fetched, not the one first seen.
+    void this.#look().then(() => this.#run((this.#found ??= known).asset)).catch(() => { this.#state = 'failed'; });
   }
 
   async #run(asset: Asset) {
