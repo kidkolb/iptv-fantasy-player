@@ -31,8 +31,8 @@ async function connect(which: (url: string) => boolean = (url) => url.includes('
     const socket = /@(webview_devtools_remote_\d+)/.exec(shell('cat /proc/net/unix'))?.[1];
     if (socket) {
       adb('forward', 'tcp:9333', `localabstract:${socket}`);
-      const pages = await fetch('http://127.0.0.1:9333/json').then((r) => r.json(), () => []) as { url: string; webSocketDebuggerUrl: string }[];
-      const page = pages.find((p) => which(p.url));
+      const pages = await fetch('http://127.0.0.1:9333/json').then((r) => r.json(), () => []) as { type: string; url: string; webSocketDebuggerUrl: string }[];
+      const page = pages.find((p) => p.type === 'page' && which(p.url));
       if (page) {
         const ws = new WebSocket(page.webSocketDebuggerUrl);
         await new Promise((done, bad) => { ws.onopen = done; ws.onerror = bad; });
@@ -292,7 +292,7 @@ try {
   await sleep(700);
   shell('input keyevent --longpress 4');
   await sleep(1000);
-  const open = async () => (await fetch('http://127.0.0.1:9333/json').then((r) => r.json()) as { url: string }[]).filter((p) => !p.url.includes('appassets')).map((p) => p.url);
+  const open = async () => (await fetch('http://127.0.0.1:9333/json').then((r) => r.json()) as { type: string; url: string }[]).filter((p) => p.type === 'page' && !p.url.includes('appassets')).map((p) => p.url);
   check('holding Back closes the site', (await open()).length === 0, await open());
   const tap = (label: string) => page(`[...document.querySelectorAll('button')].find((b) => b.textContent === '${label}').click()`);
   // The clips fall back to a flat animation where they cannot play, so what is looked for is the clip itself.
