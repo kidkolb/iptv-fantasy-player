@@ -259,6 +259,9 @@ try {
   await until('fantasy page', `document.body.innerText.includes('Touchdown pass')`);
   await sleep(5000);
   shot('6-fantasy');
+  const picture = (url: string) => page(`new Promise((done) => { const i = new Image(); i.onload = () => done(i.naturalWidth); i.onerror = () => done(0); i.src = '/native/image?u=' + encodeURIComponent('${url}'); })`);
+  const HELMET = 'https://g.espncdn.com/lm-static/logo-packs/ffl/CrazyHelmets-ToddDetwiler/Helmets_07.svg';
+  check('team pictures', await picture(HELMET) > 0 && await picture(HELMET) > 0 && await picture('https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/scoreboard/lv.png&w=96&h=96') === 96);
 
   await page(`{ const s = [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Settings'); s.click(); }`);
   await until('battle offered', `!!document.querySelector('.backdrops [value=battle], .backdrops input')`);

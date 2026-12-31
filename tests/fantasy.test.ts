@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { statsFor } from '../server/fantasy.ts';
-import { leagueInfo, leagueWeights, matchup } from '../server/league.ts';
+import { leagueInfo, leagueWeights, matchup, teamLogo } from '../server/league.ts';
 import { allowedPoints, assignSlots, change, leading, pairUp, playOf, pointsFor, type FantasyPlayer, type FantasyScores, type FantasySide, type ScoredPlayer, type Stats } from '../shared/fantasy.ts';
 import { isBig, popupFor } from '../web/src/fantasy.ts';
 import { signedIn } from './helpers.ts';
@@ -100,7 +100,7 @@ describe('fantasy scoring', () => {
 
   it('puts both sides of one play in a single pop-up with the matchup totals', () => {
     const side = (p: FantasyPlayer, stats: Stats, total = pointsFor(stats)): FantasySide => ({
-      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, versus: null, logo: null, projected: null, slot: p.pos }],
+      name: p.name, logo: null, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, versus: null, logo: null, projected: null, slot: p.pos }],
     });
     const look = (home: FantasySide, away: FantasySide): FantasyScores => ({ home, away, note: null, odds: null, games: [], refresh: 10 });
     const before = look(side(QB, { passYds: 100 }), side(WR, {}));
@@ -123,7 +123,7 @@ const league = {
     { statId: 3, points: 0.04 }, { statId: 4, points: 6 }, { statId: 20, points: -3 }, { statId: 53, points: 0.5 }, { statId: 42, points: 0.1 }, { statId: 43, points: 6 },
     { statId: 74, points: 5 }, { statId: 99, points: 0, pointsOverrides: { 16: 2 } },
   ] } },
-  teams: [{ id: 1, name: 'Aces', owners: ['{ABC-1}'] }, { id: 2, location: 'Big', nickname: 'Cats', owners: ['{DEF-2}'] }],
+  teams: [{ id: 1, name: 'Aces', logo: 'https://g.espncdn.com/lm/aces.svg', owners: ['{ABC-1}'] }, { id: 2, location: 'Big', nickname: 'Cats', owners: ['{DEF-2}'] }],
   schedule: [
     { matchupPeriodId: 2, home: { teamId: 1 }, away: { teamId: 2 } },
     { matchupPeriodId: 3,
@@ -139,6 +139,11 @@ describe('ESPN leagues', () => {
     assert.deepEqual([m.away.name, m.away.mine, m.away.total, m.away.players.map((p) => [p.id, p.official])], ['Aces', true, 22.25, [['10', 21]]]);
     assert.equal(matchup(league, '9'), null);
     assert.equal(matchup({}, '1'), null);
+  });
+
+  it('takes a team’s picture from the internet only', () => {
+    assert.deepEqual([matchup(league, '1')!.away.logo, matchup(league, '1')!.home.logo], ['https://g.espncdn.com/lm/aces.svg', null]);
+    for (const logo of ['http://a.example/x.png', 'https://192.168.1.1/x.png', 'https://router.local/x', 'https://a.example:8443/x', 'https://localhost/x', 'nonsense', '']) assert.equal(teamLogo({ logo }), null, logo);
   });
 
   it('treats missing or zero player points as unknown', () => {

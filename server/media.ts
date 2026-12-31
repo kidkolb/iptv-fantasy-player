@@ -118,12 +118,13 @@ export function registerMedia(app: FastifyInstance, http: Upstream, links: Media
     if (!url) throw gone();
     const res = await http.open(new URL(url), { signal: abortOnClose(reply.raw) });
     const type = first(res.headers['content-type']).split(';')[0]!.trim().toLowerCase();
-    // SVG is excluded because it can carry scripts.
-    if (res.status !== 200 || !/^image\/(jpeg|jpg|pjpeg|png|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)$/.test(type)) {
+    // SVG can carry scripts, so it is taken from ESPN only (fantasy team logos), and what it may do is shut off below.
+    const drawing = type === 'image/svg+xml' && /^https:\/\/[a-z]+\.espncdn\.com\//.test(url);
+    if (res.status !== 200 || !drawing && !/^image\/(jpeg|jpg|pjpeg|png|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)$/.test(type)) {
       res.body.on('error', () => {}).destroy();
       throw new AppError(404, 'not_found', 'Image not available.');
     }
     const image = await readAll(res.body, 5 * 1024 * 1024);
-    return reply.type(type).header('cache-control', 'private, max-age=604800').header('content-security-policy', 'sandbox').send(image);
+    return reply.type(type).header('cache-control', 'private, max-age=604800').header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox").send(image);
   });
 }

@@ -30,6 +30,15 @@ export const projectionsPath = (season: number, week: number) => `${standard(sea
 export const LEAGUE_PATH = /^\/seasons\/\d{4}\/segments\/0\/(leagues\/\d{1,15}|leaguedefaults\/3)\?[\w=&]*$/;
 export const playerFilter = (ids: number[]) => ({ 'x-fantasy-filter': JSON.stringify({ players: { filterIds: { value: ids.map(Number) } } }) });
 
+/** The picture a team chose. Another member can point it anywhere, so nothing on the home network is asked for. */
+export function teamLogo(t: Json): string | null {
+  const address = String(t?.logo ?? '');
+  if (!URL.canParse(address)) return null;
+  const url = new URL(address);
+  if (url.protocol !== 'https:' || url.port || url.username || !/\.[a-z]{2,}$/i.test(url.hostname) || /\.(local|lan|internal|home|arpa)$/i.test(url.hostname)) return null;
+  return url.href;
+}
+
 const teamName = (t: Json) => String(t?.name || [t?.location, t?.nickname].filter(Boolean).join(' ') || t?.abbrev || 'Team').trim();
 const sameMember = (a: unknown, b: string) => String(a).replace(/[{}]/g, '').toLowerCase() === b.replace(/[{}]/g, '').toLowerCase();
 
@@ -50,7 +59,7 @@ const SLOTS: Record<number, string> = {
 };
 const NOT_STARTING = new Set([20, 21]); // Bench and injured reserve.
 
-export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null; projected: number | null; slot: string })[] }
+export interface LeagueSide { name: string; logo: string | null; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null; projected: number | null; slot: string })[] }
 
 const DST = 16_000;
 const ourId = (id: number) => (id < 0 ? `dst-${-id - DST}` : String(id));
@@ -90,8 +99,9 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
   };
   const side = (s: Json): LeagueSide => {
     const roster = s.rosterForCurrentScoringPeriod;
+    const team = list(league.teams).find((t) => t?.id === s.teamId);
     return {
-      name: teamName(list(league.teams).find((t) => t?.id === s.teamId)),
+      name: teamName(team), logo: teamLogo(team),
       mine: String(s.teamId) === teamId,
       total: Number(s.totalPointsLive ?? roster?.appliedStatTotal ?? s.totalPoints ?? 0),
       players: list(roster?.entries).filter((e) => !NOT_STARTING.has(e?.lineupSlotId)).flatMap((e) => {

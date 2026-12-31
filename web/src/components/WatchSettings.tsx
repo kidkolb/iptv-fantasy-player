@@ -6,7 +6,7 @@ import { useFilms } from './FantasyPopups.tsx';
 import { OverlaySlider } from './OverlaySlider.tsx';
 import { Bar } from './Scoreboard.tsx';
 
-type Side = Pick<FantasySide, 'name' | 'mine'>;
+type Side = Pick<FantasySide, 'name' | 'mine'> & { logo?: string | null };
 /** Who is home and who is away, also before there are scores. */
 export const sidesOf = (s: FantasySettings, home: FantasySide | null, away: FantasySide | null): [Side, Side] => (home && away ? [home, away]
   : s.away ? [{ name: 'Opponent', mine: false }, { name: 'You', mine: true }] : [{ name: 'You', mine: true }, { name: 'Opponent', mine: false }]);
@@ -47,7 +47,7 @@ export function WatchSettings({ title = 'While you watch' }: { title?: string })
       </label>
       <div className="board-setting">
         <div className="board-preview" aria-hidden="true">
-          <Bar home={{ ...sides[0], total: home?.total ?? 0, projected: home ? projectedTotal(home) : 0 }} away={{ ...sides[1], total: away?.total ?? 0, projected: away ? projectedTotal(away) : 0 }} opacity={s.opacity} size={s.size}
+          <Bar home={{ logo: null, ...sides[0], total: home?.total ?? 0, projected: home ? projectedTotal(home) : 0 }} away={{ logo: null, ...sides[1], total: away?.total ?? 0, projected: away ? projectedTotal(away) : 0 }} opacity={s.opacity} size={s.size}
             odds={scores.data?.odds ?? 0.5} {...(desktop && { place: s.place })} />
         </div>
         <OverlaySlider of="opacity" label="Opacity on screen" />

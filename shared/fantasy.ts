@@ -86,7 +86,7 @@ export function pairUp<T extends { slot: string }>(home: T[], away: T[]): { slot
     return Array.from({ length: Math.max(h.length, a.length) }, (_, i) => ({ slot, home: h[i], away: a[i] }));
   });
 }
-export interface FantasySide { name: string; mine: boolean; total: number; players: ScoredPlayer[] }
+export interface FantasySide { name: string; logo: string | null; mine: boolean; total: number; players: ScoredPlayer[] }
 export interface GameTeam { id: string; abbr: string; place: string; name: string; score: number }
 export interface Game {
   id: string;

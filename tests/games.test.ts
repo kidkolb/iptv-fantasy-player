@@ -48,7 +48,7 @@ describe('finding the channel with a game', () => {
 
 const p = (id: string, teamId: string, left = 1, projected: number | null = null) =>
   ({ id, name: id, pos: 'WR', team: '', teamId, slot: 'WR', points: 0, calc: 0, stats: {}, game: '', left, projected }) as ScoredPlayer;
-const side = (mine: boolean, total: number, players: ScoredPlayer[]): FantasySide => ({ name: '', mine, total, players });
+const side = (mine: boolean, total: number, players: ScoredPlayer[]): FantasySide => ({ name: '', logo: null, mine, total, players });
 
 it('works out the chance to win from the score and what is left to play', () => {
   assert.equal(winOdds(side(true, 90, []), side(false, 80, [])), 1);

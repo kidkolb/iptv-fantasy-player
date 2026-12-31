@@ -103,7 +103,7 @@ export class Fantasy {
       weights = leagueWeights(league);
     } else {
       const manual = (name: string, mine: boolean, players: FantasyPlayer[]): LeagueSide =>
-        ({ name, mine, total: 0, players: assignSlots(players).map((p) => ({ ...p, official: null, projected: null })) });
+        ({ name, logo: null, mine, total: 0, players: assignSlots(players).map((p) => ({ ...p, official: null, projected: null })) });
       const you = manual('You', true, settings.mine);
       const them = manual('Opponent', false, settings.theirs);
       sides = settings.away ? { home: them, away: you } : { home: you, away: them };
@@ -150,7 +150,7 @@ export class Fantasy {
         // During a game the live stats are fresher; afterwards ESPN's figure includes bonuses and corrections.
         return { ...p, ...s, projected: own ?? projected?.[p.id] ?? null, points: final && official !== null ? official : s.calc };
       });
-      return { name: side.name, mine: side.mine, players, total: round(settings.league ? side.total : players.reduce((n, p) => n + p.points, 0)) };
+      return { name: side.name, logo: side.logo && this.#image(userId, side.logo), mine: side.mine, players, total: round(settings.league ? side.total : players.reduce((n, p) => n + p.points, 0)) };
     };
 
     const relevant = events.filter((g) => lineup.some((p) => g.teams.has(p.teamId)));

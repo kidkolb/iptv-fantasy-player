@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { projectedTotal, type FantasySettings, type FantasySide } from '../../../shared/fantasy.ts';
 import { useFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop } from '../games.ts';
+import { Logo } from './Logo.tsx';
 
 /** The matchup score over the video: home on the left, away on the right. */
 export function Scoreboard() {
@@ -13,11 +14,11 @@ export function Scoreboard() {
   return <Bar home={team(scores.home)} away={team(scores.away)} opacity={settings.opacity} size={settings.size} odds={scores.odds} {...(desktop && { place: settings.place })} />;
 }
 
-type Team = Pick<FantasySide, 'name' | 'mine' | 'total'> & { projected: number | null };
+type Team = Pick<FantasySide, 'name' | 'logo' | 'mine' | 'total'> & { projected: number | null };
 export const Bar = ({ home, away, opacity, size, odds = null, place = 'middle' }: {
   home: Team; away: Team; opacity: number; size: number; odds?: number | null; place?: FantasySettings['place'];
 }) => (
-  <div className={`scoreboard ${place}`} style={{ '--opacity': `${opacity}%`, '--size': size / 100 } as CSSProperties} aria-label="Fantasy score">
+  <div className={`scoreboard ${place} ${home.logo || away.logo ? 'logos' : ''}`} style={{ '--opacity': `${opacity}%`, '--size': size / 100 } as CSSProperties} aria-label="Fantasy score">
     <Side side={home} leads={home.total > away.total} chance={odds === null ? null : Math.round(odds * 100)} />
     <Side side={away} leads={away.total > home.total} chance={odds === null ? null : 100 - Math.round(odds * 100)} />
   </div>
@@ -25,6 +26,7 @@ export const Bar = ({ home, away, opacity, size, odds = null, place = 'middle' }
 
 const Side = ({ side, leads, chance }: { side: Team; leads: boolean; chance: number | null }) => (
   <span className={`side ${side.mine ? 'mine' : ''} ${leads ? 'leads' : ''}`}>
+    {side.logo && <Logo src={side.logo} />}
     <span>{side.name}</span>
     {(chance !== null || side.projected !== null) && (
       <small>

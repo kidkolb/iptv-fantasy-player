@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { gameOf, heading, isOn, ordinal, pairUp, type Game, type ScoredPlayer } from '../../../shared/fantasy.ts';
 import { useFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop, useWatchGame } from '../games.ts';
+import { Logo } from './Logo.tsx';
 
 /** Both lineups down the sides of the video: home on the left, away on the right, quarterback first. */
 export function SideLineups() {
@@ -49,7 +50,7 @@ function Row({ slot, player: p, when, game, watch }: { slot: string; player: Sco
   return (
     <li className={p && isLive(p.game) ? 'live-now' : ''}>
       <span className="slot-name">{slot}</span>
-      <span className="team-logo">{p?.logo && <img key={p.logo} src={p.logo} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}</span>
+      <Logo src={p?.logo} />
       <span className="who-plays">
         {p && isOn(game) ? <button type="button" title={`Watch ${p.name}`} onClick={() => watch(game)}>{shortName(p)}</button> : <span>{p ? shortName(p) : 'Empty'}</span>}
         <small>{p && <>{p.versus && <><Versus {...p.versus} /> · </>}{when ?? (p.game || 'No game')}</>}</small>

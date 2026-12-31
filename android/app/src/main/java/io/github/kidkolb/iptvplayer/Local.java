@@ -86,6 +86,7 @@ final class Local {
         headers.put("Cache-Control", "no-store");
         headers.put("X-Native", note);
         headers.put("X-Content-Type-Options", "nosniff");
+        if (type.equals("image/svg+xml")) headers.put("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
         if (type.equals("text/html")) headers.put("Content-Security-Policy", POLICY);
         // Android refuses statuses in the 300s, which redirects have already been followed out of.
         int safe = status < 200 || status > 599 || status / 100 == 3 ? 502 : status;
@@ -158,10 +159,13 @@ final class Local {
     }
 
     private WebResourceResponse image(String address, int wide) throws IOException {
+        // SVG can carry scripts, so it is taken from ESPN only (fantasy team logos), and only ever shown as a picture.
+        boolean drawing = address.matches("https://[a-z]+\\.espncdn\\.com/[\\w./-]+\\.svg");
+        String kind = drawing ? "image/svg+xml" : "image/*";
         File saved = new File(images, name(wide + address));
         if (saved.exists()) {
             saved.setLastModified(System.currentTimeMillis());
-            return respond("image/*", 200, "ok", new FileInputStream(saved));
+            return respond(kind, 200, "ok", new FileInputStream(saved));
         }
         String host = String.valueOf(Uri.parse(address).getHost());
         long now = SystemClock.elapsedRealtime(), end = now + 2 * PATIENCE, before = silent.getOrDefault(host, 0L);
@@ -176,8 +180,7 @@ final class Local {
         silent.remove(host);
         try {
             String type = c.getContentType() == null ? "" : c.getContentType().split(";")[0].trim().toLowerCase();
-            // SVG is left out because it can carry scripts.
-            if (c.getResponseCode() != 200 || !type.matches("image/(jpe?g|pjpeg|png|gif|webp|avif|bmp|x-icon|vnd\\.microsoft\\.icon)")) return plain(404, "ok");
+            if (c.getResponseCode() != 200 || !type.matches(drawing ? "image/svg\\+xml" : "image/(jpe?g|pjpeg|png|gif|webp|avif|bmp|x-icon|vnd\\.microsoft\\.icon)")) return plain(404, "ok");
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[16 << 10];
             try (InputStream in = c.getInputStream()) {
@@ -188,7 +191,7 @@ final class Local {
             }
             byte[] data = smaller(out.toByteArray(), wide);
             store(saved, data);
-            return respond("image/*", 200, "ok", new ByteArrayInputStream(data));
+            return respond(kind, 200, "ok", new ByteArrayInputStream(data));
         } finally {
             c.disconnect();
         }
