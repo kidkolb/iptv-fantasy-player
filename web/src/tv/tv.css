@@ -9,7 +9,7 @@ html { scrollbar-width: none; }
 .live { grid-template-columns: 17rem minmax(0, 1fr); height: calc(100vh - var(--header)); padding-inline: 1rem; }
 .live .stage { display: none; }
 .library .category-list { max-height: calc(100vh - var(--header)); }
-.channels .channel:focus, .category-list button:focus { outline-offset: -3px; background: var(--raised); border-radius: var(--radius); }
+.channels .channel:focus, .category-list button:focus { outline-offset: -3px; border-radius: var(--radius); }
 .posters { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
 .posters .star { display: none; }
 /* Nothing here fades or glows softly: each of those is a picture to draw again for every press. */

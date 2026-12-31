@@ -15,7 +15,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -29,7 +31,7 @@ final class EspnWindow {
     private static volatile String seen;
 
     private final FrameLayout root;
-    private final FrameLayout frame;
+    private final LinearLayout frame;
     private final WebView web;
     private final Pointer pointer;
     private final Runnable closed;
@@ -38,7 +40,8 @@ final class EspnWindow {
     EspnWindow(Context context, FrameLayout root, Runnable closed) {
         this.root = root;
         this.closed = closed;
-        frame = new FrameLayout(context);
+        frame = new LinearLayout(context);
+        frame.setOrientation(LinearLayout.VERTICAL);
         web = new WebView(context);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -60,16 +63,18 @@ final class EspnWindow {
                 notice(Uri.parse(url));
             }
         });
-        frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        pointer = new Pointer(context);
+        FrameLayout page = new FrameLayout(context);
+        page.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        page.addView(pointer, new FrameLayout.LayoutParams(-1, -1));
+        frame.addView(page, new LinearLayout.LayoutParams(-1, 0, 1));
         TextView help = new TextView(context);
         help.setText("Sign in and open your league. Arrows move the pointer, OK clicks, Back goes back. Hold Back to close.");
         help.setTextColor(Color.WHITE);
         help.setBackgroundColor(0xE60D1228);
         int pad = Math.round(8 * context.getResources().getDisplayMetrics().density);
         help.setPadding(2 * pad, pad, 2 * pad, pad);
-        frame.addView(help, new FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM));
-        pointer = new Pointer(context);
-        frame.addView(pointer, new FrameLayout.LayoutParams(-1, -1));
+        frame.addView(help, new LinearLayout.LayoutParams(-1, -2)); // Below the page, not over its buttons.
         root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
         web.requestFocus();
         web.loadUrl(START);
@@ -131,7 +136,9 @@ final class EspnWindow {
             case KeyEvent.KEYCODE_DPAD_DOWN: if (down) pointer.move(0, 1, e.getRepeatCount()); return true;
             case KeyEvent.KEYCODE_DPAD_LEFT: if (down) pointer.move(-1, 0, e.getRepeatCount()); return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT: if (down) pointer.move(1, 0, e.getRepeatCount()); return true;
-            case KeyEvent.KEYCODE_DPAD_CENTER: if (down && e.getRepeatCount() == 0) pointer.click(); return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: if (down && e.getRepeatCount() == 0) pointer.click(); return true;
             case KeyEvent.KEYCODE_BACK:
                 if (down) {
                     if (e.getRepeatCount() == 0) backHeld = false;
@@ -144,7 +151,12 @@ final class EspnWindow {
         }
     }
 
-    /** Drawn over the page. At the edges the page scrolls instead. */
+    /** Some keyboards do not come up, or close at once, for a box in a web page: ask again. */
+    private void keyboard() {
+        if (frame.getParent() != null && web.onCheckIsTextEditor()) web.getContext().getSystemService(InputMethodManager.class).showSoftInput(web, 0);
+    }
+
+    /** Drawn over the page. It reaches every corner; pushed against the top or bottom, the page scrolls. */
     private final class Pointer extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -175,10 +187,10 @@ final class EspnWindow {
 
         void move(int dx, int dy, int held) {
             float step = Math.min(8 + held * 2, 30) * unit;
-            float edge = 40 * unit;
-            x = Math.max(4 * unit, Math.min(getWidth() - 4 * unit, x + dx * step));
+            float edge = 2 * unit;
+            x = Math.max(edge, Math.min(getWidth() - edge, x + dx * step));
             float to = y + dy * step;
-            if (to < edge || to > getHeight() - edge) scroll(dy * step * 2);
+            if (to < edge || to > getHeight() - edge) scroll(dy * step * 3);
             y = Math.max(edge, Math.min(getHeight() - edge, to));
             invalidate();
         }
@@ -201,11 +213,21 @@ final class EspnWindow {
             long now = SystemClock.uptimeMillis();
             touch(now, now, MotionEvent.ACTION_DOWN);
             postDelayed(() -> { if (frame.getParent() != null) touch(now, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP); }, 60);
+            postDelayed(EspnWindow.this::keyboard, 700);
+            postDelayed(EspnWindow.this::keyboard, 1_500);
         }
 
         private void touch(long from, long at, int action) {
-            MotionEvent e = MotionEvent.obtain(from, at, action, x, y, 0);
-            e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            MotionEvent.PointerProperties[] p = {new MotionEvent.PointerProperties()};
+            p[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            MotionEvent.PointerCoords[] c = {new MotionEvent.PointerCoords()};
+            c[0].x = x;
+            c[0].y = y;
+            c[0].pressure = 1;
+            c[0].size = 1;
+            // As wide as a finger, so that a near miss still presses the button beside it.
+            c[0].touchMajor = c[0].touchMinor = c[0].toolMajor = c[0].toolMinor = 30 * unit;
+            MotionEvent e = MotionEvent.obtain(from, at, action, 1, p, c, 0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
             web.dispatchTouchEvent(e);
             e.recycle();
         }

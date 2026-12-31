@@ -89,8 +89,8 @@ function Battle() {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current!;
-    let n = Math.floor(Math.random() * SCENES.length), resting = true, busy = 0, given = 0;
-    const go = () => { if (!resting && performance.now() > busy) void video.play().catch(() => {}); };
+    let n = Math.floor(Math.random() * SCENES.length), resting = true, given = 0;
+    const go = () => { if (!resting) void video.play().catch(() => {}); };
     // While nobody sees it, it lets go of the decoder and the memory as well.
     let blob = '', turn = 0;
     const drop = () => { if (blob) URL.revokeObjectURL(blob); blob = ''; };
@@ -120,11 +120,7 @@ function Battle() {
       video.pause();
       if (document.documentElement.matches('.tv-watching, .tv-picking')) unload();
     });
-    // A TV has little to spare, and moving through a list comes first.
-    let later: ReturnType<typeof setTimeout>;
-    const moving = () => { busy = performance.now() + 450; video.pause(); clearTimeout(later); later = setTimeout(go, 500); };
-    if (TV) addEventListener('remote', moving);
-    return () => { unwatch(); clearTimeout(later); removeEventListener('remote', moving); video.removeEventListener('error', fail); unload(); };
+    return () => { unwatch(); video.removeEventListener('error', fail); unload(); };
   }, []);
   return <video ref={ref} className="battlefield" muted playsInline disableRemotePlayback />;
 }

@@ -26,13 +26,13 @@ const check = (name: string, good: boolean, detail: unknown = '') => {
 const streams = async () => Number(await (await fetch('http://127.0.0.1:8090/open')).text());
 
 /** Runs code in the app's page, as the browser's developer tools would. */
-async function connect() {
+async function connect(which: (url: string) => boolean = (url) => url.includes('appassets')) {
   for (let i = 0; i < 60; i++) {
     const socket = /@(webview_devtools_remote_\d+)/.exec(shell('cat /proc/net/unix'))?.[1];
     if (socket) {
       adb('forward', 'tcp:9333', `localabstract:${socket}`);
       const pages = await fetch('http://127.0.0.1:9333/json').then((r) => r.json(), () => []) as { url: string; webSocketDebuggerUrl: string }[];
-      const page = pages.find((p) => p.url.includes('appassets'));
+      const page = pages.find((p) => which(p.url));
       if (page) {
         const ws = new WebSocket(page.webSocketDebuggerUrl);
         await new Promise((done, bad) => { ws.onopen = done; ws.onerror = bad; });
@@ -204,6 +204,7 @@ try {
   await until('download plays', `window.seen.some((e) => e.state === 'ready' && e.position > 1000 && e.duration > 5000)`);
   check('without the provider', await streams() === 0, await streams());
   await leave();
+  await until('kept for Continue watching', `JSON.parse(localStorage.watching ?? '[]').length > 0`, 5);
   await page(`[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Delete download').focus()`);
   await press('ok', 'ok');
   await until('download deleted', `[...document.querySelectorAll('main button')].some((b) => b.textContent === 'Download')`, 10);
@@ -256,6 +257,35 @@ try {
   await until('fantasy page', `document.body.innerText.includes('Touchdown pass')`);
   await sleep(5000);
   shot('6-fantasy');
+
+  // The pointer over ESPN's site, on a page of our own in its place: the real one changes.
+  await page('Tv.espn(); true');
+  const site = await connect((url) => !url.includes('appassets'));
+  const stand = `window.stop(); document.documentElement.innerHTML = '<head><meta name="viewport" content="width=device-width"></head><body style="margin:0;height:3000px;background:#fff"><button id="top" style="position:absolute;left:46%;top:0;width:8%;height:24px">Log in</button><input id="mail" style="position:absolute;left:30%;width:40%;top:110px;height:30px"></body>'; window.hit = 0; document.querySelector('#top').addEventListener('click', () => window.hit++); scrollTo(0, 0); true`;
+  await sleep(6000);
+  await site(stand);
+  await sleep(1000);
+  const lift = async (n: number) => { for (let i = 0; i < n; i++) shell('input keyevent 19'); await sleep(400); };
+  const over = () => site(`document.querySelector('#top') ? window.hit : 'the page was replaced'`);
+  await lift(45);
+  await press('ok');
+  await sleep(1000);
+  shot('6-espn');
+  check('pointer presses a button at the very top', await over() === 1, await over());
+  for (let i = 0; i < 4; i++) shell('input keyevent 20'); // Now just below the button.
+  await press('ok');
+  await sleep(1000);
+  check('a near miss counts', await over() === 2, await over());
+  for (let i = 0; i < 12; i++) shell('input keyevent 20');
+  await press('ok');
+  await sleep(4000);
+  check('typing on the site', await site(`document.activeElement.id`) === 'mail' && keyboard(), await site(`document.activeElement.outerHTML.slice(0, 100)`) + keyboard());
+  await press('back');
+  await sleep(700);
+  shell('input keyevent --longpress 4');
+  await sleep(1000);
+  const open = async () => (await fetch('http://127.0.0.1:9333/json').then((r) => r.json()) as { url: string }[]).filter((p) => !p.url.includes('appassets')).map((p) => p.url);
+  check('holding Back closes the site', (await open()).length === 0, await open());
   const tap = (label: string) => page(`[...document.querySelectorAll('button')].find((b) => b.textContent === '${label}').click()`);
   // The clips fall back to a flat animation where they cannot play, so what is looked for is the clip itself.
   await tap('Touchdown pass');

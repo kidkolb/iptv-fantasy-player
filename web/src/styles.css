@@ -489,7 +489,7 @@ dt { color: var(--muted); }
 .donate .button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-weight: 550; text-decoration: none; }
 .donate .button:hover { background: var(--raised); }
 
-/* Galaxy. The sky sits behind everything; panels stay solid enough to read on. */
+/* Galaxy. The sky sits behind everything, with only words and thin lines on it. */
 .sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
 .sky canvas { position: absolute; }
 /* The still sky: pictures that only move, turn and fade, which costs the processor nothing. */
@@ -511,7 +511,7 @@ dt { color: var(--muted); }
 .still .dawn { left: calc(100% - 29vmax - 60vmax); top: calc(62% - 60vmax); width: 120vmax; height: 120vmax; opacity: 0; background: radial-gradient(circle, #fff 5%, rgb(200 220 255 / 0.75) 9%, rgb(150 180 255 / 0.25) 24%, transparent 60%); }
 /* The battle. Dimmed a little, so that words on top of it stay easy to read. */
 .battlefield { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.7s; }
-.battlefield.shown { opacity: 0.8; }
+.battlefield.shown { opacity: 0.5; }
 .sky .resting * { animation-play-state: paused; }
 @keyframes glimmer { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bob { from { transform: translate(-1.5vmax, 1vmax); } to { transform: translate(1.5vmax, -1vmax) rotate(3deg); } }
@@ -536,17 +536,23 @@ dt { color: var(--muted); }
   --bg: #0c1024; --surface: rgb(17 22 48 / 0.78); --raised: rgb(56 66 122 / 0.62); --line: rgb(136 150 220 / 0.26);
   --text: #eef1ff; --muted: #b6bfe0; --accent: #f4b13d; --danger: #ff9c8c;
 }
-.battle { --surface: rgb(17 22 48 / 0.84); }
+.battle { --muted: #d3daf3; --line: rgb(214 222 255 / 0.34); }
 .galaxy body { background: none; }
 /* Content scrolls beneath these. */
 .galaxy .game-picker { background: #111630; }
 .galaxy .context-menu, .galaxy .toast { background: #1a2146; }
-.galaxy .top, .galaxy .channels .search, .galaxy .manage-tools { background: #0d1228; }
-.galaxy .main-nav { background-color: #0d1228; }
-.galaxy .top { box-shadow: 0 1px 24px rgb(110 120 255 / 0.14); }
+.galaxy[data-scrolled] .top, .galaxy .channels[data-scrolled] .search, .galaxy .manage-tools { background: #0d1228; }
+.galaxy .top, .galaxy .channels, .galaxy .channels .search { background: none; }
+.galaxy #root { text-shadow: 0 1px 2px #000, 0 0 1px #000; }
+.galaxy .primary, .galaxy .update { text-shadow: none; }
+.galaxy .category-list { gap: 0; }
+.galaxy .category-list button { border-radius: 0; border-bottom-color: var(--line); }
+.galaxy .category-list button[aria-pressed='true'] { background: none; color: var(--accent); }
+.galaxy .channels li { border-bottom: 1px solid var(--line); }
+.galaxy .channel[aria-current] { background: none; }
+.galaxy .top a { position: relative; }
+.galaxy .top a + a::before { content: ''; position: absolute; left: -0.125rem; top: 32%; height: 36%; width: 1px; background: var(--line); }
 .galaxy .art { background: #1a2146; }
-.galaxy .page.narrow { background: rgb(9 12 30 / 0.55); border-radius: 0 0 16px 16px; }
-.galaxy .watching .stage { background: rgb(7 9 24 / 0.62); }
 .galaxy .posters a:hover .art, .galaxy .posters a:focus-visible .art { box-shadow: 0 0 0 1px rgb(150 165 255 / 0.5), 0 10px 40px rgb(100 110 255 / 0.4); }
 .posters .art { transition: box-shadow 0.25s; }
 .appearance { display: grid; gap: 0.5rem; }

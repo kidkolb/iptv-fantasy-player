@@ -52,6 +52,16 @@ function Header() {
     if (accountId) localStorage.setItem(LAST, accountId);
   }, [accountId]);
 
+  // Over the sky the menu and the search box have no background of their own, until something moves beneath them.
+  useEffect(() => {
+    const mark = (e: Event) => {
+      const box = e.target === document ? document.documentElement : e.target as HTMLElement;
+      if (box === document.documentElement || box.matches('.channels')) box.toggleAttribute('data-scrolled', box.scrollTop > 4);
+    };
+    document.addEventListener('scroll', mark, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', mark, { capture: true });
+  }, []);
+
   return (
     <header className="top">
       {current && (
