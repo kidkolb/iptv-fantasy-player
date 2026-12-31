@@ -26,7 +26,7 @@ html { scrollbar-width: none; }
 .tv-watching #root { visibility: hidden; }
 .tv-watching #root .sky { display: none; }
 .tv-player { position: fixed; inset: 0; z-index: 5; color: #fff; }
-.tv-player .side-lineups { inset: 3.25rem 0 0; }
+.tv-player .side-lineups { inset: calc(3.25rem * var(--size)) 0 0; }
 .tv-controls { position: absolute; z-index: 2; inset: auto 0 0; padding: 7rem 2.5rem 1.75rem; display: grid; gap: 0.875rem; background: linear-gradient(transparent, rgb(4 6 18 / 0.82) 40%, rgb(4 6 18 / 0.94)); transition: opacity 0.25s; }
 .tv-controls.away { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
 .tv-title { display: flex; align-items: end; justify-content: space-between; gap: 2rem; }
@@ -48,8 +48,7 @@ html { scrollbar-width: none; }
 .side-lineups b { font-size: 1.0625rem; }
 .who-plays small, .so-far small { display: block; }
 @supports not (translate: 0) {
-  .fantasy-card.big, .scoreboard { transform: translateX(-50%); }
-  .scoreboard.left, .scoreboard.right { transform: none; }
+  .fantasy-card.big { transform: translateX(-50%); }
   .sky .duel { transform: translate(-50%, -50%); }
 }
 

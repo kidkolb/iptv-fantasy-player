@@ -10,14 +10,14 @@ export function Scoreboard() {
   const desktop = useDesktop();
   if (!settings?.board || !scores?.home || !scores.away) return null;
   const team = (s: FantasySide): Team => ({ ...s, projected: projectedTotal(s) });
-  return <Bar home={team(scores.home)} away={team(scores.away)} opacity={settings.opacity} odds={scores.odds} {...(desktop && { place: settings.place })} />;
+  return <Bar home={team(scores.home)} away={team(scores.away)} opacity={settings.opacity} size={settings.size} odds={scores.odds} {...(desktop && { place: settings.place })} />;
 }
 
 type Team = Pick<FantasySide, 'name' | 'mine' | 'total'> & { projected: number | null };
-export const Bar = ({ home, away, opacity, odds = null, place = 'middle' }: {
-  home: Team; away: Team; opacity: number; odds?: number | null; place?: FantasySettings['place'];
+export const Bar = ({ home, away, opacity, size, odds = null, place = 'middle' }: {
+  home: Team; away: Team; opacity: number; size: number; odds?: number | null; place?: FantasySettings['place'];
 }) => (
-  <div className={`scoreboard ${place}`} style={{ '--opacity': `${opacity}%` } as CSSProperties} aria-label="Fantasy score">
+  <div className={`scoreboard ${place}`} style={{ '--opacity': `${opacity}%`, '--size': size / 100 } as CSSProperties} aria-label="Fantasy score">
     <Side side={home} leads={home.total > away.total} chance={odds === null ? null : Math.round(odds * 100)} />
     <Side side={away} leads={away.total > home.total} chance={odds === null ? null : 100 - Math.round(odds * 100)} />
   </div>

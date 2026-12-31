@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Programme } from '../../../shared/types.ts';
 import { api } from '../api.ts';
-import { OpacitySlider } from '../components/OpacitySlider.tsx';
+import { OverlaySlider } from '../components/OverlaySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { SideLineups } from '../components/SideLineups.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
@@ -173,7 +173,7 @@ function OnScreen({ path, title, onClose, startAt, onProgress }: PlayerProps) {
             <button type="button" aria-pressed={smooth} onClick={() => { saveSmooth(!smooth); setSmooth(!smooth); }}>{smooth ? 'Smoother playback: on' : 'Smoother playback: off'}</button>
             {hasScores && <button type="button" onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>}
             {hasScores && <button type="button" onClick={() => saveFantasy.mutate({ lineups: !lineups })}>{lineups ? 'Hide lineups' : 'Show lineups'}</button>}
-            {hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
+            {hasScores && (board || lineups) && <div className="overlay-sliders"><OverlaySlider of="opacity" label="Opacity" /><OverlaySlider of="size" label="Size" /></div>}
           </div>
           <p className="muted">{info.live ? 'Up and down change channel. Back returns to the list.' : 'Left and right skip 10 seconds. Back returns to the details.'}</p>
         </div>

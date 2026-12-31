@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { gameOf, heading, isOn, ordinal, pairUp, type Game, type ScoredPlayer } from '../../../shared/fantasy.ts';
 import { useFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop, useWatchGame } from '../games.ts';
@@ -9,11 +9,26 @@ export function SideLineups() {
   const scores = useShownScores();
   const desktop = useDesktop();
   const watch = useWatchGame();
-  if (!settings?.lineups || !scores?.home || !scores.away) return null;
-  const rows = pairUp(scores.home.players, scores.away.players);
-  if (!rows.length) return null;
+  const box = useRef<HTMLDivElement>(null);
+  const rows = settings?.lineups && scores?.home && scores.away ? pairUp(scores.home.players, scores.away.players) : [];
+  const size = (settings?.size ?? 100) / 100;
+  // As large as asked for, but never taller than the picture.
+  useLayoutEffect(() => {
+    const room = box.current;
+    if (!room) return;
+    const lists = [...room.children] as HTMLElement[];
+    const fit = () => {
+      const tallest = Math.max(...lists.map((l) => l.offsetHeight));
+      if (tallest) room.style.setProperty('--fit', String(Math.min(size, Math.max(0.5, room.clientHeight / tallest))));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    for (const e of [room, ...lists]) watch.observe(e);
+    return () => watch.disconnect();
+  }, [size, rows.length]);
+  if (!settings || !scores?.home || !scores.away || !rows.length) return null;
   return (
-    <div className="side-lineups" style={{ '--opacity': `${settings.opacity}%` } as CSSProperties}>
+    <div ref={box} className="side-lineups" style={{ '--opacity': `${settings.opacity}%`, '--size': size } as CSSProperties}>
       {(['home', 'away'] as const).map((side) => (
         <ol key={side} className={side} aria-label={`${scores[side]!.name} lineup`}>
           {/* Gaps are kept, so the same place is at the same height on both sides. */}

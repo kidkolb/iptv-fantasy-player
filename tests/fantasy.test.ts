@@ -204,7 +204,7 @@ describe('fantasy API', () => {
       assert.deepEqual(await search('ants'), ['dst-1']);
       assert.deepEqual(await search('guard'), []);
 
-      const settings = { mine: [QB], theirs: [WR], popups: true, minYards: 5, delay: 30, board: true, lineups: true, opacity: 80, place: 'left', redZone: false, away: false, league: null };
+      const settings = { mine: [QB], theirs: [WR], popups: true, minYards: 5, delay: 30, board: true, lineups: true, opacity: 80, size: 125, place: 'left', redZone: false, away: false, league: null };
       assert.equal((await call('PUT', '/api/fantasy', settings)).statusCode, 200);
       assert.deepEqual((await call('GET', '/api/fantasy')).json(), settings);
       const read = async () => {

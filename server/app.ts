@@ -74,6 +74,7 @@ const fantasyBody = {
     board: { type: 'boolean' },
     lineups: { type: 'boolean' },
     opacity: { type: 'integer', minimum: 0, maximum: 100 },
+    size: { type: 'integer', minimum: 50, maximum: 150 },
     away: { type: 'boolean' },
     place: { type: 'string', enum: ['left', 'middle', 'right'] },
     redZone: { type: 'boolean' },

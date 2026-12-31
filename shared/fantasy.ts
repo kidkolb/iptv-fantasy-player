@@ -16,6 +16,8 @@ export interface FantasySettings {
   lineups: boolean;
   /** Of the background of the scoreboard and lineups, in percent. */
   opacity: number;
+  /** Of the scoreboard and lineups, in percent. */
+  size: number;
   /** Where the scoreboard sits at the top of the video, in the Windows app. */
   place: 'left' | 'middle' | 'right';
   /** Says when one of the user's players is close to scoring, in the Windows app. */
@@ -34,7 +36,7 @@ export interface LeagueInfo {
   mine: string | null;
 }
 
-export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, place: 'right', redZone: true, away: false, league: null };
+export const DEFAULT_SETTINGS: FantasySettings = { mine: [], theirs: [], popups: true, minYards: 5, delay: 0, board: true, lineups: true, opacity: 100, size: 100, place: 'right', redZone: true, away: false, league: null };
 
 /** ESPN's default full-PPR values. `allowed` already holds points, worked out from the tiers below. */
 export const WEIGHTS = {

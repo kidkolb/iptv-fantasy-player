@@ -3,7 +3,7 @@ import { showPopup, useFantasy, useSaveFantasy, useScores } from '../fantasy.ts'
 import { useDesktop } from '../games.ts';
 import { clearMatched } from '../player/behind.ts';
 import { useFilms } from './FantasyPopups.tsx';
-import { OpacitySlider } from './OpacitySlider.tsx';
+import { OverlaySlider } from './OverlaySlider.tsx';
 import { Bar } from './Scoreboard.tsx';
 
 type Side = Pick<FantasySide, 'name' | 'mine'>;
@@ -47,10 +47,12 @@ export function WatchSettings({ title = 'While you watch' }: { title?: string })
       </label>
       <div className="board-setting">
         <div className="board-preview" aria-hidden="true">
-          <Bar home={{ ...sides[0], total: home?.total ?? 0, projected: home ? projectedTotal(home) : 0 }} away={{ ...sides[1], total: away?.total ?? 0, projected: away ? projectedTotal(away) : 0 }} opacity={s.opacity}
+          <Bar home={{ ...sides[0], total: home?.total ?? 0, projected: home ? projectedTotal(home) : 0 }} away={{ ...sides[1], total: away?.total ?? 0, projected: away ? projectedTotal(away) : 0 }} opacity={s.opacity} size={s.size}
             odds={scores.data?.odds ?? 0.5} {...(desktop && { place: s.place })} />
         </div>
-        <OpacitySlider label="Opacity on screen" />
+        <OverlaySlider of="opacity" label="Opacity on screen" />
+        <OverlaySlider of="size" label="Size on screen" />
+        <small>The lineups grow until they fill the height of the picture.</small>
         <small>
           “Proj” is where the score is heading, from ESPN’s projections. The chance to win is this app’s own estimate from that and the playing time left.
           Beside each player is how the other team ranks against that position: 1st is the hardest to score on, in red, and 32nd the easiest, in green.

@@ -269,7 +269,7 @@ export function startRemote() {
     const slider = current();
     if (across(key) && slider instanceof HTMLInputElement && slider.type === 'range') {
       const next = Number(slider.value) + (key === 'right' ? 10 : -10);
-      return setValue(slider, String(Math.min(100, Math.max(0, next))));
+      return setValue(slider, String(Math.min(Number(slider.max), Math.max(Number(slider.min), next))));
     }
     // The longer a button is held, the faster it goes. The skip buttons go ten at a time.
     held = e.repeat ? held + 1 : 0;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { OpacitySlider } from '../components/OpacitySlider.tsx';
+import { OverlaySlider } from '../components/OverlaySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { SideLineups } from '../components/SideLineups.tsx';
 import { SyncScores } from '../components/SyncScores.tsx';
@@ -68,7 +68,7 @@ export function Player({ path, title, startAt, onProgress }: PlayerProps) {
             {languages.list.map((l, i) => <option key={i} value={i}>{l.name}</option>)}
           </select>
         )}
-        {hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
+        {hasScores && (board || lineups) && <div className="overlay-sliders"><OverlaySlider of="opacity" label="Opacity" /><OverlaySlider of="size" label="Size" /></div>}
         {hasScores && (
           <button type="button" aria-pressed={board} onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>
         )}

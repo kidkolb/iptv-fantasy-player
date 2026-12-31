@@ -262,19 +262,20 @@ img.logo { object-fit: contain; }
 .player-buttons { position: absolute; z-index: 2; bottom: 4.75rem; right: 0.75rem; max-width: calc(100% - 1.5rem); display: flex; flex-wrap: wrap; justify-content: end; gap: 0.5rem; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .player-buttons button { color: #fff; background: #0f1d22cc; border-color: #4d6b72; }
 .player-buttons button:hover { background: #0f1d22; }
+.overlay-sliders { display: grid; gap: 0.25rem; }
 .player-buttons .opacity { padding-inline: 0.875rem; color: #fff; background: #0f1d22cc; border: 1px solid #4d6b72; border-radius: var(--radius); font-size: 0.9375rem; }
 .player-buttons .opacity input[type='range'] { width: 7rem; min-height: 0; }
 @media (max-width: 42rem) { .player-buttons .opacity, .player-buttons .lineups-button { display: none; } }
 .player.awake .player-buttons, .player-buttons:focus-within { opacity: 1; pointer-events: auto; }
 .scoreboard {
-  position: absolute; z-index: 1; top: 0; left: 50%; translate: -50% 0; display: grid; grid-template-columns: 1fr 1fr; width: min(34rem, 92%);
+  position: absolute; z-index: 1; top: 0; left: 50%; transform: translateX(-50%) scale(var(--size)); transform-origin: top; display: grid; grid-template-columns: 1fr 1fr; width: min(34rem, 92% / var(--size));
   color: #e9f0ee; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); border-width: 0 1px 1px; text-shadow: 0 1px 3px #000, 0 0 2px #000; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; pointer-events: none;
 }
 /* Sized by the player, not the window: compact in the page, with game status in full screen. */
-.side-lineups { position: absolute; inset: 3.25rem 0 7.75rem; container-type: size; pointer-events: none; color: #e9f0ee; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
-.side-lineups ol { position: absolute; top: 0; width: 11.5rem; font-size: 0.8125rem; line-height: 1.3; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); overflow: hidden; }
-.side-lineups .home { left: 0; border-width: 1px 1px 1px 0; border-radius: 0 var(--radius) var(--radius) 0; }
-.side-lineups .away { right: 0; border-width: 1px 0 1px 1px; border-radius: var(--radius) 0 0 var(--radius); }
+.side-lineups { position: absolute; inset: calc(3.25rem * var(--size)) 0 7.75rem; container-type: size; pointer-events: none; color: #e9f0ee; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.side-lineups ol { position: absolute; top: 0; transform: scale(var(--fit, 1)); width: 11.5rem; font-size: 0.8125rem; line-height: 1.3; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); overflow: hidden; }
+.side-lineups .home { left: 0; transform-origin: top left; border-width: 1px 1px 1px 0; border-radius: 0 var(--radius) var(--radius) 0; }
+.side-lineups .away { right: 0; transform-origin: top right; border-width: 1px 0 1px 1px; border-radius: var(--radius) 0 0 var(--radius); }
 .side-lineups li { display: flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0.625rem; border-inline-start: 3px solid transparent; }
 .side-lineups li + li { border-top: 1px solid rgb(77 107 114 / calc(var(--opacity) * 0.6)); }
 .side-lineups .away li { flex-direction: row-reverse; text-align: end; border-inline-start: 0; border-inline-end: 3px solid transparent; }
@@ -310,9 +311,9 @@ img.logo { object-fit: contain; }
 .player-overlay button:hover { background: #2f4d54; }
 .player-overlay .spinner { border-color: #ffffff40; border-top-color: var(--accent-fill); }
 
-.scoreboard.left, .scoreboard.right { width: min(28rem, 92%); translate: none; }
-.scoreboard.left { left: 0; border-left-width: 0; border-radius: 0 0 var(--radius) 0; }
-.scoreboard.right { left: auto; right: 0; border-right-width: 0; border-radius: 0 0 0 var(--radius); }
+.scoreboard.left, .scoreboard.right { width: min(28rem, 92% / var(--size)); transform: scale(var(--size)); }
+.scoreboard.left { left: 0; transform-origin: top left; border-left-width: 0; border-radius: 0 0 var(--radius) 0; }
+.scoreboard.right { left: auto; right: 0; transform-origin: top right; border-right-width: 0; border-radius: 0 0 0 var(--radius); }
 .side small { flex: none; margin-inline: auto 0; color: #d3e0df; font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .side:last-child small { margin-inline: 0 auto; }
 .side small span { display: block; line-height: 1.25; text-align: end; }
