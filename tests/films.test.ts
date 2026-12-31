@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { shuffled } from '../web/src/films/bag.ts';
 import { FILMS } from '../web/src/films/index.ts';
 import { Stage } from '../web/src/films/stage.ts';
+import { BATTLE, SCENE } from '../web/src/sky/battle.ts';
 
 // Only the pictures on signs need a page; nothing here draws.
 const pen = new Proxy({}, { get: (_, k) => (k === 'canvas' ? { width: 1, height: 1 } : () => ({ addColorStop() {} })), set: () => true });
@@ -27,6 +28,16 @@ describe('play films', () => {
         assert.ok(s.camera.position.toArray().every(Number.isFinite), film.name);
       }
       for (const scene of [s.scene, s.hud]) scene.traverse((o) => assert.ok([...o.position.toArray(), ...o.scale.toArray(), o.rotation.x, o.rotation.y, o.rotation.z].every(Number.isFinite), film.name));
+    }
+  });
+
+  it('fights the whole battle, and has a film of every scene for computers and TVs', () => {
+    for (const [i, film] of BATTLE.entries()) {
+      const s = new Stage(film, { mine: true, toRight: true, text: '', full: true });
+      s.resize(16 / 9);
+      while (s.time < SCENE) s.step(1 / 24);
+      s.scene.traverse((o) => assert.ok([...o.position.toArray(), ...o.scale.toArray(), o.rotation.x, o.rotation.y, o.rotation.z].every(Number.isFinite), film.name));
+      for (const file of ['sky/battle/battle', 'tv/media/battle']) assert.ok(existsSync(new URL(`../web/src/${file}-${i + 1}.webm`, import.meta.url)), 'run dev/tv-media/render.ts');
     }
   });
 

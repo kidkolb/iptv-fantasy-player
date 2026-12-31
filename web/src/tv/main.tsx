@@ -12,6 +12,7 @@ import { Galaxy } from '../components/Galaxy.tsx';
 import { expectVisitors } from '../visitors.ts';
 import { startRemote } from './focus.ts';
 import { startBackend } from './backend.ts';
+import { Multiview } from './Multiview.tsx';
 import { Update, UpdateCheck } from './Update.tsx';
 
 useLocal(startBackend());
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
     <Galaxy />
     <Updates value={{ menu: <Update />, settings: <UpdateCheck /> }}>
       <App />
+      <Multiview />
     </Updates>
   </QueryClientProvider>,
 );

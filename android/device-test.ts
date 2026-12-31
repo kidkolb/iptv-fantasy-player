@@ -41,7 +41,7 @@ async function connect() {
         ws.onmessage = (m) => { const r = JSON.parse(String(m.data)); waiting.get(r.id)?.(r); };
         return async (expression: string): Promise<any> => {
           const n = ++id;
-          const r = await new Promise<any>((done) => { waiting.set(n, done); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } })); });
+          const r = await new Promise<any>((done, bad) => { setTimeout(() => bad(new Error('the page does not answer: ' + expression.slice(0, 120))), 20_000).unref(); waiting.set(n, done); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } })); });
           if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400));
           return r.result?.result?.value;
         };
@@ -56,7 +56,7 @@ const updates = mkdtempSync(join(tmpdir(), 'updates-'));
 copyFileSync(process.argv[3]!, join(updates, '99.0.0.apk'));
 writeFileSync(join(updates, 'latest.json'), JSON.stringify({ tag_name: 'v99.0.0', assets: [{ name: 'IPTV-Player-FireTV.apk' }] }));
 const releases = spawn('python3', ['-m', 'http.server', '8091', '--bind', '127.0.0.1', '--directory', updates], { stdio: 'ignore' });
-const mock = spawn('node', ['dev/mock-provider.ts'], { stdio: 'ignore', env: { ...process.env, MOCK_HOLD: '1' } });
+const mock = spawn('node', ['dev/mock-provider.ts'], { stdio: 'ignore', env: { ...process.env, MOCK_HOLD: '1', MOCK_CONNECTIONS: '6' } });
 try {
   try { adb('uninstall', APP); } catch { /* Not installed. */ }
   adb('install', '-r', apk);
@@ -70,7 +70,9 @@ try {
     shot(`failed-${name.replace(/\W+/g, '-')}`);
     return false;
   };
-  const events = `window.seen ??= []; { const old = window.tvEvent; if (!window.hooked) { window.hooked = true; window.tvEvent = (e) => { if (e.type === 'player') window.seen.push(e); old(e); }; } } true`;
+  // The first Back may only hide the controls, and one too many leaves the app.
+  const leave = async () => { for (let i = 0; i < 3 && await page(`!!document.querySelector('.tv-player')`); i++) { await press('back'); await sleep(700); } };
+  const events = `window.seen ??= []; { const old = window.tvEvent; if (!window.hooked) { window.hooked = true; window.tvEvent = (e) => { if (e.type === 'player') window.seen.push(e); if (e.type === 'tracks') window.tracks = e; old(e); }; } } true`;
 
   await page(`{ window.keysSeen = []; const old = window.tvEvent; window.tvEvent = (e) => { if (e.type === 'key') window.keysSeen.push(e.key); old(e); }; } true`);
   console.log('browser engine:', await page('navigator.userAgent'));
@@ -146,10 +148,11 @@ try {
   shell(`am start -n ${APP}/.MainActivity`);
   await until('stream returns', `window.seen.some((e) => e.state === 'ready' && e.position > 500)`, 40);
   check('still only one stream', await streams() === 1, await streams());
-  await press('back', 'back');
+  await leave();
   await until('back to the list', `!document.querySelector('.tv-player')`);
   await sleep(1000);
   check('stream is let go on the list', await streams() === 0, await streams());
+  check('focus returns to the channel', await page(`document.activeElement.matches('a.channel')`), await page('document.activeElement.outerHTML.slice(0, 200)'));
   shell('input keyevent --longpress 23');
   await until('holding OK opens the menu', `/Hide this channel/.test(document.querySelector('.context-menu')?.textContent)`, 10);
   shot('4-hold');
@@ -166,9 +169,64 @@ try {
   await sleep(500);
   await press('ok');
   await until('movie plays', `window.seen.some((e) => e.state === 'ready' && e.position > 1000 && e.duration > 5000)`);
+  // The buttons show for a few seconds after a press, so what is wanted is focused directly.
+  const action = (label: string) => `[...document.querySelectorAll('.tv-controls button, .tv-menu button')].find((b) => b.textContent.startsWith('${label}'))`;
+  await until('languages found', `window.tracks?.audio.length === 2 && window.tracks.text.length === 1`, 10);
+  await press('ok');
+  await page(`${action('Subtitles')}.focus()`);
+  await press('ok', 'down', 'ok');
+  await until('subtitles chosen', `window.tracks.text[0].on`, 10);
+  await sleep(1500);
+  shot('5-subtitles');
+  await page(`${action('Language')}.focus()`);
+  await press('ok', 'down', 'ok');
+  await until('language chosen', `window.tracks.audio[1].on && !window.tracks.audio[0].on`, 10);
+  await page('window.seen.length = 0');
+  await until('movie goes on', `window.seen.some((e) => e.state === 'ready' && e.position > 1000) || window.seen.some((e) => e.state === 'ended')`, 15);
+  await page('document.activeElement.blur()');
+  await sleep(6500);
+  await page('window.seen.length = 0');
   await press('right');
   await until('skips ahead', `window.seen.some((e) => e.position > 9000)`, 10);
   await press('back', 'back');
+
+  // Several channels at once.
+  await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Live TV').click(); }`);
+  await until('list again', `document.querySelectorAll('.channels a.channel').length > 20`);
+  const channel = (n: number) => page(`document.querySelectorAll('.channels a.channel')[${n}].focus()`);
+  await channel(0);
+  await press('ok');
+  await until('one channel', `!!document.querySelector('.tv-player')`);
+  await sleep(1500);
+  await press('ok');
+  await page(`${action('Multiview')}.focus(); window.seen.length = 0`);
+  await press('ok');
+  for (const n of [2, 3, 4]) {
+    await until(`asked for channel ${n}`, `!!document.querySelector('.tv-pick')`, 10);
+    await channel(n + 5);
+    await press('ok');
+    await until(`${n} screens`, `document.querySelectorAll('.tv-tile').length === ${n}`, 10);
+    await page('window.seen.length = 0');
+    await until(`${n} channels play`, `new Set(window.seen.filter((e) => e.state === 'ready' && window.seen.some((o) => o.id === e.id && o.state === 'ready' && o.position > e.position + 800)).map((e) => e.id)).size === ${n}`, 60);
+    shot(`9-multi-${n}`);
+    if (n === 4) break;
+    await press('ok');
+    await page(`${action('Add a screen')}.focus()`);
+    await press('ok');
+  }
+  await press('up', 'left');
+  await sleep(1500);
+  await page('window.seen.length = 0');
+  await until('all play on after the sound moved', `new Set(window.seen.filter((e) => e.state === 'ready' && window.seen.some((o) => o.id === e.id && o.state === 'ready' && o.position > e.position + 800)).map((e) => e.id)).size === 4`, 40);
+  await press('ok', 'ok');
+  await sleep(2500);
+  shot('9-multi-whole');
+  await press('back');
+  await sleep(700);
+  await leave();
+  await until('multiview closes', `!document.querySelector('.tv-player') && document.querySelectorAll('.channels a.channel').length > 20`, 10);
+  await sleep(1500);
+  check('all streams are let go', await streams() === 0, await streams());
 
   shell(`am force-stop ${APP}`);
   shell(`monkey -p ${APP} -c android.intent.category.LEANBACK_LAUNCHER 1`);

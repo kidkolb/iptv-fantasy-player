@@ -95,18 +95,19 @@ export interface Player extends Group {
   stare(x: number, y: number): void;
   gape(open: number): void;
 }
-export interface Build { color: string; number?: number; pants?: string; size?: 'normal' | 'big' | 'slim'; referee?: boolean; skin?: string }
+export interface Build { color: string; number?: number; pants?: string; size?: 'normal' | 'big' | 'slim'; referee?: boolean; skin?: string; /** In uniform, with a steel helmet. */ soldier?: boolean }
 
 const SKINS = ['#e9b48c', '#8d5a3b', '#c98f66', '#6b4029', '#f0c3a0'];
 let turn = 0;
 
 /** A football player with big pads, thin legs and not much grace. */
-export function player({ color, number = 1 + Math.floor(Math.random() * 98), pants = '#f2f3f8', size = 'normal', referee = false, skin: tone = SKINS[turn++ % SKINS.length]! }: Build): Player {
+export function player({ color, number = 1 + Math.floor(Math.random() * 98), pants = '#f2f3f8', size = 'normal', referee = false, soldier = false, skin: tone = SKINS[turn++ % SKINS.length]! }: Build): Player {
   const wide = size === 'big' ? 1.42 : size === 'slim' ? 0.8 : 1;
   const flesh = paint(tone, { roughness: 0.55 }), cloth = paint(referee ? '#f6f6fa' : color, { roughness: 0.45 }), white = paint(WHITE), black = paint(INK, { roughness: 0.15 });
   const legwear = paint(referee ? '#f6f6fa' : pants, { roughness: 0.5 }), sock = paint(referee ? INK : color, { roughness: 0.5 });
   const shirt = new MeshStandardMaterial({ roughness: 0.45, map: drawing(1024, 512, (c) => {
     c.fillStyle = referee ? '#fbfbff' : color; c.fillRect(0, 0, 1024, 512);
+    if (soldier) { c.fillStyle = '#4a3a22'; c.fillRect(0, 395, 1024, 44); for (const x of [150, 330, 700, 840]) c.fillRect(x, 0, 26, 420); c.fillStyle = '#d8b04a'; for (let i = 0; i < 4; i++) c.fillRect(248, 130 + i * 62, 18, 18); return; }
     if (referee) { c.fillStyle = INK; for (let i = 0; i < 16; i++) c.fillRect(i * 64, 0, 32, 512); return; }
     c.fillStyle = WHITE; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 190px "Archivo Variable", sans-serif'; c.strokeStyle = INK; c.lineWidth = 12; c.lineJoin = 'round';
     for (const x of [256, 768]) { c.strokeText(String(number), x, 250); c.fillText(String(number), x, 250); }
@@ -118,7 +119,10 @@ export function player({ color, number = 1 + Math.floor(Math.random() * 98), pan
   const head = group(orb(0.45, flesh), orb(0.1, flesh, 0, -0.09, 0.5, 1, 0.9, 1.2), googly, mouth,
     turned(box(0.22, 0.05, 0.05, black, -0.17, 0.25, 0.47), 0, 0, 0.22), turned(box(0.22, 0.05, 0.05, black, 0.17, 0.25, 0.47), 0, 0, -0.22));
   if (referee) head.add(orb(0.47, black, 0, 0.12, -0.03, 1, 0.82, 1), box(0.6, 0.05, 0.42, black, 0, 0.27, 0.5));
-  else {
+  else if (soldier) {
+    const steel = paint(color, { roughness: 0.6, side: DoubleSide });
+    head.add(part(new SphereGeometry(0.62, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), steel, 0, 0.12, -0.02), part(new CylinderGeometry(0.64, 0.76, 0.1, 28, 1, true), steel, 0, 0.09, 0), turned(hoop(0.46, 0.022, black, 0, -0.06, 0.02), 0, Math.PI / 2, 0));
+  } else {
     const glossy = paint(color, { roughness: 0.1, side: DoubleSide }), bar = chrome('#e8ecf7');
     head.add(part(new SphereGeometry(0.56, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.37), glossy), part(new SphereGeometry(0.56, 32, 14, Math.PI / 2 + 0.98, Math.PI * 2 - 1.96, Math.PI * 0.37, Math.PI * 0.33), glossy),
       turned(part(new TorusGeometry(0.555, 0.055, 6, 32, Math.PI * 0.78), white), 0, -Math.PI / 2, 0.45),
@@ -130,10 +134,11 @@ export function player({ color, number = 1 + Math.floor(Math.random() * 98), pan
   head.position.y = 1.42;
 
   const chest = group(orb(0.52, shirt, 0, 0.5, 0, wide, 1.02, 0.78 * wide), head);
-  if (!referee) chest.add(orb(0.46, cloth, 0, 0.86, 0, 1.5 * Math.max(1, wide * 0.85), 0.58, 0.95), rod(0.2, 0.2, flesh, 0, 1.02, 0));
-  const reach = (referee ? 0.52 : 0.66) * Math.max(0.92, wide * 0.86);
+  if (soldier) chest.add(rod(0.2, 0.2, flesh, 0, 1.02, 0), box(0.62, 0.62, 0.3, legwear, 0, 0.55, -0.55));
+  else if (!referee) chest.add(orb(0.46, cloth, 0, 0.86, 0, 1.5 * Math.max(1, wide * 0.85), 0.58, 0.95), rod(0.2, 0.2, flesh, 0, 1.02, 0));
+  const reach = (referee || soldier ? 0.52 : 0.66) * Math.max(0.92, wide * 0.86);
   const makeArm = (side: Side) => {
-    const hand = orb(0.15, referee ? flesh : white, 0, -0.44, 0);
+    const hand = orb(0.15, referee || soldier ? flesh : white, 0, -0.44, 0);
     const fore = group(part(new CapsuleGeometry(0.095, 0.28, 6, 12), flesh, 0, -0.2, 0), hand);
     fore.position.y = -0.42;
     const upper = group(part(new CapsuleGeometry(0.16, 0.2, 6, 12), referee ? shirt : cloth, 0, -0.12, 0), part(new CapsuleGeometry(0.1, 0.24, 6, 12), flesh, 0, -0.27, 0), fore);

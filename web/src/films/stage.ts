@@ -103,7 +103,7 @@ export class Stage {
     const { letters, width } = lettering(look.text, paint(gold ? '#ffc028' : '#ff5a40', { metalness: 0.3, roughness: 0.18, emissive: gold ? '#ff9d00' : '#ff2a10', emissiveIntensity: 0.28 }), chrome(gold ? '#b3271e' : '#7b86a8'));
     this.wordWidth = width;
     this.letters = letters.map((l) => ({ ...l, from: [rand(-40, 40), rand(-30, 30), rand(10, 40)], turn: [rand(-6, 6), rand(-6, 6), rand(-4, 4)] }));
-    this.words.add(...letters.map((l) => l.mesh));
+    if (letters.length) this.words.add(...letters.map((l) => l.mesh));
     this.words.visible = false;
     const key = new DirectionalLight('#ffffff', 2.2);
     key.position.set(-10, 20, 30);
@@ -137,8 +137,8 @@ export class Stage {
       this.emit(this.sparks, colors[i % colors.length]!, [x, y, z], [Math.cos(a) * r * v, u * v, Math.sin(a) * r * v], rand(0.5, 1.2), rand(0.8, 2), { drag: 1.8 });
     }
   }
-  puff(x: number, y: number, z: number, count = 6, size = 1, color = '#f1f3ff', push: V = [0, 0.8, 0]) {
-    for (let i = 0; i < count; i++) this.emit(this.smoke, color, [x + rand(-0.3, 0.3) * size, y, z + rand(-0.3, 0.3) * size], [push[0] + rand(-1.6, 1.6) * size, push[1] + rand(0, 1.2) * size, push[2] + rand(-1.6, 1.6) * size], rand(0.5, 1), size * rand(0.7, 1.4), { fall: -0.6, drag: 2.2, grow: true });
+  puff(x: number, y: number, z: number, count = 6, size = 1, color = '#f1f3ff', push: V = [0, 0.8, 0], stay = 1) {
+    for (let i = 0; i < count; i++) this.emit(this.smoke, color, [x + rand(-0.3, 0.3) * size, y, z + rand(-0.3, 0.3) * size], [push[0] + rand(-1.6, 1.6) * size, push[1] + rand(0, 1.2) * size, push[2] + rand(-1.6, 1.6) * size], rand(0.5, 1) * stay, size * rand(0.7, 1.4), { fall: -0.6, drag: 2.2, grow: true });
   }
   /** Two cannons of paper from the sides of the view. */
   confetti(count = 260, x = 0, y = 0, z = 0, wide = 8) {

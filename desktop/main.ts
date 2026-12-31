@@ -110,6 +110,7 @@ function createWindow(): BrowserWindow {
     webPreferences: {
       contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false,
       spellcheck: false, autoplayPolicy: 'no-user-gesture-required',
+      enableBlinkFeatures: 'AudioVideoTracks', // To choose the language of a movie.
     },
   });
   window.webContents.setWindowOpenHandler(({ url }) => {

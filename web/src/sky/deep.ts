@@ -1,9 +1,10 @@
 // The 3D sky: drifting gas, a spiral galaxy of stars, a ringed planet with a moon, and shooting stars.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Points,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, Mesh, MirroredRepeatWrapping, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Points,
   RingGeometry, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { cardRenderer } from '../films/card.ts';
+import { HOLE, hunger, scenery } from './hole.ts';
 
 const NOISE = /* glsl */ `
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -33,6 +34,26 @@ export const stretched = (map: WebGLRenderTarget) => new ShaderMaterial({
   depthTest: false, depthWrite: false, uniforms: { map: { value: map.texture }, time: { value: 0 } }, vertexShader: FLAT,
   // A trace of grain, or the dark parts show steps.
   fragmentShader: `varying vec2 vUv; uniform sampler2D map; ${NOISE} void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb + (hash(gl_FragCoord.xy * 0.713) - 0.5) / 170.0, 1.0); }`,
+});
+
+/** The sky as the black hole bends it. */
+const bent = (map: WebGLRenderTarget) => new ShaderMaterial({
+  depthTest: false, depthWrite: false, uniforms: { map: { value: map.texture }, at: { value: new Vector2() }, aspect: { value: 1.6 }, size: { value: 0 }, shine: { value: 1 }, light: { value: 1 }, flash: { value: 0 }, time: { value: 0 } }, vertexShader: FLAT,
+  fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform vec2 at; uniform float aspect, size, shine, light, flash, time; ${NOISE} ${HOLE}
+  void main() {
+    vec2 wide = vec2(aspect, 1.0), d = (vUv - at) * wide; float r = max(length(d), 1e-5);
+    float bend = 3.4 * size * size / (r * r), a = min(bend * 0.55, 2.5), s = sin(a), c = cos(a);
+    vec3 sky = texture2D(map, at + mat2(c, -s, s, c) * d * (1.0 - min(bend, 3.0)) / wide).rgb * light;
+    if (size > 0.0 && r < size * 9.0) { vec4 h = hole(d, size, time); sky = sky * (1.0 - h.a) + h.rgb * shine; }
+    if (flash > 0.0) { float f = flash * flash; sky += vec3(0.78, 0.86, 1.0) * (f * 0.03 / (r * r + 0.004) + flash * exp(-abs(d.y) * 90.0) * exp(-abs(d.x) * 2.0) + f * 0.35); }
+    gl_FragColor = vec4(sky, 1.0);
+  }`,
+});
+
+/** Where the black hole is in its own picture, for the TV. */
+export const blackHole = () => new ShaderMaterial({
+  transparent: true, depthTest: false, uniforms: { time: { value: 0 } }, vertexShader: FLAT,
+  fragmentShader: `varying vec2 vUv; uniform float time; ${NOISE} ${HOLE} void main() { vec2 d = vUv - 0.5; vec4 h = hole(d, 0.11, time); float edge = smoothstep(0.5, 0.36, length(d)); gl_FragColor = vec4(h.rgb * edge, h.a * edge); }`,
 });
 
 /** Round soft points. The brightest get a cross of light. */
@@ -137,17 +158,19 @@ export function field() {
   }) };
 }
 
-const TRAIL = new Vector3(1, 0, 0);
+const TRAIL = new Vector3(1, 0, 0), AXIS = new Vector3(0, 0, 1);
 
 /** Sets the sky up on a canvas. Throws without a graphics card. */
 export function deepSky(canvas: HTMLCanvasElement) {
   const renderer = cardRenderer(canvas, { alpha: false, powerPreference: 'default' });
   renderer.autoClear = false;
   const scene = new Scene(), camera = new PerspectiveCamera(46, 1, 0.1, 400), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const whole = new WebGLRenderTarget(1, 1, { minFilter: LinearFilter, magFilter: LinearFilter, samples: 4, wrapS: MirroredRepeatWrapping, wrapT: MirroredRepeatWrapping });
   const small = new WebGLRenderTarget(480, 270, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const clouds = new Mesh(new PlaneGeometry(2, 2), gas()), back = new Mesh(new PlaneGeometry(2, 2), stretched(small));
-  clouds.frustumCulled = back.frustumCulled = false;
-  const gasScene = new Scene().add(clouds), backScene = new Scene().add(back);
+  const lens = new Mesh(new PlaneGeometry(2, 2), bent(whole));
+  clouds.frustumCulled = back.frustumCulled = lens.frustumCulled = false;
+  const gasScene = new Scene().add(clouds), backScene = new Scene().add(back), lensScene = new Scene().add(lens);
 
   const galaxy = spiral(), giant = planet();
   const disk = new Group().add(galaxy.turning);
@@ -165,19 +188,18 @@ export function deepSky(canvas: HTMLCanvasElement) {
   let flight: { from: Vector3; way: Vector3; start: number } | null = null, next = 4;
 
   let ratio = Math.min(devicePixelRatio, 1.25), time = 0, drawn = 0, w = 1, h = 1;
-  const aim = new Vector2(), look = new Vector2();
+  const aim = new Vector2(), look = new Vector2(), home = new Vector3(), heart = new Vector3();
   const resize = () => {
     w = Math.max(1, innerWidth); h = Math.max(1, innerHeight);
-    renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+    renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); whole.setSize(Math.ceil(w * ratio), Math.ceil(h * ratio));
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    clouds.material.uniforms.aspect!.value = w / h;
+    clouds.material.uniforms.aspect!.value = lens.material.uniforms.aspect!.value = w / h;
     const scale = h * ratio / Math.tan(camera.fov * Math.PI / 360) / 2;
     for (const m of [near, ...galaxy.looks]) m.uniforms.scale!.value = scale;
     // Both stay in view on any window: the galaxy low on the right, the planet high above it.
     const half = Math.tan(camera.fov * Math.PI / 360);
     disk.position.set(30 * half * camera.aspect * 0.36, -30 * half * 0.24, -30);
-    giant.all.position.set(26 * half * camera.aspect * 0.7, 26 * half * 0.58, -26);
-    giant.all.scale.setScalar(1.4);
+    home.set(26 * half * camera.aspect * 0.7, 26 * half * 0.58, -26);
   };
   resize();
   return {
@@ -192,6 +214,16 @@ export function deepSky(canvas: HTMLCanvasElement) {
       camera.rotation.set(-look.y * 0.02, -look.x * 0.03, Math.sin(time * 0.03) * 0.012);
       disk.rotation.set(0.98 + Math.sin(time * 0.037) * 0.07, 0, -0.34 + Math.sin(time * 0.029) * 0.05);
       galaxy.turning.rotation.y = time * 0.022;
+      const { eaten, reborn } = hunger(), now = scenery(eaten, reborn);
+      disk.scale.setScalar(Math.max(0.001, now.galaxy));
+      // The planet spirals in.
+      giant.all.position.copy(home).sub(disk.position).applyAxisAngle(AXIS, -now.pull * 2.6).multiplyScalar(1 - now.pull).add(disk.position);
+      giant.all.scale.setScalar(Math.max(0.001, 1.4 * now.planet * (1 - now.pull) ** 0.7));
+      camera.updateMatrixWorld();
+      heart.copy(disk.position).project(camera);
+      const l = lens.material.uniforms;
+      (l.at!.value as Vector2).set(heart.x / 2 + 0.5, heart.y / 2 + 0.5);
+      l.size!.value = now.size; l.shine!.value = now.shine; l.light!.value = now.light; l.flash!.value = now.flash; l.time!.value = time;
       giant.step(time);
       for (const m of [near, clouds.material, ...galaxy.looks]) m.uniforms.time!.value = time;
       clouds.material.uniforms.look!.value.set(look.x, -look.y);
@@ -200,8 +232,9 @@ export function deepSky(canvas: HTMLCanvasElement) {
       comet.visible = k < 1;
       if (flight && k < 1) { comet.position.copy(flight.from).addScaledVector(flight.way, k); comet.quaternion.setFromUnitVectors(TRAIL, flight.way.clone().normalize()); comet.scale.set(7 * Math.min(1, k * 4), 0.34, 1); (comet.material as ShaderMaterial).uniforms.life!.value = Math.min(1, k * 8) * (1 - k); } else if (flight) { flight = null; next = time + 5 + Math.random() * 10; }
       if (drawn++ % 3 === 0) { renderer.setRenderTarget(small); renderer.render(gasScene, flat); renderer.setRenderTarget(null); } // Too slow to see, and dear to draw.
-      renderer.clear(); renderer.render(backScene, flat); renderer.render(scene, camera);
+      renderer.setRenderTarget(whole); renderer.clear(); renderer.render(backScene, flat); renderer.render(scene, camera);
+      renderer.setRenderTarget(null); renderer.render(lensScene, flat);
     },
-    close() { small.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
+    close() { small.dispose(); whole.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }

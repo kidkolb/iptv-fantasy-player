@@ -197,7 +197,7 @@ export function startMockProvider(port = 0, { demo = false, fixtures, publicUrl,
 
 if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
   // No top-level await: the desktop app bundles this file in a format without it.
-  void startMockProvider(Number(process.env.MOCK_PORT ?? 8090), { hold: process.env.MOCK_HOLD === '1' }).then(({ url }) => {
+  void startMockProvider(Number(process.env.MOCK_PORT ?? 8090), { hold: process.env.MOCK_HOLD === '1', connections: Number(process.env.MOCK_CONNECTIONS ?? 2) }).then(({ url }) => {
     console.log(`Mock provider: ${url}\nLogins: ${Object.entries(USERS).map(([u, v]) => `${u} / ${v.password}`).join(', ')}`);
   });
 }

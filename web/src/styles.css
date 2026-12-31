@@ -31,7 +31,7 @@ img, video { display: block; max-width: 100%; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 button, input, select { font: inherit; color: inherit; }
-button, select, input:not([type='checkbox']) {
+button, select, input:not([type='checkbox'], [type='radio']) {
   min-height: 2.75rem; padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
 }
 button { cursor: pointer; font-weight: 550; }
@@ -78,7 +78,7 @@ select { max-width: 100%; }
 form { display: grid; gap: 1rem; }
 label { display: grid; gap: 0.375rem; font-weight: 550; }
 label small { font-weight: 400; color: var(--muted); font-size: 0.875rem; }
-input:not([type='checkbox']) { width: 100%; background: var(--bg); }
+input:not([type='checkbox'], [type='radio']) { width: 100%; background: var(--bg); }
 input::placeholder { color: var(--muted); opacity: 1; }
 label.check { grid-template-columns: auto 1fr; align-items: start; gap: 0.625rem; font-weight: 400; }
 label.check input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; accent-color: var(--accent-fill); }
@@ -494,14 +494,26 @@ dt { color: var(--muted); }
 .sky canvas { position: absolute; }
 /* The still sky: pictures that only move, turn and fade, which costs the processor nothing. */
 .still { opacity: 0.88; }
-.still > *, .still .spiral img { position: absolute; max-width: none; }
+.still > *, .still .spiral, .still img { position: absolute; max-width: none; }
 .still .back { inset: -6%; width: 112%; height: 112%; object-fit: cover; animation: drift 90s ease-in-out infinite alternate; }
-.still .spiral { right: -8vmax; top: 24%; width: 74vmax; height: 74vmax; transform: perspective(1400px) rotateX(56deg) rotateY(-16deg); }
+.still .swirl { right: -8vmax; top: calc(62% - 37vmax); width: 74vmax; height: 74vmax; }
+.still .spiral { inset: 0; transform: perspective(1400px) rotateX(56deg) rotateY(-16deg); }
 .still .spiral img { inset: 0; width: 100%; height: 100%; animation: spin 280s linear infinite reverse; }
-.still .planet { right: 5%; top: 6%; width: 24vmax; height: 24vmax; animation: bob 70s ease-in-out infinite alternate; }
+.still .planet { right: 5%; top: 6%; width: 24vmax; height: 24vmax; }
+.still .planet img { width: 100%; height: 100%; animation: bob 70s ease-in-out infinite alternate; }
 .still .glint { width: 1.75rem; height: 1.75rem; background: radial-gradient(circle, rgb(255 255 255 / 0.95), rgb(190 212 255 / 0.35) 12%, transparent 45%), linear-gradient(90deg, transparent, rgb(200 215 255 / 0.5) 50%, transparent) center / 100% 1px no-repeat, linear-gradient(transparent, rgb(200 215 255 / 0.5) 50%, transparent) center / 1px 100% no-repeat; animation: twinkle 5s ease-in-out infinite alternate; }
 .still .comet { width: 22vmax; height: 3px; border-radius: 3px; opacity: 0; background: linear-gradient(90deg, transparent, rgb(120 110 255 / 0.6) 60%, #fff); }
+.still .hole { left: calc(100% - 29vmax); top: 62%; width: 60vmax; height: 60vmax; }
+.still .hole i { position: absolute; left: -50%; top: -50%; width: 100%; height: 100%; transform: scale(0); }
+.still .hole img { width: 100%; height: 100%; }
+.still .hole img + img { animation: glimmer 9s ease-in-out infinite alternate; }
+.still .night { inset: 0; background: #020309; opacity: 0; }
+.still .dawn { left: calc(100% - 29vmax - 60vmax); top: calc(62% - 60vmax); width: 120vmax; height: 120vmax; opacity: 0; background: radial-gradient(circle, #fff 5%, rgb(200 220 255 / 0.75) 9%, rgb(150 180 255 / 0.25) 24%, transparent 60%); }
+/* The battle. Dimmed a little, so that words on top of it stay easy to read. */
+.battlefield { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.7s; }
+.battlefield.shown { opacity: 0.8; }
 .sky .resting * { animation-play-state: paused; }
+@keyframes glimmer { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bob { from { transform: translate(-1.5vmax, 1vmax); } to { transform: translate(1.5vmax, -1vmax) rotate(3deg); } }
 @keyframes twinkle { from { opacity: 0.15; } to { opacity: 1; } }
 .sky .deep { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
@@ -524,6 +536,7 @@ dt { color: var(--muted); }
   --bg: #0c1024; --surface: rgb(17 22 48 / 0.78); --raised: rgb(56 66 122 / 0.62); --line: rgb(136 150 220 / 0.26);
   --text: #eef1ff; --muted: #b6bfe0; --accent: #f4b13d; --danger: #ff9c8c;
 }
+.battle { --surface: rgb(17 22 48 / 0.84); }
 .galaxy body { background: none; }
 /* Content scrolls beneath these. */
 .galaxy .game-picker { background: #111630; }
@@ -537,3 +550,4 @@ dt { color: var(--muted); }
 .galaxy .posters a:hover .art, .galaxy .posters a:focus-visible .art { box-shadow: 0 0 0 1px rgb(150 165 255 / 0.5), 0 10px 40px rgb(100 110 255 / 0.4); }
 .posters .art { transition: box-shadow 0.25s; }
 .appearance { display: grid; gap: 0.5rem; }
+.backdrops { display: grid; gap: 0.5rem; }

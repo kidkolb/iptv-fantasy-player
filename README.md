@@ -183,9 +183,11 @@ is.gd/kolbtv
 
 **Update:** when there is a new version, an **Update** button appears in the menu. **Settings** shows your version and has **Check for updates**. The first time, the TV asks you to allow IPTV Player to install apps. Entering the address in Downloader again works too. Both keep your data, as long as the signing key is the same (see below). Removing the app deletes its data.
 
-**Remote:** the arrows move and OK selects. While watching live TV, up and down change channel, OK shows the controls and Back returns to the list. In films, left and right skip 10 seconds.
+**Remote:** the arrows move and OK selects. While watching live TV, up and down change channel, OK shows the controls and Back returns to the list. In films, left and right skip 10 seconds. The controls also have the subtitles and languages that the film comes with; the choice is kept for the next one.
 
 **How it differs:** there is no server. `web/src/tv/local.ts` runs the same provider and scoring code on the TV, and `android/` supplies encrypted storage, network access and Android's Media3 player, which uses the TV's own decoders. Logins are encrypted with a key held in Android's key store.
+
+**Multiview:** open a channel, press OK, choose Multiview and pick the others, up to six. Two are above each other, three are one big and two small, four are equal, five and six are one big and the rest small. The arrows move the sound, OK opens a menu for that screen. Each uses one of the streams your provider allows at the same time, and how many a TV can show at once depends on the TV.
 
 **Speed:** a TV has a slow processor and little memory, so the app avoids work there. Provider lists are read and searched in a worker, beside the page. The 3D scenes are filmed ahead of time with `node dev/tv-media/render.ts`, which has to be run again after a change to `web/src/films` or `web/src/sky`; the clips are in `web/src/tv/media`. They are VP9 with an alpha channel, which the browser decodes itself, so the TV's video decoder stays with the channel. The galaxy is a few pictures moved by the graphics chip. Artwork is saved no wider than 480 pixels.
 
@@ -252,7 +254,7 @@ The star on a channel, movie or series adds it to **★ Favorites**, at the top 
 
 ### Fantasy matchup
 
-**The galaxy** behind the app is drawn in 3D: drifting gas, a turning spiral of stars, a ringed planet and shooting stars. It holds still while a video plays. TVs, and machines without a graphics card, get pictures of it that turn and drift. Turn it off under Settings, Appearance.
+**The background** is a galaxy or a battle, or nothing: choose under Settings, Appearance. The galaxy is drawn in 3D: drifting gas, a turning spiral of stars, a ringed planet and shooting stars. It holds still while a video plays. TVs, and machines without a graphics card, get pictures of it that turn and drift. A black hole at its heart grows from a speck and swallows everything in 15 minutes, whether anyone looks or not; then the galaxy is born again. **Feed the black hole** in Settings shows the whole meal in half a minute. The battle is a film of toy soldiers in four scenes, made by `dev/tv-media/render.ts` from `web/src/sky/battle.ts`: 1080p for computers, 720p for TVs. On a TV it pauses while you move through a list.
 
 **Surprise visitors** come by every three to five minutes: Bigfoot tears up the guide or the channel list (and tapes it back together), or two little figures fight a duel with glowing swords on a far asteroid. They stay away from full-screen video, while you type, and on devices set to reduce motion; any click or key sends Bigfoot off and puts everything back. Settings, Appearance has the switch, and buttons to see each now.
 
@@ -298,6 +300,7 @@ There is no official specification for this API. The player uses only these wide
 
 - **No transcoding.** Playback depends on what the browser can decode. MKV or AVI files, HEVC video, and AC-3 or DTS audio often do not play; the player then says the format is unsupported.
 - No DRM, catch-up, recording, downloads, external subtitles or multi-channel guide grid.
+- Subtitles inside a film file show on Fire TV only. Browsers, and so the Windows app, cannot read those; they show the subtitles of HLS streams, and the Windows app can switch the language of either.
 - Raw TS playback needs Media Source Extensions, so it is not available in some iPhone browsers. HLS is.
 - A sealed media link lasts 12 to 18 hours, and works only in the session of the user it was made for.
 

@@ -29,7 +29,7 @@ import org.json.JSONObject;
 /** Downloads a newer version from the project's releases and hands it to Android, which asks the viewer. */
 final class Updater {
     private static final String RESULT = "io.github.kidkolb.iptvplayer.UPDATE";
-    private static final long MAX = 100 << 20;
+    private static final long MAX = 400 << 20;
 
     private final MainActivity app;
     private final BroadcastReceiver results = new BroadcastReceiver() {

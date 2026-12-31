@@ -1,140 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Playback, Programme } from '../../../shared/types.ts';
-import { AppError, statusError } from '../../../server/errors.ts';
-import { api, ApiError } from '../api.ts';
+import type { Programme } from '../../../shared/types.ts';
+import { api } from '../api.ts';
 import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { SideLineups } from '../components/SideLineups.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
-import type { Failure } from '../player/attach.ts';
-import { liveSpeed, loadSmooth, saveSmooth, SMOOTH_START } from '../player/cushion.ts';
-import { decide } from '../player/retry.ts';
+import { loadSmooth, saveSmooth } from '../player/cushion.ts';
+import { Menu, type Choice } from './Menu.tsx';
 import { focusOn, move, press, remember, takeKeys } from './focus.ts';
-import { onTv, type Key, type PlayerEvent } from './native.ts';
-
-type State = { phase: 'loading' | 'retrying' | 'buffering' | 'ready' } | { phase: 'error'; message: string };
-const LABEL = { loading: 'Starting…', retrying: 'Having trouble. Trying again…', buffering: 'Buffering…' };
-const STALL_TIMEOUT = 25_000;
-const STABLE_AFTER = 15_000;
-let nextId = 1;
-
-function failure(e: PlayerEvent): Failure {
-  if (e.code === 'http') { const { code, message } = statusError(e.status ?? 0); return { code, message }; }
-  if (e.code === 'timeout') return { code: 'provider_timeout', message: 'The stream stopped responding.' };
-  if (e.code === 'unsupported') return { code: 'unsupported', message: 'This TV cannot play the video format your provider uses here.' };
-  if (e.code === 'format') return { code: 'provider_bad_response', message: 'The provider did not return a playable stream for this item.' };
-  return { code: 'network', message: 'The connection to the stream was lost.' };
-}
-
-/** Plays through the TV's own player and recovers from failures, with the same rules as elsewhere. */
-function usePlayback(path: string, smooth: boolean) {
-  const [state, setState] = useState<State>({ phase: 'loading' });
-  const [info, setInfo] = useState({ live: true, playing: true, position: 0, duration: 0 });
-  const [run, setRun] = useState(0);
-  const resume = useRef({ path, at: 0 });
-  const retry = useCallback(() => setRun((n) => n + 1), []);
-
-  useEffect(() => {
-    if (resume.current.path !== path) resume.current = { path, at: 0 };
-    let over = false;
-    let asleep = false;
-    let id = 0;
-    let playback: Playback | null = null;
-    let attempt = 1;
-    let source = 0;
-    let since = 0;
-    let speed = 1;
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
-    let pending: ReturnType<typeof setTimeout> | undefined;
-
-    const watch = () => {
-      clearTimeout(watchdog);
-      watchdog = setTimeout(() => fail({ code: 'provider_timeout', message: 'The stream stopped responding.' }), STALL_TIMEOUT);
-    };
-    function fail(f: Failure) {
-      if (over || asleep) return;
-      clearTimeout(watchdog);
-      window.Tv.stop();
-      id = 0;
-      const wasStable = since > 0 && performance.now() - since > STABLE_AFTER;
-      if (wasStable) attempt = 1;
-      since = 0;
-      const next = decide(f, { attempt, source, sourceCount: playback?.sources.length ?? 1, wasStable });
-      if (next.action === 'give-up') return setState({ phase: 'error', message: f.message });
-      attempt++;
-      source = next.source;
-      setState({ phase: 'retrying' });
-      pending = setTimeout(start, next.delayMs);
-    }
-    async function start() {
-      try {
-        playback ??= await api<Playback>(path);
-        if (over || asleep) return;
-        const s = playback.sources[source]!;
-        id = nextId++;
-        speed = 1;
-        watch();
-        window.Tv.play(JSON.stringify({
-          id, url: s.url, type: s.type, live: playback.live, start: playback.live ? 0 : resume.current.at,
-          startBuffer: smooth ? SMOOTH_START * 1000 : 2_000, rebuffer: smooth ? 14_000 : 5_000,
-        }));
-      } catch (err) {
-        if (!over) fail(err instanceof ApiError || err instanceof AppError ? err : { code: 'internal', message: 'The player could not be started.' });
-      }
-    }
-    const off = onTv((e) => {
-      if (e.type === 'sleep') { // Another app is in front: the stream is let go, and must not be asked for again.
-        id = 0;
-        asleep = true;
-        clearTimeout(watchdog);
-        clearTimeout(pending);
-        return;
-      }
-      if (e.type === 'wake') return retry();
-      if (e.type !== 'player' || e.id !== id || !id) return;
-      const live = playback?.live ?? true;
-      if (e.state === 'error') return fail(failure(e));
-      if (e.state === 'ended') {
-        if (live) return fail({ code: 'network', message: 'The channel stopped sending video.' });
-        resume.current.at = 0;
-      }
-      // On a live channel nothing on screen follows the position, so the page need not be drawn twice a second.
-      const next = { live, playing: e.playing, position: live ? 0 : e.position, duration: live ? 0 : e.duration };
-      setInfo((i) => (i.live === next.live && i.playing === next.playing && i.position === next.position && i.duration === next.duration ? i : next));
-      if (e.state === 'buffering') {
-        if (since) setState((s) => (s.phase === 'ready' ? { phase: 'buffering' } : s));
-        return;
-      }
-      clearTimeout(watchdog);
-      watchdog = undefined;
-      since ||= performance.now();
-      if (!live && e.position > 0 && e.state === 'ready') resume.current.at = e.position;
-      setState((s) => (s.phase === 'ready' ? s : { phase: 'ready' }));
-      // HLS paces itself in the TV's player; a plain stream is slowed a little while its reserve is low.
-      if (live && playback!.sources[source]!.type === 'mpegts' && e.playing) {
-        const next = liveSpeed(e.ahead / 1000, speed);
-        if (next !== speed) window.Tv.speed(speed = next);
-      }
-    });
-    const stalled = setInterval(() => { if (!watchdog && !asleep && buffering.current) watch(); }, 1_000);
-    setState({ phase: 'loading' });
-    void start();
-    return () => {
-      over = true;
-      off();
-      clearInterval(stalled);
-      clearTimeout(watchdog);
-      clearTimeout(pending);
-      window.Tv.stop();
-    };
-  }, [path, run, smooth, retry]);
-
-  const buffering = useRef(false);
-  buffering.current = state.phase === 'buffering';
-  return { state, info, retry };
-}
+import { choose, closeMulti, openMulti, useMulti } from './multi.ts';
+import type { Key } from './native.ts';
+import { chooseTrack, LABEL, usePlayback } from './playback.ts';
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -160,10 +38,27 @@ function OnNow({ path }: { path: string }) {
   );
 }
 
-export function Player({ path, title, onClose }: { path: string; title: string; onClose?: () => void }) {
+interface Props { path: string; title: string; onClose?: () => void }
+const LIVE = /^\/accounts\/([^/]+)\/play\/live\/([^/?]+)/;
+
+/** A channel opened while choosing one for multiview goes there instead. */
+export function Player(p: Props) {
+  const multi = useMulti(), channel = LIVE.exec(p.path);
+  const picked = multi !== null && multi.picking !== null && channel !== null;
+  const leave = useRef(p.onClose);
+  leave.current = p.onClose;
+  useEffect(() => {
+    if (picked) { choose({ accountId: channel![1]!, id: channel![2]! }); leave.current?.(); } else if (multi && multi.picking !== null) closeMulti();
+  }, []); // Only as it opens.
+  return multi && multi.picking === null || picked ? null : <OnScreen {...p} />;
+}
+
+function OnScreen({ path, title, onClose }: Props) {
   const [smooth, setSmooth] = useState(loadSmooth);
-  const { state, info, retry } = usePlayback(path, smooth);
+  const { state, info, tracks, retry } = usePlayback(path, smooth);
+  const [menu, setMenu] = useState<'audio' | 'text' | null>(null);
   const [shown, setShown] = useState(true);
+  const channel = LIVE.exec(path);
   const box = useRef<HTMLDivElement>(null);
   const enter = useRef(false); // Focus the buttons once they are on screen.
   const hide = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -176,6 +71,7 @@ export function Player({ path, title, onClose }: { path: string; title: string; 
     clearTimeout(hide.current);
     hide.current = setTimeout(() => setShown(false), ms);
   }, []);
+  const open = (which: 'audio' | 'text') => { wake(3_600_000); setMenu(which); };
   // A new channel shows its name for a moment.
   useEffect(() => { wake(4_000); return () => clearTimeout(hide.current); }, [path, wake]);
   useEffect(() => {
@@ -269,6 +165,11 @@ export function Player({ path, title, onClose }: { path: string; title: string; 
             {!info.live && <button type="button" onClick={() => seek(-10_000)}>Back 10 s</button>}
             {!info.live && <button type="button" onClick={() => seek(30_000)}>Skip 30 s</button>}
             <button type="button" onClick={retry}>Refresh</button>
+            {(tracks.text.length > 0 || !info.live) && state.phase === 'ready' && (
+              <button type="button" disabled={!tracks.text.length} onClick={() => open('text')}>Subtitles: {tracks.text.find((t) => t.on)?.name ?? (tracks.text.length ? 'off' : 'none')}</button>
+            )}
+            {tracks.audio.length > 1 && <button type="button" onClick={() => open('audio')}>Language: {tracks.audio.find((t) => t.on)?.name ?? 'default'}</button>}
+            {channel && <button type="button" onClick={() => { onClose?.(); openMulti({ accountId: channel[1]!, id: channel[2]! }); }}>Multiview</button>}
             <button type="button" aria-pressed={smooth} onClick={() => { saveSmooth(!smooth); setSmooth(!smooth); }}>{smooth ? 'Smoother playback: on' : 'Smoother playback: off'}</button>
             {hasScores && <button type="button" onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>}
             {hasScores && <button type="button" onClick={() => saveFantasy.mutate({ lineups: !lineups })}>{lineups ? 'Hide lineups' : 'Show lineups'}</button>}
@@ -276,6 +177,12 @@ export function Player({ path, title, onClose }: { path: string; title: string; 
           </div>
           <p className="muted">{info.live ? 'Up and down change channel. Back returns to the list.' : 'Left and right skip 10 seconds. Back returns to the details.'}</p>
         </div>
+      )}
+      {menu && (
+        <Menu label={menu === 'text' ? 'Subtitles' : 'Language'} onClose={() => { setMenu(null); wake(); }} choices={[
+          ...(menu === 'text' ? [['Off', () => chooseTrack(true, null), !tracks.text.some((t) => t.on)] satisfies Choice] : []),
+          ...tracks[menu].map((t): Choice => [t.name, () => chooseTrack(menu === 'text', t), t.on]),
+        ]} />
       )}
     </div>,
     document.body,

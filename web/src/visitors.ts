@@ -47,7 +47,7 @@ export async function invite(who: Visitor, anywhere = false): Promise<boolean> {
   try {
     if (who === 'duel') {
       const home = document.querySelector('.sky');
-      if (!home) return gone(), false;
+      if (!home || home.querySelector('.battlefield')) return gone(), false;
       const act = await (await sky()).spar();
       Object.assign(act.stage.style, { left: `${20 + Math.random() * 60}%`, top: `${28 + Math.random() * 38}%` });
       act.stage.className = 'duel';

@@ -1,9 +1,15 @@
 // The Android side of the TV app (android/.../Bridge.java). Everything here is on the device.
 
-export interface PlayRequest {
+/** Where a screen is on the TV, as parts of the whole. Without a width it plays on out of sight. */
+export interface Place { screen: number; x: number; y: number; w: number; h: number; loud: boolean }
+export interface PlayRequest extends Place {
+  /** How many screens there are. */
+  of: number;
   id: number; url: string; type: 'hls' | 'mpegts' | 'file'; live: boolean;
   /** Milliseconds. */
   start: number; startBuffer: number; rebuffer: number;
+  /** Languages to prefer, or nothing. */
+  audio?: string; text?: string;
 }
 
 export interface Native {
@@ -11,10 +17,14 @@ export interface Native {
   load(): string;
   save(data: string): void;
   play(request: string): void;
-  stop(): void;
+  /** Moves screens and the sound, given as a list of Place. */
+  arrange(places: string): void;
+  stop(screen: number): void;
   pause(paused: boolean): void;
   seek(ms: number): void;
-  speed(rate: number): void;
+  /** Subtitles or sound in another language: the key of a Track, or -1 for no subtitles. */
+  choose(text: boolean, key: number): void;
+  speed(screen: number, rate: number): void;
   /** Opens a box to type in, given as a TypeRequest. A 'text' event follows when it closes. */
   type(request: string): void;
   /** Opens ESPN's own site over the app. */
@@ -40,9 +50,11 @@ export interface PlayerEvent {
   /** With an error: what went wrong, and the provider's HTTP status if it sent one. */
   code?: 'http' | 'timeout' | 'network' | 'format' | 'unsupported'; status?: number;
 }
+export interface Track { key: number; name: string; language?: string; on: boolean }
+export interface TracksEvent { type: 'tracks'; id: number; audio: Track[]; text: Track[] }
 export interface UpdateEvent { type: 'update'; state: 'downloading' | 'permission' | 'asked' | 'cancelled' | 'key' | 'failed'; percent: number }
 export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'playpause' | 'play' | 'pause' | 'rewind' | 'forward' | 'channelup' | 'channeldown' | 'menu';
-export type TvEvent = PlayerEvent | UpdateEvent | { type: 'key'; key: Key; repeat?: boolean } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
+export type TvEvent = PlayerEvent | TracksEvent | UpdateEvent | { type: 'key'; key: Key; repeat?: boolean } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
 
 declare global {
   interface Window { Tv: Native; tvEvent: (e: TvEvent) => void }

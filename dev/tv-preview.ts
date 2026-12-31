@@ -11,23 +11,27 @@ const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/
 const fake = `<script>
 {
   const log = window.tvLog = [];
-  let now = null, timer = 0;
-  const send = (state) => now && window.tvEvent({ type: 'player', id: now.id, state, playing: now.playing, position: now.at, duration: now.live ? 0 : 5400000, ahead: 12000 });
+  const screens = window.tvScreens = [];
+  const send = (state, n = 0) => { const now = screens[n]; if (now) window.tvEvent({ type: 'player', id: now.id, state, playing: now.playing, position: now.at, duration: now.live ? 0 : 5400000, ahead: 12000 }); };
   const say = (name) => (...a) => { log.push([name, ...a]); };
   window.Tv = {
     load: () => localStorage.getItem('tv') ?? '', save: (d) => localStorage.setItem('tv', d),
-    play: (r) => { const q = JSON.parse(r); log.push(['play', q]); clearInterval(timer); now = { ...q, at: q.start, playing: true };
-      setTimeout(() => send('buffering'), 50); setTimeout(() => send('ready'), 300);
-      timer = setInterval(() => { if (now?.playing) now.at += 500; send('ready'); }, 500); },
-    stop: () => { log.push(['stop']); clearInterval(timer); now = null; },
-    pause: (p) => { if (now) now.playing = !p; send('ready'); }, seek: (ms) => { if (now) now.at = ms; send('ready'); },
+    play: (r) => { const q = JSON.parse(r), n = q.screen; log.push(['play', q]); clearInterval(screens[n]?.timer); const now = screens[n] = { ...q, at: q.start, playing: true };
+      setTimeout(() => send('buffering', n), 50); setTimeout(() => send('ready', n), 300);
+      now.tracks = q.live ? { audio: [], text: [] } : { audio: [{ key: 1, name: 'English', language: 'en', on: true }, { key: 2, name: 'Spanish', language: 'es', on: false }], text: [{ key: 3, name: 'English', language: 'en', on: false }] };
+      setTimeout(() => window.tvEvent({ type: 'tracks', id: q.id, ...now.tracks }), 250);
+      now.timer = setInterval(() => { if (now.playing) now.at += 500; send('ready', n); }, 500); },
+    arrange: (all) => { for (const p of JSON.parse(all)) if (screens[p.screen]) Object.assign(screens[p.screen], p); },
+    stop: (n) => { log.push(['stop', n]); clearInterval(screens[n]?.timer); delete screens[n]; },
+    choose: (text, key) => { log.push(['choose', text, key]); const now = screens[0]; for (const t of now.tracks[text ? 'text' : 'audio']) t.on = t.key === key; window.tvEvent({ type: 'tracks', id: now.id, ...now.tracks }); },
+    pause: (p) => { if (screens[0]) screens[0].playing = !p; send('ready'); }, seek: (ms) => { if (screens[0]) screens[0].at = ms; send('ready'); },
     speed: say('speed'), type: (r) => { const q = JSON.parse(r); log.push(['type', q]); const value = prompt(q.label, q.value); window.tvEvent({ type: 'text', value: value ?? q.value }); }, espn: say('espn'), espnFound: () => '', exit: say('exit'), version: () => '1.0.0',
     update: (v) => { log.push(['update', v]); let percent = 0; const t = setInterval(() => { percent += 20; window.tvEvent({ type: 'update', state: percent > 100 ? 'key' : 'downloading', percent }); if (percent > 100) clearInterval(t); }, 200); },
   };
   const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', PageDown: 'forward', PageUp: 'rewind' };
   addEventListener('keydown', (e) => {
     if (!e.isTrusted) return; // Sent on by the app itself.
-    const typing = e.target.matches?.('input:not([type=checkbox]):not([type=range])');
+    const typing = e.target.matches?.('input:not([type=checkbox]):not([type=range]):not([type=radio])');
     const key = keys[e.key] ?? (typing ? null : { Enter: 'ok', m: 'menu' }[e.key]);
     if (!key) return;
     e.preventDefault();

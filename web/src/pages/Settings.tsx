@@ -6,8 +6,9 @@ import type { Account, AccountStatus, SessionInfo } from '../../../shared/types.
 import { api, setSession, useAccounts, useSession } from '../api.ts';
 import { Donate } from '../components/Donate.tsx';
 import { WatchSettings } from '../components/WatchSettings.tsx';
-import { setGalaxy, useGalaxy } from '../galaxy.ts';
+import { setBackdrop, useBackdrop, type Backdrop } from '../galaxy.ts';
 import { loadSmooth, saveSmooth } from '../player/cushion.ts';
+import { feed } from '../sky/hole.ts';
 import { Updates } from '../updates.ts';
 import { invite, setVisitors, visitorsOn } from '../visitors.ts';
 import { TV } from '../tv/mode.ts';
@@ -80,23 +81,36 @@ function Playback() {
   );
 }
 
+const BACKDROPS: [Backdrop, string, string?][] = [
+  ['galaxy', 'Galaxy', 'With a black hole that swallows it all in 15 minutes. Then it starts over.'],
+  ['battle', 'WW2 battle', 'Clumsy soldiers on the beach, in tanks, in the air and in the trenches.'],
+  ['off', 'None'],
+];
+
 function Appearance() {
-  const on = useGalaxy();
+  const back = useBackdrop();
   const [visitors, setShown] = useState(visitorsOn);
   return (
     <section className="appearance">
       <h2>Appearance</h2>
-      <label className="check">
-        <input type="checkbox" checked={on} onChange={(e) => setGalaxy(e.target.checked)} />
-        <span>Galaxy background<br /><small>The stars hold still while a video plays, so playback stays smooth.</small></span>
-      </label>
+      <div role="radiogroup" aria-labelledby="backdrop" className="backdrops">
+        <strong id="backdrop">Background</strong>
+        {BACKDROPS.map(([key, name, about]) => (
+          <label key={key} className="check">
+            <input type="radio" name="backdrop" checked={back === key} onChange={() => setBackdrop(key)} />
+            <span>{name}{about && <><br /><small>{about}</small></>}</span>
+          </label>
+        ))}
+        <small>It holds still while a video plays, so playback stays smooth.</small>
+      </div>
           <label className="check">
             <input type="checkbox" checked={visitors} onChange={(e) => { setVisitors(e.target.checked); setShown(e.target.checked); }} />
             <span>Surprise visitors<br /><small>Every three to five minutes, but never over full-screen video. {TV ? 'Press any button' : 'Click or press any key'} to send Bigfoot away.</small></span>
           </label>
           <div className="actions">
             <button type="button" onClick={() => void invite('bigfoot', true)}>Call Bigfoot</button>
-            {on && <button type="button" onClick={() => void invite('duel')}>Start a duel</button>}
+            {back === 'galaxy' && <button type="button" onClick={() => void invite('duel')}>Start a duel</button>}
+            {back === 'galaxy' && <button type="button" onClick={() => feed()}>Feed the black hole</button>}
           </div>
     </section>
   );

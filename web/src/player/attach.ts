@@ -2,6 +2,7 @@ import type { Source } from '../../../shared/types.ts';
 import { errorFrom } from '../api.ts';
 import { follow, unfollow } from './behind.ts';
 import { secondsAhead } from './cushion.ts';
+import { nameOf, setLanguages, tell } from './languages.ts';
 
 export interface Failure { code: string; message: string }
 
@@ -41,6 +42,7 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
   };
   const reset = () => {
     unfollow(video);
+    setLanguages(video, null);
     video.removeAttribute('src');
     video.load();
   };
@@ -71,6 +73,11 @@ export async function attach(video: HTMLVideoElement, source: Source, startAt: n
             f === UNSUPPORTED ? { code: 'network', message: 'The stream was interrupted.' } : f));
         } else fail(UNSUPPORTED);
       });
+      setLanguages(video, {
+        list: () => hls.audioTracks.map((t, i) => ({ name: nameOf(t.lang ?? '', t.name, i), code: t.lang ?? '', on: i === hls.audioTrack })),
+        choose: (i) => { hls.audioTrack = i; },
+      });
+      for (const e of [Hls.Events.AUDIO_TRACKS_UPDATED, Hls.Events.AUDIO_TRACK_SWITCHED] as const) hls.on(e, () => tell(video));
       hls.loadSource(source.url);
       hls.attachMedia(video);
       if (live) follow(video, () => hls.latency);

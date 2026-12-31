@@ -7,6 +7,7 @@ import { SyncScores } from '../components/SyncScores.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop } from '../games.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
+import { useLanguages } from './languages.ts';
 import { usePlayer } from './usePlayer.ts';
 
 const LABEL = { loading: 'Starting…', retrying: 'Having trouble. Trying again…', buffering: 'Buffering…' };
@@ -51,6 +52,7 @@ export function Player({ path, title }: { path: string; title: string; onClose?:
   const canSync = useDesktop() && hasScores && path.includes('/play/live/') && scores.games.some((g) => g.state === 'in');
   const saveFantasy = useSaveFantasy();
   const { state, retry } = usePlayer(video, path, smooth);
+  const languages = useLanguages(video);
   return (
     <>
     <div className={`player ${awake || state.phase === 'buffering' || state.phase === 'retrying' ? 'awake' : ''}`} ref={box} onPointerMove={wake} onPointerDown={wake}>
@@ -61,6 +63,11 @@ export function Player({ path, title }: { path: string; title: string; onClose?:
       {syncing && <SyncScores gameId={params.get('game')} close={() => setSyncing(false)} />}
       <div className="player-buttons">
         {state.phase !== 'error' && <button type="button" title="Reconnect if the video freezes" onClick={retry}>Refresh</button>}
+        {languages.list.length > 1 && (
+          <select aria-label="Language" value={languages.list.findIndex((l) => l.on)} onChange={(e) => languages.choose(Number(e.target.value))}>
+            {languages.list.map((l, i) => <option key={i} value={i}>{l.name}</option>)}
+          </select>
+        )}
         {hasScores && (board || lineups) && <OpacitySlider label="Opacity" />}
         {hasScores && (
           <button type="button" aria-pressed={board} onClick={() => saveFantasy.mutate({ board: !board })}>{board ? 'Hide scores' : 'Show scores'}</button>

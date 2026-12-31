@@ -1,6 +1,6 @@
 // Short films made beforehand by dev/tv-media, played by the browser itself. They have an alpha channel, so they
 // can lie over the page or over live video, and so that the TV's own video decoder is left alone.
-const urls = import.meta.glob<string>('./media/*.webm', { eager: true, query: '?url', import: 'default' });
+const urls = import.meta.glob<string>(['./media/*.webm', '!./media/battle-*.webm'], { eager: true, query: '?url', import: 'default' });
 
 /** Gets a clip ready to play. Fails where the TV cannot play it, or would show it on black. */
 export async function clip(name: string, seeThrough: boolean): Promise<{ video: HTMLVideoElement; close: () => void }> {

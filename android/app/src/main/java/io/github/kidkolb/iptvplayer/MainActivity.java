@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView web;
-    private Video video;
+    private Screens screens;
     private Updater updater;
     private EspnWindow espn;
     private TextBox typing;
@@ -35,7 +35,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         root = new FrameLayout(this);
         setContentView(root);
-        video = new Video(this, root, this::send);
+        screens = new Screens(this, root, this::send);
         updater = new Updater(this);
         openPages();
     }
@@ -69,20 +69,20 @@ public final class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                video.stop(); // The TV ran short of memory. Start the pages again.
+                screens.stop(); // The TV ran short of memory. Start the pages again.
                 root.removeView(view);
                 view.destroy();
                 openPages();
                 return true;
             }
         });
-        root.addView(web, 1, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(web, screens.count(), new FrameLayout.LayoutParams(-1, -1));
         web.requestFocus();
         web.loadUrl("https://" + HOST + "/");
     }
 
-    Video video() {
-        return video;
+    Screens screens() {
+        return screens;
     }
 
     Updater updater() {
@@ -186,8 +186,8 @@ public final class MainActivity extends Activity {
         }
     }
 
-    void keepAwake(boolean on) {
-        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    void keepAwake() {
+        if (screens != null && screens.playing()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -196,7 +196,7 @@ public final class MainActivity extends Activity {
         super.onStop();
         // Let go of the stream: it holds one of the subscription's connections.
         slept = true;
-        video.stop();
+        screens.stop();
         send("sleep", null);
         web.onPause();
     }
@@ -212,7 +212,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        video.stop();
+        screens.stop();
         updater.close();
         if (typing != null) typing.close();
         if (espn != null) espn.close();

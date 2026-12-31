@@ -1,6 +1,7 @@
 package io.github.kidkolb.iptvplayer;
 
 import android.webkit.JavascriptInterface;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -20,7 +21,13 @@ final class Bridge {
     @JavascriptInterface
     public void play(String request) throws JSONException {
         JSONObject r = new JSONObject(request);
-        app.runOnUiThread(() -> app.video().play(r));
+        app.runOnUiThread(() -> app.screens().at(r.optInt("screen")).play(r));
+    }
+
+    @JavascriptInterface
+    public void arrange(String places) throws JSONException {
+        JSONArray all = new JSONArray(places);
+        app.runOnUiThread(() -> app.screens().arrange(all));
     }
 
     @JavascriptInterface
@@ -31,10 +38,11 @@ final class Bridge {
 
     @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
     @JavascriptInterface public void update(String version) { app.runOnUiThread(() -> app.updater().start(version)); }
-    @JavascriptInterface public void stop() { app.runOnUiThread(() -> app.video().stop()); }
-    @JavascriptInterface public void pause(boolean paused) { app.runOnUiThread(() -> app.video().pause(paused)); }
-    @JavascriptInterface public void seek(double ms) { app.runOnUiThread(() -> app.video().seek((long) ms)); }
-    @JavascriptInterface public void speed(double rate) { app.runOnUiThread(() -> app.video().speed((float) rate)); }
+    @JavascriptInterface public void stop(int screen) { app.runOnUiThread(() -> app.screens().at(screen).stop()); }
+    @JavascriptInterface public void pause(boolean paused) { app.runOnUiThread(() -> app.screens().at(0).pause(paused)); }
+    @JavascriptInterface public void choose(boolean text, int key) { app.runOnUiThread(() -> app.screens().at(0).choose(text, key)); }
+    @JavascriptInterface public void seek(double ms) { app.runOnUiThread(() -> app.screens().at(0).seek((long) ms)); }
+    @JavascriptInterface public void speed(int screen, double rate) { app.runOnUiThread(() -> app.screens().at(screen).speed((float) rate)); }
     @JavascriptInterface public void espn() { app.runOnUiThread(app::openEspn); }
     @JavascriptInterface public String espnFound() { return EspnWindow.found(); }
     @JavascriptInterface public void exit() { app.runOnUiThread(app::finish); }

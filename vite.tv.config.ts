@@ -12,6 +12,7 @@ const tv: Plugin = {
     // Drawn in 3D elsewhere. That is too much for a TV, so it plays clips of the same.
     const drawn = /\/(films|sky)\/index\.ts$/.exec(id)?.[1];
     if (drawn) return resolve(`web/src/tv/${drawn}.ts`);
+    if (id.endsWith('/sky/scenes.ts')) return resolve('web/src/tv/scenes.ts');
     // Windows only, and never opened here.
     if (/\/(pages\/Multiview|components\/(RedZone|GamePicker))\.tsx$/.test(id)) return '\0none';
     // Same pages, but video plays in the TV's own player.

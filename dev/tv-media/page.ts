@@ -5,8 +5,9 @@ import type { Play } from '../../shared/fantasy.ts';
 import { cardRenderer } from '../../web/src/films/card.ts';
 import { FILMS } from '../../web/src/films/index.ts';
 import { open } from '../../web/src/films/stage.ts';
+import { BATTLE } from '../../web/src/sky/battle.ts';
 import { visit } from '../../web/src/sky/bigfoot.ts';
-import { field, gas, planet, spiral, stretched } from '../../web/src/sky/deep.ts';
+import { blackHole, field, gas, planet, spiral, stretched } from '../../web/src/sky/deep.ts';
 import { duel, DUEL, DUEL_SIZE } from '../../web/src/sky/duel.ts';
 import { VISIT, type Point } from '../../web/src/sky/tear.ts';
 
@@ -14,7 +15,7 @@ const RATE = 30;
 /** The part of the screen that Bigfoot uses: left, top, width, height. */
 const CROP = [520, 120, 760, 600];
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
-interface Clip { name: string; frames: number; start(): { canvas: HTMLCanvasElement; draw(frame: number): void; done(): unknown } }
+interface Clip { name: string; /** Pictures a second, if not the usual. */ rate?: number; frames: number; start(): { canvas: HTMLCanvasElement; draw(frame: number): void; /** Goes on by one without drawing. */ skip?(): void; done(): unknown } }
 
 const sheet = (w: number, h: number) => {
   const canvas = document.createElement('canvas');
@@ -41,6 +42,19 @@ for (const [play, [text, list]] of Object.entries(FILMS) as [Play, (typeof FILMS
     }
     return { file, hit: film.hit, length: film.length, full: !!film.full };
   });
+}
+// The battle, larger for computers than for the TV.
+for (const [i, film] of BATTLE.entries()) {
+  for (const [name, w, h, rate] of [[`battle-${i + 1}`, 1280, 720, 24], [`large-battle-${i + 1}`, 1920, 1080, 30]] as const) {
+    clips.set(name, {
+      name, rate, frames: film.length * rate,
+      start() {
+        const canvas = sheet(w, h), screen = open(canvas, film, { mine: true, toRight: true, text: '', full: true });
+        screen.stage.step(0);
+        return { canvas, draw(frame) { if (frame) screen.stage.step(1 / rate); screen.draw(); }, skip() { screen.stage.step(1 / rate); }, done() { screen.close(); } };
+      },
+    });
+  }
 }
 for (const [i, seed] of [0.11, 0.37, 0.62, 0.88].entries()) {
   clips.set(`duel-${i + 1}`, {
@@ -89,6 +103,8 @@ const stills: Record<string, () => HTMLCanvasElement> = {
     camera.position.z = 17 / Math.tan(camera.fov * Math.PI / 360);
     return () => {};
   }),
+  'hole-1': () => dark(2),
+  'hole-2': () => dark(6.5),
   planet: () => alone(560, (scene, camera) => {
     const p = planet();
     p.step(30);
@@ -97,6 +113,7 @@ const stills: Record<string, () => HTMLCanvasElement> = {
     return () => {};
   }),
 };
+const dark = (time: number) => alone(1400, (scene) => { const q = new Mesh(new PlaneGeometry(2, 2), blackHole()); q.material.uniforms.time!.value = time; q.frustumCulled = false; scene.add(q); return () => {}; });
 /** Something that glows, cut out of the dark: how bright it is becomes how solid it is. */
 function alone(size: number, build: (scene: Object3D, camera: PerspectiveCamera) => void) {
   const canvas = sheet(size, size), r = cardRenderer(canvas, { alpha: false, preserveDrawingBuffer: true }), scene = new Scene(), camera = new PerspectiveCamera(20, 1, 0.1, 400);
@@ -123,10 +140,11 @@ const picture = (c: HTMLCanvasElement) => new Promise<string>((done) => { c.toBl
 let now: ReturnType<Clip['start']> | null = null;
 Object.assign(window, {
   studio: {
-    films, rate: RATE, clips: [...clips.values()].map((c) => ({ name: c.name, frames: c.frames })), stills: Object.keys(stills),
+    films, rate: RATE, clips: [...clips.values()].map((c) => ({ name: c.name, frames: c.frames, rate: c.rate ?? RATE })), stills: Object.keys(stills),
     still: (name: string) => picture(stills[name]!()),
     async start(name: string) { await document.fonts.load('900 40px "Archivo Variable"'); now = clips.get(name)!.start(); },
     async frames(from: number, count: number) { const out: string[] = []; for (let i = 0; i < count; i++) { now!.draw(from + i); out.push(await picture(now!.canvas)); } return out; },
     done: () => now!.done(),
+    skip(n: number) { for (let i = 0; i < n; i++) now!.skip?.(); },
   },
 });
