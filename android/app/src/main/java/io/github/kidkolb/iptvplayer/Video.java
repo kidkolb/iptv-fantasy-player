@@ -1,5 +1,6 @@
 package io.github.kidkolb.iptvplayer;
 
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -20,6 +21,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -128,7 +130,7 @@ final class Video {
                 .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS);
         player = new ExoPlayer.Builder(app, new DefaultRenderersFactory(app).setEnableDecoderFallback(true))
                 .setLoadControl(load)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(http, formats))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, http), formats))
                 .build();
         // Where the provider offers several sizes, a small screen gets a small one.
         if (of > 1) player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
@@ -157,7 +159,7 @@ final class Video {
             @Override public void onCues(CueGroup now) { subtitles.setCues(now.cues); }
         });
         player.setVideoSurfaceView(surface);
-        MediaItem.Builder item = new MediaItem.Builder().setUri(r.optString("url"));
+        MediaItem.Builder item = new MediaItem.Builder().setUri(uriOf(r.optString("url")));
         if (r.optString("type").equals("hls")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         if (live) player.setMediaItem(item.build());
         else player.setMediaItem(item.build(), r.optLong("start"));
@@ -165,6 +167,11 @@ final class Video {
         player.prepare();
         app.keepAwake();
         main.postDelayed(tick, REPORT_EVERY);
+    }
+
+    /** A movie kept on the TV, or an address. */
+    private Uri uriOf(String url) {
+        return url.startsWith("download:") ? Uri.fromFile(app.downloads().file(url.substring(9))) : Uri.parse(url);
     }
 
     private final Runnable tick = new Runnable() {

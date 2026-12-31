@@ -10,7 +10,7 @@ const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/
 
 const fake = `<script>
 {
-  const log = window.tvLog = [];
+  const log = window.tvLog = [], files = {};
   const screens = window.tvScreens = [];
   const send = (state, n = 0) => { const now = screens[n]; if (now) window.tvEvent({ type: 'player', id: now.id, state, playing: now.playing, position: now.at, duration: now.live ? 0 : 5400000, ahead: 12000 }); };
   const say = (name) => (...a) => { log.push([name, ...a]); };
@@ -23,6 +23,18 @@ const fake = `<script>
       now.timer = setInterval(() => { if (now.playing) now.at += 500; send('ready', n); }, 500); },
     arrange: (all) => { for (const p of JSON.parse(all)) if (screens[p.screen]) Object.assign(screens[p.screen], p); },
     stop: (n) => { log.push(['stop', n]); clearInterval(screens[n]?.timer); delete screens[n]; },
+    getFile: (r) => {
+      const q = JSON.parse(r), size = 1_850_000_000; log.push(['getFile', q]);
+      clearInterval(window.tvFetch); files[q.file] ??= 0;
+      window.tvFetch = setInterval(() => {
+        files[q.file] = Math.min(size, files[q.file] + 12_000_000 * (window.tvFast ?? 1));
+        const bytes = files[q.file], done = bytes === size;
+        if (done) clearInterval(window.tvFetch);
+        window.tvEvent({ type: 'download', id: q.id, state: done ? 'done' : 'going', bytes, size });
+      }, 1000);
+    },
+    stopFile: () => { log.push(['stopFile']); clearInterval(window.tvFetch); },
+    dropFile: (f) => { log.push(['dropFile', f]); delete files[f]; },
     choose: (text, key) => { log.push(['choose', text, key]); const now = screens[0]; for (const t of now.tracks[text ? 'text' : 'audio']) t.on = t.key === key; window.tvEvent({ type: 'tracks', id: now.id, ...now.tracks }); },
     pause: (p) => { if (screens[0]) screens[0].playing = !p; send('ready'); }, seek: (ms) => { if (screens[0]) screens[0].at = ms; send('ready'); },
     speed: say('speed'), type: (r) => { const q = JSON.parse(r); log.push(['type', q]); const value = prompt(q.label, q.value); window.tvEvent({ type: 'text', value: value ?? q.value }); }, espn: say('espn'), espnFound: () => '', exit: say('exit'), version: () => '1.0.0',

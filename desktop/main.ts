@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { app, BrowserWindow, dialog, Menu, nativeTheme, net, safeStorage, session, shell, utilityProcess } from 'electron';
 import { NOTICES_URL } from '../shared/edition.ts';
 import { DONATE_URL, FANTASY_URL } from '../shared/links.ts';
@@ -53,6 +53,7 @@ function install(file: string): Promise<void> {
 /** A separate process, so parsing a very large catalogue never freezes the window. */
 async function startServer(): Promise<ServerReady> {
   const secret = await loadSecret();
+  const videoDir = join(app.getPath('videos'), 'IPTV Player'); // Kept when the app is removed: these are the viewer's files.
   const updater = new Updater({
     version: app.getVersion(),
     folder: join(app.getPath('temp'), 'iptv-player-update'),
@@ -65,6 +66,7 @@ async function startServer(): Promise<ServerReady> {
       case 'league': return readLeague(r.path);
       case 'found': return findLeague();
       case 'update': return updater.status(r.now);
+      case 'show': return r.file.startsWith(videoDir + sep) && shell.showItemInFolder(r.file);
       case 'startUpdate': return updater.start();
     }
   };
@@ -89,6 +91,7 @@ async function startServer(): Promise<ServerReady> {
       demoDir: join(app.getAppPath(), 'dev', 'fixtures'),
       cacheDir: join(userData, 'Code Cache', 'server'),
       allowPrivateHosts: process.env.ALLOW_PRIVATE_HOSTS === 'true',
+      videoDir,
       nflUrl: app.isPackaged ? undefined : process.env.NFL_URL,
     };
     child.postMessage(start);

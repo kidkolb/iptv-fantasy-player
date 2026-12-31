@@ -45,5 +45,8 @@ final class Bridge {
     @JavascriptInterface public void speed(int screen, double rate) { app.runOnUiThread(() -> app.screens().at(screen).speed((float) rate)); }
     @JavascriptInterface public void espn() { app.runOnUiThread(app::openEspn); }
     @JavascriptInterface public String espnFound() { return EspnWindow.found(); }
+    @JavascriptInterface public void getFile(String request) throws JSONException { app.downloads().get(new JSONObject(request)); }
+    @JavascriptInterface public void stopFile() { app.downloads().stop(); }
+    @JavascriptInterface public void dropFile(String file) { app.downloads().drop(file); }
     @JavascriptInterface public void exit() { app.runOnUiThread(app::finish); }
 }

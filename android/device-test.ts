@@ -190,6 +190,24 @@ try {
   await until('skips ahead', `window.seen.some((e) => e.position > 9000)`, 10);
   await press('back', 'back');
 
+  // Keeping a movie on the TV.
+  await page(`[...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Movies').click(); true`);
+  await until('movies again', `document.querySelectorAll('.posters a').length > 5`);
+  await page(`document.querySelectorAll('.posters a')[2].click()`);
+  await until('download offered', `[...document.querySelectorAll('main button')].some((b) => b.textContent === 'Download')`);
+  await page(`[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Download').focus()`);
+  await press('ok');
+  await until('movie downloaded', `!!document.querySelector('.download-status.done')`, 30);
+  shot('8-downloaded');
+  await page(`window.seen.length = 0; document.querySelector('main .primary').focus()`);
+  await press('ok');
+  await until('download plays', `window.seen.some((e) => e.state === 'ready' && e.position > 1000 && e.duration > 5000)`);
+  check('without the provider', await streams() === 0, await streams());
+  await leave();
+  await page(`[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Delete download').focus()`);
+  await press('ok', 'ok');
+  await until('download deleted', `[...document.querySelectorAll('main button')].some((b) => b.textContent === 'Download')`, 10);
+
   // Several channels at once.
   await page(`{ [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Live TV').click(); }`);
   await until('list again', `document.querySelectorAll('.channels a.channel').length > 20`);

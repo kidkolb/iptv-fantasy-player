@@ -5,6 +5,8 @@ import { api, ApiError } from '../api.ts';
 import type { Failure } from '../player/attach.ts';
 import { liveSpeed, SMOOTH_START } from '../player/cushion.ts';
 import { decide } from '../player/retry.ts';
+import { local } from './downloads.ts';
+import { playing } from './playing.ts';
 import { onTv, type Place, type PlayerEvent, type PlayRequest, type Track } from './native.ts';
 
 export type State = { phase: 'loading' | 'retrying' | 'buffering' | 'ready' } | { phase: 'error'; message: string };
@@ -69,7 +71,7 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
       if (wasStable) attempt = 1;
       since = 0;
       const next = decide(f, { attempt, source, sourceCount: playback?.sources.length ?? 1, wasStable });
-      if (next.action === 'give-up') return setState({ phase: 'error', message: f.message });
+      if (next.action === 'give-up') { playing(screen, null); return setState({ phase: 'error', message: f.message }); }
       attempt++;
       source = next.source;
       setState({ phase: 'retrying' });
@@ -77,7 +79,8 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
     }
     async function start() {
       try {
-        playback ??= await api<Playback>(path);
+        playing(screen, path); // A download makes way if it has to.
+        playback ??= local(path) ?? await api<Playback>(path);
         if (over || asleep) return;
         const s = playback.sources[source]!;
         id = nextId++;
@@ -95,6 +98,7 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
       if (e.type === 'sleep') { // Another app is in front: the stream is let go, and must not be asked for again.
         id = 0;
         asleep = true;
+        playing(screen, null);
         clearTimeout(watchdog);
         clearTimeout(pending);
         return;
@@ -136,6 +140,7 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
       clearInterval(stalled);
       clearTimeout(watchdog);
       clearTimeout(pending);
+      playing(screen, null);
       window.Tv.stop(screen);
     };
   }, [path, run, smooth, retry, screen]);

@@ -9,6 +9,8 @@ import { About } from './pages/About.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { TV } from './tv/mode.ts';
 import { Updates } from './updates.ts';
+import { useDownloads } from './downloads.ts';
+import { Downloads } from './pages/Downloads.tsx';
 import { Fantasy } from './pages/Fantasy.tsx';
 import { Library } from './pages/Library.tsx';
 import { useCurrentAccount, useDesktop } from './games.ts';
@@ -43,6 +45,7 @@ function Header() {
   const navigate = useNavigate();
   const current = useCurrentAccount();
   const desktop = useDesktop();
+  const downloads = useDownloads()?.length;
   const section = pathname.split('/')[3] ?? 'live';
 
   useEffect(() => {
@@ -66,6 +69,7 @@ function Header() {
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
+        {!!downloads && <NavLink to="/downloads">Downloads</NavLink>}
         {(desktop || TV) && <NavLink to="/chess">Chess</NavLink>}
         <NavLink to="/fantasy">Fantasy</NavLink>
         <NavLink to="/settings">Settings</NavLink>
@@ -95,6 +99,7 @@ const router = createBrowserRouter([{
   children: [
     { path: '/', element: <Home /> },
     { path: '/settings', element: <Settings /> },
+    { path: '/downloads', element: <Downloads /> },
     { path: '/about', element: <About /> },
     { path: '/chess', lazy: async () => ({ Component: (await import('./pages/Chess.tsx')).Chess }) },
     { path: '/fantasy', element: <Fantasy /> },

@@ -10,11 +10,12 @@ The publisher receives no information about you. There are no ads, no analytics 
 
 - The name, server address, username and password of each provider account you add.
 - Your favorites, hidden channels and player settings.
+- Movies you download, until you delete them. On Windows they are in your Videos folder and stay there when you remove the app.
 - Temporary copies of web files and artwork, and on Fire TV of your provider's channel and title lists, so pages open faster.
 
 ## How it is used
 
-Your provider login is used only to sign in to that provider, load its channels and guide, and play what you pick. It is not used for anything else.
+Your provider login is used only to sign in to that provider, load its channels and guide, and play or download what you pick. It is not used for anything else.
 
 ## Who receives it
 

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
@@ -14,6 +15,7 @@ import { Catalog } from './catalog.ts';
 import type { Config } from './config.ts';
 import { Sealer } from './crypto.ts';
 import { openDb } from './db.ts';
+import { registerDownloads, Watching, type DownloadOptions } from './downloads.ts';
 import { AppError, badRequest, notFound } from './errors.ts';
 import { fantasyStore, opener } from './fantasy-store.ts';
 import { Fantasy } from './fantasy.ts';
@@ -96,6 +98,8 @@ export interface AppOptions {
   webDir?: string;
   /** Updates of the desktop app, which the shell carries out. */
   update?: { status(now: boolean): Promise<UpdateState>; start(): Promise<unknown> };
+  /** Lets movies be downloaded to a folder on this PC. */
+  downloads?: DownloadOptions;
   /** Single-user desktop mode: the shell obtains a session from app.localSession(), with no password. */
   desktop?: boolean;
 }
@@ -122,6 +126,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
   const links = new MediaLinks(new Sealer(config.appSecret, 'media-links'));
   const hidden = new HiddenStore(db);
   const favorites = new FavoriteStore(db);
+  const watching = opts.downloads && new Watching();
   const accounts = new AccountStore(db, new Sealer(config.appSecret, 'credentials'));
   const catalog = new Catalog(xtream, new Cache(300_000), links, hidden, favorites);
   app.addHook('onClose', async () => {
@@ -320,6 +325,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     },
   }, async (req) => {
     const { userId, account } = open(req);
+    watching?.touch(account.id); // A download may have to make way first.
     return catalog.playback(userId, account, req.params.kind, req.params.item, req.query.ext);
   });
 
@@ -340,7 +346,8 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
       return catalog.channelsFor(userId, account, game, games);
     });
   }
-  registerMedia(app, http, links, accounts);
+  registerMedia(app, http, links, accounts, watching);
+  if (opts.downloads) registerDownloads(app, opts.downloads, join(config.dataDir, 'downloads.json'), { accounts, catalog, xtream, http, watching: watching! });
 
   // ---- Web app ----
   const dist = opts.webDir ?? fileURLToPath(new URL('../dist', import.meta.url));

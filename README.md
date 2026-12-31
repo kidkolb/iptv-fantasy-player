@@ -163,10 +163,13 @@ npm run desktop
   - **Keep my settings and data** (the default) removes the app and its shortcuts. Reinstalling brings your accounts back.
   - **Remove my settings and data too** also deletes `%APPDATA%\IPTV Player`: saved accounts, logins and cached artwork.
 
+  Downloaded movies stay either way. They are ordinary files in `Videos\IPTV Player`.
+
 For scripted removal, run `"%LOCALAPPDATA%\Programs\IPTV Player\Uninstall IPTV Player.exe" /S`. It keeps data unless you add `--delete-app-data`.
 
 ### How it differs from the web app
 
+- A movie's page has **Download**, which keeps it in `Videos\IPTV Player` and shows the megabytes, the speed, the time so far and the time left. Watching goes first when your provider allows one stream at once, and a download that was broken off continues where it stopped. Download only what your subscription allows you to keep.
 - There is no sign-in screen; your Windows account protects it. The window gets a fresh private session at each start, and other programs that try the local port are refused.
 - The encryption key is generated on first start and protected by Windows for your user account. Copying the data folder to another PC does not carry the logins over.
 - For a provider on your own network, start the app with the environment variable `ALLOW_PRIVATE_HOSTS=true`.
@@ -186,6 +189,8 @@ is.gd/kolbtv
 **Remote:** the arrows move and OK selects. While watching live TV, up and down change channel, OK shows the controls and Back returns to the list. In films, left and right skip 10 seconds. The controls also have the subtitles and languages that the film comes with; the choice is kept for the next one.
 
 **How it differs:** there is no server. `web/src/tv/local.ts` runs the same provider and scoring code on the TV, and `android/` supplies encrypted storage, network access and Android's Media3 player, which uses the TV's own decoders. Logins are encrypted with a key held in Android's key store.
+
+**Downloads:** a movie's page has **Download**, which keeps the movie on the TV (at least 500 MB stays free). It shows the megabytes, the speed, the time so far and the time left, and **Downloads** in the menu lists them all. A download goes on while the app is open and continues next time if it is closed halfway. Removing the app deletes them.
 
 **Multiview:** open a channel, press OK, choose Multiview and pick the others, up to six. Two are above each other, three are one big and two small, four are equal, five and six are one big and the rest small. The arrows move the sound, OK opens a menu for that screen. Each uses one of the streams your provider allows at the same time, and how many a TV can show at once depends on the TV.
 
@@ -299,7 +304,7 @@ There is no official specification for this API. The player uses only these wide
 ## Limitations
 
 - **No transcoding.** Playback depends on what the browser can decode. MKV or AVI files, HEVC video, and AC-3 or DTS audio often do not play; the player then says the format is unsupported.
-- No DRM, catch-up, recording, downloads, external subtitles or multi-channel guide grid.
+- No DRM, catch-up, recording, external subtitles or multi-channel guide grid.
 - Subtitles inside a film file show on Fire TV only. Browsers, and so the Windows app, cannot read those; they show the subtitles of HLS streams, and the Windows app can switch the language of either.
 - Raw TS playback needs Media Source Extensions, so it is not available in some iPhone browsers. HLS is.
 - A sealed media link lasts 12 to 18 hours, and works only in the session of the user it was made for.

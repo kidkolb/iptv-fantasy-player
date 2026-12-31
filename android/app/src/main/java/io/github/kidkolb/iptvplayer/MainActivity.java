@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private EspnWindow espn;
     private TextBox typing;
     private boolean slept;
+    private Downloads downloads;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -37,6 +38,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         screens = new Screens(this, root, this::send);
         updater = new Updater(this);
+        downloads = new Downloads(this);
         openPages();
     }
 
@@ -83,6 +85,10 @@ public final class MainActivity extends Activity {
 
     Screens screens() {
         return screens;
+    }
+
+    Downloads downloads() {
+        return downloads;
     }
 
     Updater updater() {

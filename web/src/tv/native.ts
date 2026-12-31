@@ -35,6 +35,11 @@ export interface Native {
   version(): string;
   /** Downloads and installs a version, given as 1.2.3. 'update' events follow. */
   update(version: string): void;
+  /** Fetches a movie to the TV, given as JSON: id, file, url and the size if known. 'download' events follow. */
+  getFile(request: string): void;
+  /** Breaks that off; what is there stays, to go on from. */
+  stopFile(): void;
+  dropFile(file: string): void;
   exit(): void;
 }
 
@@ -53,8 +58,10 @@ export interface PlayerEvent {
 export interface Track { key: number; name: string; language?: string; on: boolean }
 export interface TracksEvent { type: 'tracks'; id: number; audio: Track[]; text: Track[] }
 export interface UpdateEvent { type: 'update'; state: 'downloading' | 'permission' | 'asked' | 'cancelled' | 'key' | 'failed'; percent: number }
+/** Sizes in bytes. */
+export interface DownloadEvent { type: 'download'; id: number; state: 'going' | 'done' | 'error'; bytes: number; size: number; code?: 'http' | 'space' | 'page' | 'network'; status?: number; free?: number }
 export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'playpause' | 'play' | 'pause' | 'rewind' | 'forward' | 'channelup' | 'channeldown' | 'menu';
-export type TvEvent = PlayerEvent | TracksEvent | UpdateEvent | { type: 'key'; key: Key; repeat?: boolean } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
+export type TvEvent = PlayerEvent | TracksEvent | UpdateEvent | DownloadEvent | { type: 'key'; key: Key; repeat?: boolean } | { type: 'text'; value: string } | { type: 'sleep' } | { type: 'wake' };
 
 declare global {
   interface Window { Tv: Native; tvEvent: (e: TvEvent) => void }

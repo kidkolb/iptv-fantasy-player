@@ -3,7 +3,7 @@
 
 export type ErrorCode =
   | 'bad_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'rate_limited' | 'internal'
-  | 'scores_unavailable' | 'link_expired' | 'credentials_unreadable'
+  | 'scores_unavailable' | 'link_expired' | 'credentials_unreadable' | 'no_space' | 'not_a_file'
   | 'provider_auth' | 'provider_refused' | 'provider_not_found' | 'provider_timeout'
   | 'provider_unreachable' | 'provider_bad_response' | 'provider_blocked_address';
 

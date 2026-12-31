@@ -13,6 +13,7 @@ const tv: Plugin = {
     const drawn = /\/(films|sky)\/index\.ts$/.exec(id)?.[1];
     if (drawn) return resolve(`web/src/tv/${drawn}.ts`);
     if (id.endsWith('/sky/scenes.ts')) return resolve('web/src/tv/scenes.ts');
+    if (/^\.\.?\/downloads\.ts$/.test(id)) return resolve('web/src/tv/downloads.ts');
     // Windows only, and never opened here.
     if (/\/(pages\/Multiview|components\/(RedZone|GamePicker))\.tsx$/.test(id)) return '\0none';
     // Same pages, but video plays in the TV's own player.

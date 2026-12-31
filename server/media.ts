@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AccountStore } from './accounts.ts';
 import { requireUser } from './auth.ts';
 import type { Sealer } from './crypto.ts';
+import type { Watching } from './downloads.ts';
 import { AppError, statusError } from './errors.ts';
 import { rewritePlaylist } from './playlist.ts';
 import { readAll, type Upstream } from './upstream.ts';
@@ -53,7 +54,7 @@ function mediaType(upstreamType: string, url: URL): string {
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
 const gone = () => new AppError(410, 'link_expired', 'This playback link is no longer valid. Try again to get a new one.');
 
-export function registerMedia(app: FastifyInstance, http: Upstream, links: MediaLinks, accounts: AccountStore) {
+export function registerMedia(app: FastifyInstance, http: Upstream, links: MediaLinks, accounts: AccountStore, watching?: Watching) {
   // Aborting with the browser matters: an abandoned stream would hold one of the subscription's connections.
   const abortOnClose = (raw: { once(e: 'close', f: () => void): unknown }) => {
     const c = new AbortController();
@@ -66,6 +67,7 @@ export function registerMedia(app: FastifyInstance, http: Upstream, links: Media
     const claims = links.openMedia(user.id, req.params.token);
     if (!claims || claims.e < Date.now() || accounts.revision(user.id, claims.a) !== claims.r) throw gone();
 
+    watching?.touch(claims.a);
     const url = new URL(claims.u);
     const wantsPlaylist = /\.m3u8$/i.test(url.pathname);
     const headers: Record<string, string> = {};
@@ -102,6 +104,7 @@ export function registerMedia(app: FastifyInstance, http: Upstream, links: Media
       throw new AppError(502, 'provider_bad_response', 'The provider sent a web page in place of video.');
     }
 
+    if (watching) reply.raw.once('close', watching.begin(claims.a));
     reply.code(res.status).type(mediaType(type, res.url));
     for (const h of ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']) {
       const v = first(res.headers[h]);

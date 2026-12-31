@@ -4,7 +4,9 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import type { Details, Episode, Item, MovieDetail, SeriesDetail } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { Art, Empty, ErrorNotice, Loading } from '../components/ui.tsx';
+import { DownloadButtons, DownloadStatus } from '../components/DownloadStatus.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
+import { download, useDownloads } from '../downloads.ts';
 import { Player } from '../player/Player.tsx';
 
 function useTitle<T>(kind: 'movies' | 'series') {
@@ -18,19 +20,27 @@ function useTitle<T>(kind: 'movies' | 'series') {
 
 export function Movie() {
   const { accountId, query } = useTitle<MovieDetail>('movies');
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<string | null>(null); // Its path, which stays the same when a download finishes meanwhile.
+  const [problem, setProblem] = useState<Error | null>(null);
+  const downloads = useDownloads();
   if (query.isPending) return <main className="page"><Loading label="Loading details…" /></main>;
   if (query.isError) return <main className="page"><ErrorNotice error={query.error} retry={() => void query.refetch()} /></main>;
   const m = query.data;
+  const kept = downloads?.find((d) => d.accountId === accountId && d.itemId === m.id);
   return (
     <main className="page title">
       <Back label="Movies" />
-      {playing && <Player path={`/accounts/${accountId}/play/movie/${m.id}?ext=${m.ext}`} title={m.name} onClose={() => setPlaying(false)} />}
+      {playing && <Player path={playing} title={m.name} onClose={() => setPlaying(null)} />}
       <Summary item={m}>
         <div className="actions">
-          {!playing && <button type="button" className="primary" onClick={() => setPlaying(true)}>Play</button>}
+          {!playing && <button type="button" className="primary" onClick={() => setPlaying(kept?.state === 'done' ? `/downloads/${encodeURIComponent(kept.id)}/play` : `/accounts/${accountId}/play/movie/${m.id}?ext=${m.ext}`)}>Play</button>}
           <FavoriteButton accountId={accountId} kind="movies" item={m} text />
+          {kept ? <DownloadButtons d={kept} /> : downloads && m.ext !== 'm3u8' && (
+            <button type="button" onClick={() => { setProblem(null); download(accountId, m).catch(setProblem); }}>Download</button>
+          )}
         </div>
+        {kept && <DownloadStatus d={kept} />}
+        {problem && <p role="alert">{problem.message}</p>}
       </Summary>
     </main>
   );
