@@ -115,6 +115,8 @@ export function localBackend(on: Device) {
       get: (path, players) => get(`/native/league?${players ? `players=${players}&` : ''}p=`, path, 15_000),
       found: async () => JSON.parse(await device.espnFound() || 'null'),
     },
+    undefined,
+    (_user, url) => `/native/image?u=${encodeURIComponent(url)}`,
   );
 
   const account = (id: string) => {

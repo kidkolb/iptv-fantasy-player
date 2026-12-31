@@ -273,7 +273,7 @@ img.logo { object-fit: contain; }
 }
 /* Sized by the player, not the window: compact in the page, with game status in full screen. */
 .side-lineups { position: absolute; inset: calc(3.25rem * var(--size)) 0 7.75rem; container-type: size; pointer-events: none; color: #e9f0ee; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
-.side-lineups ol { position: absolute; top: 0; transform: scale(var(--fit, 1)); width: 11.5rem; font-size: 0.8125rem; line-height: 1.3; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); overflow: hidden; }
+.side-lineups ol { position: absolute; top: 0; transform: scale(var(--fit, 1)); width: 12.75rem; font-size: 0.8125rem; line-height: 1.3; background: rgb(15 29 34 / var(--opacity)); border: solid rgb(77 107 114 / var(--opacity)); overflow: hidden; }
 .side-lineups .home { left: 0; transform-origin: top left; border-width: 1px 1px 1px 0; border-radius: 0 var(--radius) var(--radius) 0; }
 .side-lineups .away { right: 0; transform-origin: top right; border-width: 1px 0 1px 1px; border-radius: var(--radius) 0 0 var(--radius); }
 .side-lineups li { display: flex; align-items: center; gap: 0.5rem; padding: 0.125rem 0.625rem; border-inline-start: 3px solid transparent; }
@@ -281,6 +281,9 @@ img.logo { object-fit: contain; }
 .side-lineups .away li { flex-direction: row-reverse; text-align: end; border-inline-start: 0; border-inline-end: 3px solid transparent; }
 .side-lineups li.live-now { border-inline-color: var(--accent-fill); }
 .slot-name { flex: none; width: 2.25rem; color: #b9cbcb; font-size: 0.6875rem; font-weight: 650; }
+.team-logo { flex: none; width: 1.125rem; height: 1.125rem; }
+.team-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.team-logo img[hidden] { display: none; }
 .who-plays { flex: 1; min-width: 0; }
 .who-plays > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who-plays small, .so-far small { display: none; color: #b9cbcb; font-size: 0.75rem; }
@@ -292,7 +295,8 @@ img.logo { object-fit: contain; }
 .side-lineups b { font-variant-numeric: tabular-nums; animation: tick 2.5s ease-out; }
 @container (max-width: 38rem) { .side-lineups ol { display: none; } }
 @container (min-width: 62rem) and (min-height: 30rem) {
-  .side-lineups ol { width: 17.5rem; font-size: 0.9375rem; }
+  .side-lineups ol { width: 19.5rem; font-size: 0.9375rem; }
+  .team-logo { width: 1.875rem; height: 1.875rem; }
   .side-lineups li { padding-block: 0.25rem; }
   .side-lineups b { font-size: 1.0625rem; }
   .who-plays small, .so-far small { display: block; }

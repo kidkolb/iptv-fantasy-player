@@ -49,6 +49,7 @@ function Row({ slot, player: p, when, game, watch }: { slot: string; player: Sco
   return (
     <li className={p && isLive(p.game) ? 'live-now' : ''}>
       <span className="slot-name">{slot}</span>
+      <span className="team-logo">{p?.logo && <img key={p.logo} src={p.logo} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}</span>
       <span className="who-plays">
         {p && isOn(game) ? <button type="button" title={`Watch ${p.name}`} onClick={() => watch(game)}>{shortName(p)}</button> : <span>{p ? shortName(p) : 'Empty'}</span>}
         <small>{p && <>{p.versus && <><Versus {...p.versus} /> · </>}{when ?? (p.game || 'No game')}</>}</small>

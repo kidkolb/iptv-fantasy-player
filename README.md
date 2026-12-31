@@ -283,6 +283,7 @@ In the Windows and Fire TV apps the animations are 3D films in the style of a bo
 - **Match scores to video**, in the player, measures how far a stream runs behind: press the button when the play it names happens on screen. Scores and alerts then wait that long, plus any pause or buffering since. It cannot hold back other apps or your phone.
 - **Projected scores** are the points so far plus ESPN's projection for the part of the game still to come. Lineups entered by hand use ESPN's standard full-PPR projections.
 - **Defenses:** "vs DAL 30th" beside a player is how Dallas ranks in points allowed to that position. 1st is the hardest to score on (red), 32nd the easiest (green).
+- **Team logos** beside the players come from ESPN while the app runs. None are part of this project.
 - **Chance to win,** beside the scores, is this app's own estimate (`winOdds` in `shared/fantasy.ts`) from the points so far, the playing time left and ESPN's projections when the league has them. It is not ESPN's number.
 - **Red zone alerts** say when a player's team has the ball inside the 20, with a button that switches to the game.
 

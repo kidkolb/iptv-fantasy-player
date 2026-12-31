@@ -76,7 +76,7 @@ describe('fantasy scoring', () => {
   });
 
   it('reports big plays and scores, not small gains or corrections', () => {
-    const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, versus: null, projected: null });
+    const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, versus: null, logo: null, projected: null });
     const base = at({ rushYds: 40 });
     assert.equal(change(base, at({ rushYds: 44 }), 5), null);
     assert.deepEqual(change(base, at({ rushYds: 45 }), 5), { text: '5 rushing yards', points: 0.5 });
@@ -85,7 +85,7 @@ describe('fantasy scoring', () => {
   });
 
   it('names the most telling play, for the animation', () => {
-    const at = (stats: Stats) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, versus: null, projected: null });
+    const at = (stats: Stats) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, versus: null, logo: null, projected: null });
     const cases: [Stats, string | null][] = [
       [{ rec: 1, recYds: 30, recTd: 1 }, 'recTd'], [{ passYds: 9, passTd: 1 }, 'passTd'], [{ int: 1, sack: 1 }, 'int'], [{ int: 1, defTd: 1 }, 'returnTd'], [{ sack: 1 }, 'sack'],
       [{ fg4: 1 }, 'fieldGoal'], [{ xp: 1 }, null], [{ fgMiss: 1 }, 'miss'], [{ passInt: 1 }, 'passInt'], [{ fumLost: 1 }, 'fumLost'],
@@ -100,7 +100,7 @@ describe('fantasy scoring', () => {
 
   it('puts both sides of one play in a single pop-up with the matchup totals', () => {
     const side = (p: FantasyPlayer, stats: Stats, total = pointsFor(stats)): FantasySide => ({
-      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, versus: null, projected: null, slot: p.pos }],
+      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, versus: null, logo: null, projected: null, slot: p.pos }],
     });
     const look = (home: FantasySide, away: FantasySide): FantasyScores => ({ home, away, note: null, odds: null, games: [], refresh: 10 });
     const before = look(side(QB, { passYds: 100 }), side(WR, {}));
@@ -170,7 +170,7 @@ describe('fantasy API', () => {
     asked.push(req.url!);
     if (down) return res.writeHead(503).end();
     const body = req.url === '/scoreboard' ? { season: { year: 2026, type: 2 }, week: { number: 16 }, events: [
-      { id: '500', date: '2026-01-01T18:00Z', competitions: [{ status: { type: { state: 'in', shortDetail: '5:00 - 2nd' } }, competitors: [{ team: { id: '1' } }, { team: { id: '2' } }] }] },
+      { id: '500', date: '2026-01-01T18:00Z', competitions: [{ status: { type: { state: 'in', shortDetail: '5:00 - 2nd' } }, competitors: [{ team: { id: '1', logo: 'https://a.espncdn.com/i/ants.png' } }, { team: { id: '2', logo: 'http://elsewhere.example/x.png' } }] }] },
       { id: '501', date: '2026-01-01T18:00Z', competitions: [{ status: { type: { state: 'in' } }, competitors: [{ team: { id: '3' } }, { team: { id: '4' } }] }] },
     ] }
       : req.url === '/teams' ? { sports: [{ leagues: [{ teams: [{ team: { id: 1, name: 'Ants', abbreviation: 'AAA' } }] }] }] }
@@ -214,6 +214,8 @@ describe('fantasy API', () => {
       const first = await read();
       assert.deepEqual([first.home, first.away, first.refresh, first.players[0]!.game], [['You', 17.6], ['Opponent', 23.1], 5, '5:00 - 2nd']);
       assert.ok(!asked.includes('/summary?event=501'));
+      assert.match(first.players[0]!.logo!, /^\/api\/image\//); // Through this server, at the same address each time.
+      assert.equal((await read()).players[0]!.logo, first.players[0]!.logo);
       // The standard projections and how the other team does against the position; none is known for receivers here.
       assert.deepEqual(first.players.map((p) => [p.projected, p.versus?.rank]), [[20, 31], [20, null]]);
       await call('PUT', '/api/fantasy', { away: true }); // Only what is sent changes.

@@ -171,14 +171,16 @@ try {
   await until('movie plays', `window.seen.some((e) => e.state === 'ready' && e.position > 1000 && e.duration > 5000)`);
   // The buttons show for a few seconds after a press, so what is wanted is focused directly.
   const action = (label: string) => `[...document.querySelectorAll('.tv-controls button, .tv-menu button')].find((b) => b.textContent.startsWith('${label}'))`;
+  // A busy TV takes a moment to show its menu.
+  const reach = async (label: string) => { for (let i = 0; i < 20 && !await page(`!!${action(label)}`); i++) await sleep(500); await page(`${action(label)}.focus()`); };
   await until('languages found', `window.tracks?.audio.length === 2 && window.tracks.text.length === 1`, 10);
   await press('ok');
-  await page(`${action('Subtitles')}.focus()`);
+  await reach('Subtitles');
   await press('ok', 'down', 'ok');
   await until('subtitles chosen', `window.tracks.text[0].on`, 10);
   await sleep(1500);
   shot('5-subtitles');
-  await page(`${action('Language')}.focus()`);
+  await reach('Language');
   await press('ok', 'down', 'ok');
   await until('language chosen', `window.tracks.audio[1].on && !window.tracks.audio[0].on`, 10);
   await page('window.seen.length = 0');
@@ -218,7 +220,7 @@ try {
   await until('one channel', `!!document.querySelector('.tv-player')`);
   await sleep(1500);
   await press('ok');
-  await page(`${action('Multiview')}.focus(); window.seen.length = 0`);
+  await reach('Multiview'); await page('window.seen.length = 0');
   await press('ok');
   for (const n of [2, 3, 4]) {
     await until(`asked for channel ${n}`, `!!document.querySelector('.tv-pick')`, 10);
@@ -230,7 +232,7 @@ try {
     shot(`9-multi-${n}`);
     if (n === 4) break;
     await press('ok');
-    await page(`${action('Add a screen')}.focus()`);
+    await reach('Add a screen');
     await press('ok');
   }
   await press('up', 'left');

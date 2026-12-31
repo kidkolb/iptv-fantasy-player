@@ -59,6 +59,8 @@ export interface PlayerScore {
   projected: number | null;
   /** The team they play and its place, from 1, among all teams in stopping this position. 1 is the hardest to score against. */
   versus: { team: string; rank: number | null } | null;
+  /** Where this app serves the picture of the player's NFL team. */
+  logo: string | null;
   /** Such as "Final" or "10:43 - 2nd"; empty when the team has no game this week. */
   game: string;
 }

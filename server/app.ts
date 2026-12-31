@@ -336,7 +336,7 @@ export async function buildApp(config: Config, opts: AppOptions = {}): Promise<F
     app.post('/api/update', async (req) => { requireUser(req); await update.start(); return { ok: true }; });
   }
   // The desktop app looks more often: it warns when a player gets close to scoring.
-  const fantasy = new Fantasy(fantasyStore(db), opener(http), opts.nflUrl, opts.leagues, opts.desktop ? 8_000 : undefined);
+  const fantasy = new Fantasy(fantasyStore(db), opener(http), opts.nflUrl, opts.leagues, opts.desktop ? 8_000 : undefined, (user, url) => links.image(user, url));
   registerFantasy(app, fantasy);
   if (opts.desktop) {
     app.get<P<{ game: string }>>('/api/accounts/:id/games/:game', { schema: { params: params({ game: ID }) } }, async (req) => {

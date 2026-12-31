@@ -15,6 +15,12 @@ const FINISHED = 10 * 60 * SECOND;
 const ROSTERS = 12 * 60 * 60 * SECOND;
 const POSITIONS: Record<string, string> = { QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE', PK: 'K', K: 'K' };
 
+/** ESPN's small copy of a team's logo; the pictures themselves are up to 4096 wide. */
+function logoOf(url: unknown): string | null {
+  const path = /^https:\/\/a\.espncdn\.com(\/i\/[\w./-]+)$/.exec(String(url))?.[1];
+  return path ? `https://a.espncdn.com/combiner/i?img=${path}&w=96&h=96` : null;
+}
+
 type Json = any; // External data without a schema.
 const list = (v: unknown): Json[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown) => Number.parseFloat(String(v)) || 0;
@@ -32,9 +38,11 @@ export class Fantasy {
   #base: string;
   #boardAge: number;
   #leagues: LeagueAccess;
+  #image: (userId: number, url: string) => string | null;
   #cache = new Map<string, { at: number; value?: Json; pending?: Promise<Json>; failed?: boolean }>();
 
-  constructor(store: SettingsStore, open: Open, base = ESPN, leagues?: LeagueAccess, boardAge = 20 * SECOND) {
+  constructor(store: SettingsStore, open: Open, base = ESPN, leagues?: LeagueAccess, boardAge = 20 * SECOND, image: (userId: number, url: string) => string | null = () => null) {
+    this.#image = image;
     this.#boardAge = boardAge;
     this.#leagues = leagues ?? { get: (path, players) => open(LEAGUES + path, players && playerFilter(players)) };
     this.#store = store;
@@ -108,6 +116,7 @@ export class Fantasy {
       const type = status?.type;
       return {
         id: String(e?.id), state: String(type?.state), label: String(type?.shortDetail ?? ''), start: Date.parse(e?.date), left: timeLeft(status),
+        logos: new Map(list(c?.competitors).map((t) => [String(t?.team?.id ?? t?.id), logoOf(t?.team?.logo)])),
         teams: new Map<string, string>(list(c?.competitors).map((t) => [String(t?.team?.id ?? t?.id), String(t?.team?.abbreviation ?? '')])),
       };
     }).filter((g) => /^\d+$/.test(g.id));
@@ -131,12 +140,13 @@ export class Fantasy {
         const stats = summary ? statsFor(p, summary) : {};
         const [rival] = [...g.teams].filter(([id]) => id !== p.teamId);
         const versus = rival ? { team: rival[1], rank: defenses?.[p.pos]?.[rival[0]] ?? null } : null;
-        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, left: g.left, versus, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
+        const logo = g.logos.get(p.teamId);
+        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, left: g.left, versus, logo: logo ? this.#image(userId, logo) : null, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
       }
     }));
     const finish = (side: LeagueSide): FantasySide => {
       const players = side.players.map(({ official, projected: own, ...p }) => {
-        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, left: 0, versus: null, game: '', team: p.team, final: false };
+        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, left: 0, versus: null, logo: null, game: '', team: p.team, final: false };
         // During a game the live stats are fresher; afterwards ESPN's figure includes bonuses and corrections.
         return { ...p, ...s, projected: own ?? projected?.[p.id] ?? null, points: final && official !== null ? official : s.calc };
       });
