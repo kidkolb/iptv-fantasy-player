@@ -45,7 +45,7 @@ for (const [play, [text, list]] of Object.entries(FILMS) as [Play, (typeof FILMS
 }
 // The battle, larger for computers than for the TV.
 for (const [i, film] of BATTLE.entries()) {
-  for (const [name, w, h, rate] of [[`battle-${i + 1}`, 1280, 720, 30], [`large-battle-${i + 1}`, 1920, 1080, 30]] as const) {
+  for (const [name, w, h, rate] of [[`battle-${i + 1}`, 1280, 720, 24], [`large-battle-${i + 1}`, 1920, 1080, 30]] as const) {
     clips.set(name, {
       name, rate, frames: film.length * rate,
       start() {

@@ -258,6 +258,12 @@ try {
   await sleep(5000);
   shot('6-fantasy');
 
+  await page(`{ const s = [...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Settings'); s.click(); }`);
+  await until('battle offered', `!!document.querySelector('.backdrops [value=battle], .backdrops input')`);
+  await page(`{ const i = [...document.querySelectorAll('.backdrops input')].find((i) => /battle/i.test(i.value + i.closest('label').textContent)); i.click(); }`);
+  await until('battle plays', `(() => { const v = document.querySelector('video.battlefield'); return !!v && v.classList.contains('shown') && v.currentTime > 1 && v.videoWidth > 0; })()`, 30);
+  shot('6-battle');
+
   // The pointer over ESPN's site, on a page of our own in its place: the real one changes.
   await page('Tv.espn(); true');
   const site = await connect((url) => !url.includes('appassets'));

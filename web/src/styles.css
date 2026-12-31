@@ -512,6 +512,8 @@ dt { color: var(--muted); }
 /* The battle. Dimmed a little, so that words on top of it stay easy to read. */
 .battlefield { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.7s; }
 .battlefield.shown { opacity: 0.5; }
+/* A still picture when no scene has shown for a while. */
+.battlefield:not(.shown) + img { opacity: 0.5; transition-delay: 3s; }
 .sky .resting * { animation-play-state: paused; }
 @keyframes glimmer { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bob { from { transform: translate(-1.5vmax, 1vmax); } to { transform: translate(1.5vmax, -1vmax) rotate(3deg); } }

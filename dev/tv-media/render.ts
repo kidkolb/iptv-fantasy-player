@@ -55,7 +55,9 @@ for (const [i, c] of clips.entries()) {
   // With an alpha channel, even where nothing shows through: browsers then decode it themselves, and the
   // TV's only video decoder stays with the channel being watched.
   const large = c.name.startsWith('large-'), battle = c.name.includes('battle');
-  const e = encoder(`${c.name}.webm`, ['-c:v', 'libvpx-vp9', '-pix_fmt', battle ? 'yuv420p' : 'yuva420p', ...(c.name === 'bigfoot' ? ['-vf', 'crop=760:600:520:120'] : []), '-crf', large ? '36' : battle ? '42' : /-(gold|red)$/.test(c.name) ? '55' : '46', '-b:v', '0', '-deadline', 'good', '-cpu-used', battle ? '4' : '2', '-row-mt', '1', '-threads', '2', '-tile-columns', '2', '-auto-alt-ref', '0', '-g', '600'], c.rate);
+  // The battle has nothing to see through, yet keeps yuva420p on a TV: such a video is decoded in software. A plain one goes to
+  // the TV's video chip, where it stayed blank behind the page and is in the way of the channels.
+  const e = encoder(`${c.name}.webm`, ['-c:v', 'libvpx-vp9', '-pix_fmt', large ? 'yuv420p' : 'yuva420p', ...(c.name === 'bigfoot' ? ['-vf', 'crop=760:600:520:120'] : []), '-crf', large ? '36' : battle ? '42' : /-(gold|red)$/.test(c.name) ? '55' : '46', '-b:v', '0', '-deadline', 'good', '-cpu-used', battle ? '4' : '2', '-row-mt', '1', '-threads', '2', '-tile-columns', '2', '-auto-alt-ref', '0', '-g', '600'], c.rate);
   for (let f = 0; f < c.frames; f += 10) for (const png of await page.evaluate(`studio.frames(${f}, ${Math.min(10, c.frames - f)})`) as string[]) await e.add(png);
   await e.end();
   const notes = await page.evaluate('studio.done()');

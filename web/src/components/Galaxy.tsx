@@ -1,3 +1,4 @@
+import battleStill from '../sky/battle/still.webp';
 import { useEffect, useRef, useState } from 'react';
 import { useBackdrop } from '../galaxy.ts';
 import { GROW, hunger, onFeed, REBIRTH, scenery } from '../sky/hole.ts';
@@ -110,7 +111,7 @@ function Battle() {
     const unload = () => { turn++; video.removeAttribute('src'); video.load(); drop(); };
     const next = () => { n = (n + 1) % SCENES.length; void load(); };
     const fade = () => { given = 0; video.classList.toggle('shown', video.currentTime < video.duration - 0.8); };
-    // One that cannot be played is passed over; if none can, the dark stays.
+    // One that cannot be played is passed over; if none can, the still picture stays.
     const fail = () => { if (video.getAttribute('src') && ++given < SCENES.length) next(); };
     video.addEventListener('timeupdate', fade); video.addEventListener('ended', next); video.addEventListener('error', fail);
     const unwatch = watchRest((rest) => {
@@ -122,7 +123,7 @@ function Battle() {
     });
     return () => { unwatch(); video.removeEventListener('error', fail); unload(); };
   }, []);
-  return <video ref={ref} className="battlefield" muted playsInline disableRemotePlayback />;
+  return <><video ref={ref} className="battlefield" muted playsInline disableRemotePlayback /><img className="battlefield" src={battleStill} alt="" /></>;
 }
 
 const STARS = Array.from({ length: 14 }, (_, i) => ({ left: `${(i * 61.8 + 7) % 97}%`, top: `${(i * 37.7 + 11) % 90}%`, scale: String(0.45 + ((i * 29) % 10) / 13), animationDelay: `${-((i * 3.7) % 10)}s`, animationDuration: `${3.5 + ((i * 1.9) % 5)}s` }));
