@@ -9,7 +9,7 @@ The publisher receives no information about you. There are no ads, no analytics 
 ## What the app stores on your device
 
 - The name, server address, username and password of each provider account you add.
-- Your favorites, hidden channels and player settings.
+- Your favorites, hidden channels and player settings, and which films and episodes you have not finished, until you remove them from Continue watching.
 - Movies you download, until you delete them. On Windows they are in your Videos folder and stay there when you remove the app.
 - Temporary copies of web files and artwork, and on Fire TV of your provider's channel and title lists, so pages open faster.
 

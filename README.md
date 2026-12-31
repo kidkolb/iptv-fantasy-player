@@ -190,6 +190,8 @@ is.gd/kolbtv
 
 **How it differs:** there is no server. `web/src/tv/local.ts` runs the same provider and scoring code on the TV, and `android/` supplies encrypted storage, network access and Android's Media3 player, which uses the TV's own decoders. Logins are encrypted with a key held in Android's key store.
 
+**Continue watching:** films and series you did not finish are above the lists, and go on where they stopped. **Edit list** removes them with OK, and holding OK on one has the same choice. The list stays on the device.
+
 **Downloads:** a movie's page has **Download**, which keeps the movie on the TV (at least 500 MB stays free). It shows the megabytes, the speed, the time so far and the time left, and **Downloads** in the menu lists them all. A download goes on while the app is open and continues next time if it is closed halfway. Removing the app deletes them.
 
 **Multiview:** open a channel, press OK, choose Multiview and pick the others, up to six. Two are above each other, three are one big and two small, four are equal, five and six are one big and the rest small. The arrows move the sound, OK opens a menu for that screen. Each uses one of the streams your provider allows at the same time, and how many a TV can show at once depends on the TV.

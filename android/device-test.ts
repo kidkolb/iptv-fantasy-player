@@ -193,7 +193,7 @@ try {
   // Keeping a movie on the TV.
   await page(`[...document.querySelectorAll('.top a')].find((a) => a.textContent === 'Movies').click(); true`);
   await until('movies again', `document.querySelectorAll('.posters a').length > 5`);
-  await page(`document.querySelectorAll('.posters a')[2].click()`);
+  await page(`document.querySelectorAll('[aria-label="Movies"] > .posters a')[2].click()`);
   await until('download offered', `[...document.querySelectorAll('main button')].some((b) => b.textContent === 'Download')`);
   await page(`[...document.querySelectorAll('main button')].find((b) => b.textContent === 'Download').focus()`);
   await press('ok');

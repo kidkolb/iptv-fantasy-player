@@ -2,6 +2,7 @@ import { memo, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Item } from '../../../shared/types.ts';
 import { Art, Categories, Empty, ErrorNotice, Loading, MoreButton, NoMatches, SearchBox } from '../components/ui.tsx';
+import { ContinueWatching } from '../components/ContinueWatching.tsx';
 import { useMenus } from '../components/ContextMenu.tsx';
 import { FavoriteButton } from '../components/FavoriteButton.tsx';
 import { TV } from '../tv/mode.ts';
@@ -37,6 +38,7 @@ export function Library({ kind }: { kind: 'movies' | 'series' }) {
           <h1>{title}</h1>
           <SearchBox label={`Search ${title.toLowerCase()}`} value={c.q} onChange={c.setSearch} />
         </div>
+        {!c.filtered && <ContinueWatching accountId={accountId} kind={kind} />}
         <ManageLink hidden={c.hidden} what={title.toLowerCase()} />
         {c.items.isPending ? <Loading label={`Loading ${title.toLowerCase()}…`} />
           : c.items.isError && c.pages.length === 0 ? <ErrorNotice error={c.items.error} retry={() => void c.items.refetch()} />

@@ -8,7 +8,7 @@ import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop } from '../games.ts';
 import { loadSmooth, saveSmooth } from './cushion.ts';
 import { useLanguages } from './languages.ts';
-import { usePlayer } from './usePlayer.ts';
+import { usePlayer, type PlayerProps } from './usePlayer.ts';
 
 const LABEL = { loading: 'Starting…', retrying: 'Having trouble. Trying again…', buffering: 'Buffering…' };
 
@@ -40,7 +40,7 @@ function useFullscreen() {
   return { box, full, awake, wake, toggle };
 }
 
-export function Player({ path, title }: { path: string; title: string; onClose?: () => void }) {
+export function Player({ path, title, startAt, onProgress }: PlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [smooth, setSmooth] = useState(loadSmooth);
   const { box, full, awake, wake, toggle } = useFullscreen();
@@ -51,7 +51,7 @@ export function Player({ path, title }: { path: string; title: string; onClose?:
   const [syncing, setSyncing] = useState(false);
   const canSync = useDesktop() && hasScores && path.includes('/play/live/') && scores.games.some((g) => g.state === 'in');
   const saveFantasy = useSaveFantasy();
-  const { state, retry } = usePlayer(video, path, smooth);
+  const { state, retry } = usePlayer(video, path, smooth, startAt, onProgress);
   const languages = useLanguages(video);
   return (
     <>

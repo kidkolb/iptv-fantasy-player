@@ -34,7 +34,9 @@ const wanted = () => ({ audio: localStorage.getItem(AUDIO) ?? '', text: localSto
 const WHOLE: Place = { screen: 0, x: 0, y: 0, w: 1, h: 1, loud: true };
 
 /** Plays through the TV's own player and recovers from failures, with the same rules as elsewhere. */
-export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1) {
+export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1, startAt = 0, onProgress?: (position: number, duration: number) => void) {
+  const progress = useRef(onProgress);
+  progress.current = onProgress;
   const { screen } = place;
   const now = useRef({ place, of });
   now.current = { place, of };
@@ -42,7 +44,7 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
   const [info, setInfo] = useState({ live: true, playing: true, position: 0, duration: 0 });
   const [tracks, setTracks] = useState<{ audio: Track[]; text: Track[] }>({ audio: [], text: [] });
   const [run, setRun] = useState(0);
-  const resume = useRef({ path, at: 0 });
+  const resume = useRef({ path, at: startAt * 1000 });
   const retry = useCallback(() => setRun((n) => n + 1), []);
 
   useEffect(() => {
@@ -111,6 +113,7 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
       if (e.state === 'ended') {
         if (live) return fail({ code: 'network', message: 'The channel stopped sending video.' });
         resume.current.at = 0;
+        if (e.duration > 0) progress.current?.(e.duration / 1000, e.duration / 1000);
       }
       // On a live channel nothing on screen follows the position, so the page need not be drawn twice a second.
       const next = { live, playing: e.playing, position: live ? 0 : e.position, duration: live ? 0 : e.duration };
@@ -122,7 +125,10 @@ export function usePlayback(path: string, smooth: boolean, place = WHOLE, of = 1
       clearTimeout(watchdog);
       watchdog = undefined;
       since ||= performance.now();
-      if (!live && e.position > 0 && e.state === 'ready') resume.current.at = e.position;
+      if (!live && e.position > 0 && e.state === 'ready') {
+        resume.current.at = e.position;
+        if (e.duration > 0) progress.current?.(e.position / 1000, e.duration / 1000);
+      }
       setState((s) => (s.phase === 'ready' ? s : { phase: 'ready' }));
       // HLS paces itself in the TV's player; a plain stream is slowed a little while its reserve is low.
       if (live && playback!.sources[source]!.type === 'mpegts' && e.playing) {

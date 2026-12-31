@@ -7,6 +7,7 @@ import { OpacitySlider } from '../components/OpacitySlider.tsx';
 import { Scoreboard } from '../components/Scoreboard.tsx';
 import { SideLineups } from '../components/SideLineups.tsx';
 import { useFantasy, useSaveFantasy, useShownScores } from '../fantasy.ts';
+import type { PlayerProps } from '../player/usePlayer.ts';
 import { loadSmooth, saveSmooth } from '../player/cushion.ts';
 import { Menu, type Choice } from './Menu.tsx';
 import { focusOn, move, press, remember, takeKeys } from './focus.ts';
@@ -38,11 +39,10 @@ function OnNow({ path }: { path: string }) {
   );
 }
 
-interface Props { path: string; title: string; onClose?: () => void }
 const LIVE = /^\/accounts\/([^/]+)\/play\/live\/([^/?]+)/;
 
 /** A channel opened while choosing one for multiview goes there instead. */
-export function Player(p: Props) {
+export function Player(p: PlayerProps) {
   const multi = useMulti(), channel = LIVE.exec(p.path);
   const picked = multi !== null && multi.picking !== null && channel !== null;
   const leave = useRef(p.onClose);
@@ -53,9 +53,9 @@ export function Player(p: Props) {
   return multi && multi.picking === null || picked ? null : <OnScreen {...p} />;
 }
 
-function OnScreen({ path, title, onClose }: Props) {
+function OnScreen({ path, title, onClose, startAt, onProgress }: PlayerProps) {
   const [smooth, setSmooth] = useState(loadSmooth);
-  const { state, info, tracks, retry } = usePlayback(path, smooth);
+  const { state, info, tracks, retry } = usePlayback(path, smooth, undefined, undefined, startAt, onProgress);
   const [menu, setMenu] = useState<'audio' | 'text' | null>(null);
   const [shown, setShown] = useState(true);
   const channel = LIVE.exec(path);

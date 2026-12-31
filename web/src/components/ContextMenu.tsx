@@ -7,10 +7,10 @@ import { TV } from '../tv/mode.ts';
 import { useFavorite, useFavoriteCategory, useHide } from '../useActions.ts';
 
 interface Choice { label: string; run: () => void }
-interface Open { x: number; y: number; title: string; choices: Choice[]; from: HTMLElement }
+export interface Open { x: number; y: number; title: string; choices: Choice[]; from: HTMLElement }
 
 /** The menu opened by a right-click, or by the Menu key on whatever has the focus. */
-function Menu({ open, onClose }: { open: Open; onClose: () => void }) {
+export function Menu({ open, onClose }: { open: Open; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: open.x, top: open.y });
 

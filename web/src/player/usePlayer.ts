@@ -9,6 +9,14 @@ export type PlayerState =
   | { phase: 'loading' | 'retrying' | 'buffering' | 'ready' }
   | { phase: 'error'; message: string };
 
+export interface PlayerProps {
+  path: string; title: string; onClose?: () => void;
+  /** Seconds. */
+  startAt?: number;
+  /** How far a film is, in seconds, every now and then. */
+  onProgress?: (position: number, duration: number) => void;
+}
+
 const START_TIMEOUT = 25_000;
 const STALL_TIMEOUT = 20_000;
 const FROZEN_CHECKS = 4; // Half a second apart.
@@ -16,10 +24,12 @@ const STABLE_AFTER = 15_000;
 const CALM_AFTER = 5 * 60_000;
 
 /** Plays the item at `path` and recovers from failures. A new path replaces the current item. */
-export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: string, smooth: boolean) {
+export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: string, smooth: boolean, startAt = 0, onProgress?: (position: number, duration: number) => void) {
+  const progress = useRef(onProgress);
+  progress.current = onProgress;
   const [state, setState] = useState<PlayerState>({ phase: 'loading' });
   const [run, setRun] = useState(0);
-  const resumeAt = useRef({ path, time: 0 });
+  const resumeAt = useRef({ path, time: startAt });
   const retry = useCallback(() => setRun((n) => n + 1), []);
 
   useEffect(() => {
@@ -153,7 +163,11 @@ export function usePlayer(videoRef: RefObject<HTMLVideoElement | null>, path: st
       stalls++;
       holdFor(cushionFor(stalls, smooth));
     });
-    on('timeupdate', () => { if (!playback?.live && video.currentTime > 0) resumeAt.current.time = video.currentTime; });
+    on('timeupdate', () => {
+      if (!playback || playback.live || video.currentTime <= 0) return;
+      resumeAt.current.time = video.currentTime;
+      if (Number.isFinite(video.duration)) progress.current?.(video.currentTime, video.duration);
+    });
     on('ended', () => {
       if (playback?.live) fail({ code: 'network', message: 'The channel stopped sending video.' });
       else resumeAt.current.time = 0;
