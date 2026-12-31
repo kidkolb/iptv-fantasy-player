@@ -263,6 +263,8 @@ try {
   await page(`{ const i = [...document.querySelectorAll('.backdrops input')].find((i) => /battle/i.test(i.value + i.closest('label').textContent)); i.click(); }`);
   await until('battle plays', `(() => { const v = document.querySelector('video.battlefield'); return !!v && v.classList.contains('shown') && v.currentTime > 1 && v.videoWidth > 0; })()`, 30);
   shot('6-battle');
+  await page(`{ const i = [...document.querySelectorAll('.backdrops input')].find((i) => /galaxy/i.test(i.closest('label').textContent)); i.click(); }`); // The duel is part of the galaxy.
+  await until('galaxy again', `!!document.querySelector('.sky .still') && [...document.querySelectorAll('button')].some((b) => b.textContent === 'Start a duel')`, 10);
 
   // The pointer over ESPN's site, on a page of our own in its place: the real one changes.
   await page('Tv.espn(); true');
