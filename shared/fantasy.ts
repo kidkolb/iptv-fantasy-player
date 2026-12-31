@@ -55,6 +55,8 @@ export interface PlayerScore {
   left: number;
   /** ESPN's projection for the week, when the league gives one. */
   projected: number | null;
+  /** The team they play and its place, from 1, among all teams in stopping this position. 1 is the hardest to score against. */
+  versus: { team: string; rank: number | null } | null;
   /** Such as "Final" or "10:43 - 2nd"; empty when the team has no game this week. */
   game: string;
 }
@@ -119,13 +121,21 @@ export const pointsFor = (stats: Stats, weights: Record<Stat, number> = WEIGHTS)
 // A usual full-PPR week for a starter at each position, and how far weeks stray from it.
 const USUAL: Record<string, [mean: number, spread: number]> = { QB: [18, 7.5], RB: [13, 7.5], WR: [13, 8], TE: [10, 6.5], K: [8, 4.5], 'D/ST': [7, 6] };
 
+const usual = (p: { pos: string }) => USUAL[p.pos] ?? USUAL.WR!;
+/** Where a player is heading: the points so far and, for what is left of the game, that share of ESPN's projection. */
+export const heading = (p: Pick<ScoredPlayer, 'points' | 'projected' | 'left'>): number | null => (p.projected === null ? null : p.points + p.projected * p.left);
+/** Where a team is heading. Null when nobody has a projection. */
+export const projectedTotal = (side: Pick<FantasySide, 'total' | 'players'>): number | null => (side.players.some((p) => p.projected !== null)
+  ? side.total + side.players.reduce((n, p) => n + (p.projected ?? usual(p)[0]) * p.left, 0) : null);
+export const ordinal = (n: number) => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+
 /** Chance that the home side wins, from the score so far and what is left to play. An estimate, not ESPN's. */
 export function winOdds(home: Pick<FantasySide, 'total' | 'players'>, away: Pick<FantasySide, 'total' | 'players'>): number {
   let lead = home.total - away.total;
   let variance = 0;
   for (const [side, sign] of [[home, 1], [away, -1]] as const) {
     for (const p of side.players) {
-      const [mean, spread] = USUAL[p.pos] ?? USUAL.WR!;
+      const [mean, spread] = usual(p);
       lead += sign * (p.projected ?? mean) * p.left;
       variance += spread ** 2 * p.left;
     }

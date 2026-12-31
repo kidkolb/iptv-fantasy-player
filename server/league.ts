@@ -9,7 +9,8 @@ export const LEAGUES = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl'
 
 /** How a request reaches ESPN. The desktop shell supplies one that uses the visitor's sign-in. */
 export interface LeagueAccess {
-  get(path: string, filter?: string): Promise<{ status: number; text: string }>;
+  /** `players` asks for these only, by ESPN's numbers. */
+  get(path: string, players?: number[]): Promise<{ status: number; text: string }>;
   /** The league last opened in the ESPN window, and the visitor's ESPN id. */
   found?(): Promise<{ leagueId: string; teamId: string | null; member: string | null } | null>;
 }
@@ -20,6 +21,14 @@ const list = (v: unknown): Json[] => (Array.isArray(v) ? v : []);
 const VIEWS = ['mMatchupScore', 'mLiveScoring', 'mTeam', 'mSettings', 'mStatus'].map((v) => `view=${v}`).join('&');
 export const leaguePath = (season: number, leagueId: string, week: number | null) =>
   `/seasons/${season}/segments/0/leagues/${leagueId}?${VIEWS}${week ? `&scoringPeriodId=${week}` : ''}`;
+
+/** ESPN's standard full-PPR league, for what is the same for everyone. */
+const standard = (season: number, view: string) => `/seasons/${season}/segments/0/leaguedefaults/3?view=${view}`;
+export const ratingsPath = (season: number) => standard(season, 'mPositionalRatingsStats');
+export const projectionsPath = (season: number, week: number) => `${standard(season, 'kona_player_info')}&scoringPeriodId=${week}`;
+/** What may be asked, and how a request for certain players is written. The desktop shell checks with these as well. */
+export const LEAGUE_PATH = /^\/seasons\/\d{4}\/segments\/0\/(leagues\/\d{1,15}|leaguedefaults\/3)\?[\w=&]*$/;
+export const playerFilter = (ids: number[]) => ({ 'x-fantasy-filter': JSON.stringify({ players: { filterIds: { value: ids.map(Number) } } }) });
 
 const teamName = (t: Json) => String(t?.name || [t?.location, t?.nickname].filter(Boolean).join(' ') || t?.abbrev || 'Team').trim();
 const sameMember = (a: unknown, b: string) => String(a).replace(/[{}]/g, '').toLowerCase() === b.replace(/[{}]/g, '').toLowerCase();
@@ -43,6 +52,30 @@ const NOT_STARTING = new Set([20, 21]); // Bench and injured reserve.
 
 export interface LeagueSide { name: string; mine: boolean; total: number; players: (FantasyPlayer & { official: number | null; projected: number | null; slot: string })[] }
 
+const DST = 16_000;
+const ourId = (id: number) => (id < 0 ? `dst-${-id - DST}` : String(id));
+export const espnId = (id: string) => (id.startsWith('dst-') ? -DST - Number(id.slice(4)) : Number(id));
+
+/** ESPN's projection for one week. Zero is one too: the player is out. */
+function projectionOf(player: Json, season: unknown, week: unknown): number | null {
+  const found = list(player?.stats).find((x) => x?.statSourceId === 1 && x?.statSplitTypeId === 1 && x?.scoringPeriodId === week && x?.seasonId === season);
+  return found ? Number(found.appliedTotal) || 0 : null;
+}
+
+/** Standard projections by player, for lineups entered by hand and where a league leaves them out. */
+export const projections = (data: Json, season: number, week: number): Record<string, number> =>
+  Object.fromEntries(list(data?.players).map((e) => [ourId(Number(e?.id)), projectionOf(e?.player, season, week) ?? 0]));
+
+/** For each position, the place of every team in stopping it: 1 gives up the fewest points. */
+export function ratings(data: Json): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const [n, pos] of Object.entries(POSITIONS)) {
+    const teams = data?.positionAgainstOpponent?.positionalRatings?.[n]?.ratingsByOpponent;
+    out[pos] = Object.fromEntries(Object.entries((teams ?? {}) as Record<string, Json>).map(([id, r]) => [id, Number(r?.rank)] as const).filter(([, rank]) => rank > 0));
+  }
+  return out;
+}
+
 /** This week's matchup of one team, or null in a bye week or before the season. */
 export function matchup(league: Json, teamId: string): { home: LeagueSide; away: LeagueSide } | null {
   const period = league?.status?.currentMatchupPeriod;
@@ -54,11 +87,6 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
     const week = list(entry?.playerPoolEntry?.player?.stats).find((x) =>
       x?.statSourceId === 0 && x?.statSplitTypeId === 1 && x?.scoringPeriodId === league.scoringPeriodId && x?.seasonId === league.seasonId);
     return Number(week?.appliedTotal) || Number(entry?.playerPoolEntry?.appliedStatTotal) || null;
-  };
-  const projection = (entry: Json): number | null => {
-    const week = list(entry?.playerPoolEntry?.player?.stats).find((x) =>
-      x?.statSourceId === 1 && x?.statSplitTypeId === 1 && x?.scoringPeriodId === league.scoringPeriodId && x?.seasonId === league.seasonId);
-    return Number(week?.appliedTotal) || null;
   };
   const side = (s: Json): LeagueSide => {
     const roster = s.rosterForCurrentScoringPeriod;
@@ -72,8 +100,8 @@ export function matchup(league: Json, teamId: string): { home: LeagueSide; away:
         const pos = POSITIONS[p?.defaultPositionId];
         if (!pos || !Number.isInteger(id)) return [];
         return [{
-          id: id < 0 ? `dst-${-id - 16_000}` : String(id), name: String(p.fullName), pos, team: '',
-          teamId: String(p.proTeamId), official: official(e), projected: projection(e), slot: SLOTS[e.lineupSlotId] ?? 'FLEX',
+          id: ourId(id), name: String(p.fullName), pos, team: '',
+          teamId: String(p.proTeamId), official: official(e), projected: projectionOf(p, league.seasonId, league.scoringPeriodId), slot: SLOTS[e.lineupSlotId] ?? 'FLEX',
         }];
       }),
     };

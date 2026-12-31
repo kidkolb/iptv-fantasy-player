@@ -1,6 +1,7 @@
 // Shows the TV app in a desktop browser, with the arrow keys, Enter and Escape as the remote.
 // The Android side is imitated: no video plays, and saved data goes to the browser's local storage.
 // Run `npm run tv:build` first, then `node dev/tv-preview.ts`.
+import { playerFilter } from '../server/league.ts';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
@@ -61,7 +62,8 @@ createServer(async (req, res) => {
   if (url.pathname.startsWith('/native/')) {
     const target = url.pathname === '/native/league'
       ? `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl${url.searchParams.get('p')}` : url.searchParams.get('u')!;
-    const r = await fetch(target).catch(() => null);
+    const players = url.searchParams.get('players');
+    const r = await fetch(target, players ? { headers: playerFilter(players.split(',').map(Number)) } : {}).catch(() => null);
     res.writeHead(r?.status ?? 502, { 'x-native': r ? 'ok' : 'network', 'content-type': r?.headers.get('content-type') ?? 'text/plain' });
     return res.end(r ? Buffer.from(await r.arrayBuffer()) : '');
   }

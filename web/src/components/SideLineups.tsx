@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { gameOf, isOn, pairUp, type Game, type ScoredPlayer } from '../../../shared/fantasy.ts';
+import { gameOf, heading, isOn, ordinal, pairUp, type Game, type ScoredPlayer } from '../../../shared/fantasy.ts';
 import { useFantasy, useShownScores } from '../fantasy.ts';
 import { useDesktop, useWatchGame } from '../games.ts';
 
@@ -17,7 +17,7 @@ export function SideLineups() {
       {(['home', 'away'] as const).map((side) => (
         <ol key={side} className={side} aria-label={`${scores[side]!.name} lineup`}>
           {/* Gaps are kept, so the same place is at the same height on both sides. */}
-          {rows.map((row, i) => <Row key={`${row.slot}${i}`} slot={row.slot} player={row[side]} game={desktop ? gameOf(scores.games, row[side]?.teamId ?? '') : undefined} watch={watch} />)}
+          {rows.map((row, i) => <Row key={`${row.slot}${i}`} slot={row.slot} player={row[side]} when={kickoff(gameOf(scores.games, row[side]?.teamId ?? ''))} game={desktop ? gameOf(scores.games, row[side]?.teamId ?? '') : undefined} watch={watch} />)}
         </ol>
       ))}
     </div>
@@ -27,15 +27,22 @@ export function SideLineups() {
 const shortName = (p: ScoredPlayer) => (p.pos === 'D/ST' ? p.name : p.name.replace(/^(\S)\S*\s+/, '$1. '));
 const isLive = (game: string) => /- (\d|OT)|half|end of/i.test(game) && !/final|\d\/\d/i.test(game);
 
-function Row({ slot, player: p, game, watch }: { slot: string; player: ScoredPlayer | undefined; game: Game | undefined; watch: (g: Game) => void }) {
+/** Before the game: "Mon 8:15 PM", in the viewer's own time. */
+const kickoff = (g: Game | undefined) => (g?.state === 'pre' && g.start ? new Date(g.start).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null);
+
+function Row({ slot, player: p, when, game, watch }: { slot: string; player: ScoredPlayer | undefined; when: string | null; game: Game | undefined; watch: (g: Game) => void }) {
   return (
     <li className={p && isLive(p.game) ? 'live-now' : ''}>
       <span className="slot-name">{slot}</span>
       <span className="who-plays">
         {p && isOn(game) ? <button type="button" title={`Watch ${p.name}`} onClick={() => watch(game)}>{shortName(p)}</button> : <span>{p ? shortName(p) : 'Empty'}</span>}
-        <small>{p && (p.game || 'No game')}</small>
+        <small>{p && <>{p.versus && <><Versus {...p.versus} /> · </>}{when ?? (p.game || 'No game')}</>}</small>
       </span>
-      {p && <b key={p.points}>{p.points.toFixed(1)}</b>}
+      {p && <span className="so-far"><b key={p.points}>{p.points.toFixed(1)}</b>{p.left > 0 && p.projected !== null && <small title="Projected final points">proj {heading(p)!.toFixed(1)}</small>}</span>}
     </li>
   );
 }
+
+/** Green where points come easily, red where they do not. */
+const Versus = ({ team, rank }: { team: string; rank: number | null }) => (rank === null ? <>vs {team}</>
+  : <span className={rank <= 10 ? 'tough' : rank >= 23 ? 'easy' : ''}>vs {team} {ordinal(rank)}</span>);

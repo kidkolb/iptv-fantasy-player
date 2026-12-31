@@ -282,14 +282,19 @@ img.logo { object-fit: contain; }
 .slot-name { flex: none; width: 2.25rem; color: #b9cbcb; font-size: 0.6875rem; font-weight: 650; }
 .who-plays { flex: 1; min-width: 0; }
 .who-plays > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-plays small { display: none; color: #b9cbcb; font-size: 0.75rem; }
+.who-plays small, .so-far small { display: none; color: #b9cbcb; font-size: 0.75rem; }
+.so-far { flex: none; text-align: end; font-variant-numeric: tabular-nums; }
+.side-lineups .away .so-far { text-align: start; }
+.so-far b { display: block; }
+.who-plays .tough { color: #ff9c8c; }
+.who-plays .easy { color: #7fe0a0; }
 .side-lineups b { font-variant-numeric: tabular-nums; animation: tick 2.5s ease-out; }
 @container (max-width: 38rem) { .side-lineups ol { display: none; } }
 @container (min-width: 62rem) and (min-height: 30rem) {
-  .side-lineups ol { width: 15rem; font-size: 0.9375rem; }
+  .side-lineups ol { width: 17.5rem; font-size: 0.9375rem; }
   .side-lineups li { padding-block: 0.25rem; }
   .side-lineups b { font-size: 1.0625rem; }
-  .who-plays small { display: block; }
+  .who-plays small, .so-far small { display: block; }
 }
 .side { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; padding: 0.375rem 0.875rem; border-top: 3px solid transparent; }
 .side:last-child { flex-direction: row-reverse; border-inline-start: 1px solid rgb(77 107 114 / var(--opacity)); }
@@ -310,6 +315,9 @@ img.logo { object-fit: contain; }
 .scoreboard.right { left: auto; right: 0; border-right-width: 0; border-radius: 0 0 0 var(--radius); }
 .side small { flex: none; margin-inline: auto 0; color: #d3e0df; font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .side:last-child small { margin-inline: 0 auto; }
+.side small span { display: block; line-height: 1.25; text-align: end; }
+.side:last-child small span { text-align: start; }
+.board-setting > small { color: var(--muted); }
 .side-lineups button { display: block; max-width: 100%; min-height: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: inherit; font: inherit; color: inherit; background: none; border: 0; border-radius: 2px; text-decoration: underline; text-decoration-color: var(--accent-fill); text-underline-offset: 3px; pointer-events: auto; }
 .side-lineups button:hover { color: var(--accent-fill); background: none; }
 .side-lineups .away button { width: 100%; }

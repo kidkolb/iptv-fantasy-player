@@ -59,10 +59,10 @@ final class Local {
         String path = uri.getPath() == null ? "/" : uri.getPath();
         try {
             switch (path) {
-                case "/native/get": return fetch(uri.getQueryParameter("u"), null);
+                case "/native/get": return fetch(uri.getQueryParameter("u"), null, null);
                 case "/native/image": return image(uri.getQueryParameter("u"), "160".equals(uri.getQueryParameter("w")) ? 160 : MAX_WIDE);
-                case "/native/update": return fetch(BuildConfig.UPDATE_CHECK, null);
-                case "/native/league": return league(uri.getQueryParameter("p"));
+                case "/native/update": return fetch(BuildConfig.UPDATE_CHECK, null, null);
+                case "/native/league": return league(uri.getQueryParameter("p"), uri.getQueryParameter("players"));
                 default: return page(path);
             }
         } catch (SocketTimeoutException e) {
@@ -111,6 +111,10 @@ final class Local {
     }
 
     private static HttpURLConnection connect(String address, String cookies, int patience) throws IOException {
+        return connect(address, cookies, null, patience);
+    }
+
+    private static HttpURLConnection connect(String address, String cookies, String players, int patience) throws IOException {
         URL url = new URL(address);
         for (int hop = 0; hop < 6; hop++) {
             if (!url.getProtocol().equals("http") && !url.getProtocol().equals("https")) break;
@@ -121,6 +125,7 @@ final class Local {
             c.setReadTimeout(patience);
             c.setRequestProperty("User-Agent", "iptv-player/0.1");
             if (cookies != null) c.setRequestProperty("Cookie", cookies);
+            if (players != null) c.setRequestProperty("X-Fantasy-Filter", "{\"players\":{\"filterIds\":{\"value\":[" + players + "]}}}");
             int status = c.getResponseCode();
             String next = c.getHeaderField("Location");
             if (status / 100 != 3 || next == null || cookies != null) return c; // A sign-in never follows a redirect.
@@ -130,8 +135,8 @@ final class Local {
         throw new IOException("redirects");
     }
 
-    private static WebResourceResponse fetch(String address, String cookies) throws IOException {
-        HttpURLConnection c = connect(address, cookies, 30_000);
+    private static WebResourceResponse fetch(String address, String cookies, String players) throws IOException {
+        HttpURLConnection c = connect(address, cookies, players, 30_000);
         int status = c.getResponseCode();
         InputStream body = status >= 400 ? c.getErrorStream() : c.getInputStream();
         if (body == null) body = new ByteArrayInputStream(new byte[0]);
@@ -144,11 +149,12 @@ final class Local {
         });
     }
 
-    /** One league's scores, with the visitor's own ESPN sign-in if there is one. */
-    private static WebResourceResponse league(String path) throws IOException {
-        if (path == null || !path.matches("/seasons/\\d{4}/segments/0/leagues/\\d{1,15}\\?[\\w=&]*")) return plain(400, "ok");
+    /** One league's scores, with the visitor's own ESPN sign-in if there is one, or facts about certain players. */
+    private static WebResourceResponse league(String path, String players) throws IOException {
+        if (path == null || !path.matches("/seasons/\\d{4}/segments/0/(leagues/\\d{1,15}|leaguedefaults/3)\\?[\\w=&]*")
+                || (players != null && !players.matches("-?\\d{1,9}(,-?\\d{1,9}){0,60}"))) return plain(400, "ok");
         String cookies = CookieManager.getInstance().getCookie(LEAGUES);
-        return fetch(LEAGUES + path, cookies == null ? "" : cookies);
+        return fetch(LEAGUES + path, cookies == null ? "" : cookies, players);
     }
 
     private WebResourceResponse image(String address, int wide) throws IOException {

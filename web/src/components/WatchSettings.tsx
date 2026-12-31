@@ -1,4 +1,4 @@
-import type { FantasySettings, FantasySide, Play } from '../../../shared/fantasy.ts';
+import { projectedTotal, type FantasySettings, type FantasySide, type Play } from '../../../shared/fantasy.ts';
 import { showPopup, useFantasy, useSaveFantasy, useScores } from '../fantasy.ts';
 import { useDesktop } from '../games.ts';
 import { clearMatched } from '../player/behind.ts';
@@ -47,10 +47,14 @@ export function WatchSettings({ title = 'While you watch' }: { title?: string })
       </label>
       <div className="board-setting">
         <div className="board-preview" aria-hidden="true">
-          <Bar home={{ ...sides[0], total: home?.total ?? 0 }} away={{ ...sides[1], total: away?.total ?? 0 }} opacity={s.opacity}
-            {...(desktop && { odds: scores.data?.odds ?? 0.5, place: s.place })} />
+          <Bar home={{ ...sides[0], total: home?.total ?? 0, projected: home ? projectedTotal(home) : 0 }} away={{ ...sides[1], total: away?.total ?? 0, projected: away ? projectedTotal(away) : 0 }} opacity={s.opacity}
+            odds={scores.data?.odds ?? 0.5} {...(desktop && { place: s.place })} />
         </div>
         <OpacitySlider label="Opacity on screen" />
+        <small>
+          “Proj” is where the score is heading, from ESPN’s projections. The chance to win is this app’s own estimate from that and the playing time left.
+          Beside each player is how the other team ranks against that position: 1st is the hardest to score on, in red, and 32nd the easiest, in green.
+        </small>
         {desktop && (
           <label>
             Scoreboard position
@@ -59,7 +63,6 @@ export function WatchSettings({ title = 'While you watch' }: { title?: string })
               <option value="middle">Top middle</option>
               <option value="right">Top right corner</option>
             </select>
-            <small>The chance to win is this app’s own estimate, from the scores and the playing time left.</small>
           </label>
         )}
       </div>

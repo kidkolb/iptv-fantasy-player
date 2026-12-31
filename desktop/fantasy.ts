@@ -1,5 +1,5 @@
 import { app, BrowserWindow, session, type Rectangle } from 'electron';
-import { LEAGUES } from '../server/league.ts';
+import { LEAGUE_PATH, LEAGUES, playerFilter } from '../server/league.ts';
 import { FANTASY_URL } from '../shared/links.ts';
 
 // ESPN's own site in a small window that floats above the player, full screen included. The visitor
@@ -34,11 +34,11 @@ export async function findLeague() {
 }
 
 /** Reads one league address with the visitor's sign-in. Only ESPN's league service can be asked. */
-export async function readLeague(path: string): Promise<{ status: number; text: string }> {
+export async function readLeague(path: string, players?: number[]): Promise<{ status: number; text: string }> {
   const base = (!app.isPackaged && process.env.LEAGUE_URL) || LEAGUES; // Overridden only in development.
   try {
-    if (!/^\/seasons\/\d{4}\/segments\/0\/leagues\/\d{1,15}\?/.test(path)) return { status: 400, text: '' };
-    const res = await espn().fetch(base + path, { credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    if (!LEAGUE_PATH.test(path)) return { status: 400, text: '' };
+    const res = await espn().fetch(base + path, { headers: players && playerFilter(players), credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(15_000) });
     return { status: res.status, text: await res.text() };
   } catch {
     return { status: 0, text: '' };

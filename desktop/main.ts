@@ -63,7 +63,7 @@ async function startServer(): Promise<ServerReady> {
   });
   const answer = async (r: ShellRequest) => {
     switch (r.ask) {
-      case 'league': return readLeague(r.path);
+      case 'league': return readLeague(r.path, r.players);
       case 'found': return findLeague();
       case 'update': return updater.status(r.now);
       case 'show': return r.file.startsWith(videoDir + sep) && shell.showItemInFolder(r.file);

@@ -12,8 +12,8 @@ export const fantasyStore = (db: DatabaseSync): SettingsStore => ({
   },
 });
 
-export const opener = (http: Upstream): Open => async (url) => {
-  const res = await http.open(new URL(url), { headers: { 'accept-encoding': 'gzip' }, signal: AbortSignal.timeout(15_000) });
+export const opener = (http: Upstream): Open => async (url, headers) => {
+  const res = await http.open(new URL(url), { headers: { 'accept-encoding': 'gzip', ...headers }, signal: AbortSignal.timeout(15_000) });
   const body = await readAll(res.body, 8 * 1024 * 1024);
   const text = res.headers['content-encoding'] === 'gzip' ? gunzipSync(body, { maxOutputLength: 32 * 1024 * 1024 }) : body;
   return { status: res.status, text: text.toString('utf8') };

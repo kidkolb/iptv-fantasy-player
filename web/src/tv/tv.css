@@ -43,10 +43,10 @@ html { scrollbar-width: none; }
 .tv-error p { max-width: 42ch; }
 
 /* The browser engine on a TV can be a few years old, without container queries or 'translate'. */
-.side-lineups ol { width: 15rem; font-size: 0.9375rem; }
+.side-lineups ol { width: 17.5rem; font-size: 0.9375rem; }
 .side-lineups li { padding-block: 0.25rem; }
 .side-lineups b { font-size: 1.0625rem; }
-.who-plays small { display: block; }
+.who-plays small, .so-far small { display: block; }
 @supports not (translate: 0) {
   .fantasy-card.big, .scoreboard { transform: translateX(-50%); }
   .scoreboard.left, .scoreboard.right { transform: none; }

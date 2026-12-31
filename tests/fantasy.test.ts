@@ -76,7 +76,7 @@ describe('fantasy scoring', () => {
   });
 
   it('reports big plays and scores, not small gains or corrections', () => {
-    const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, projected: null });
+    const at = (stats: object) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, versus: null, projected: null });
     const base = at({ rushYds: 40 });
     assert.equal(change(base, at({ rushYds: 44 }), 5), null);
     assert.deepEqual(change(base, at({ rushYds: 45 }), 5), { text: '5 rushing yards', points: 0.5 });
@@ -85,7 +85,7 @@ describe('fantasy scoring', () => {
   });
 
   it('names the most telling play, for the animation', () => {
-    const at = (stats: Stats) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, projected: null });
+    const at = (stats: Stats) => ({ stats, points: 0, calc: pointsFor(stats), game: '', left: 1, versus: null, projected: null });
     const cases: [Stats, string | null][] = [
       [{ rec: 1, recYds: 30, recTd: 1 }, 'recTd'], [{ passYds: 9, passTd: 1 }, 'passTd'], [{ int: 1, sack: 1 }, 'int'], [{ int: 1, defTd: 1 }, 'returnTd'], [{ sack: 1 }, 'sack'],
       [{ fg4: 1 }, 'fieldGoal'], [{ xp: 1 }, null], [{ fgMiss: 1 }, 'miss'], [{ passInt: 1 }, 'passInt'], [{ fumLost: 1 }, 'fumLost'],
@@ -100,7 +100,7 @@ describe('fantasy scoring', () => {
 
   it('puts both sides of one play in a single pop-up with the matchup totals', () => {
     const side = (p: FantasyPlayer, stats: Stats, total = pointsFor(stats)): FantasySide => ({
-      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, projected: null, slot: p.pos }],
+      name: p.name, mine: p === QB, total, players: [{ ...p, stats, points: total, calc: pointsFor(stats), game: '', left: 1, versus: null, projected: null, slot: p.pos }],
     });
     const look = (home: FantasySide, away: FantasySide): FantasyScores => ({ home, away, note: null, odds: null, games: [], refresh: 10 });
     const before = look(side(QB, { passYds: 100 }), side(WR, {}));
@@ -185,7 +185,12 @@ describe('fantasy API', () => {
   let leagueStatus = 200;
   const paths: string[] = [];
   const leagues = {
-    get: async (path: string) => { paths.push(path); return { status: leagueStatus, text: JSON.stringify(league) }; },
+    get: async (path: string, players?: number[]) => {
+      if (!path.includes('/leaguedefaults/')) { paths.push(path); return { status: leagueStatus, text: JSON.stringify(league) }; }
+      return { status: 200, text: JSON.stringify(path.includes('kona_player_info')
+        ? { players: players!.map((id) => ({ id, player: { stats: [{ statSourceId: 1, statSplitTypeId: 1, scoringPeriodId: 16, seasonId: 2026, appliedTotal: 20 }] } })) }
+        : { positionAgainstOpponent: { positionalRatings: { 1: { ratingsByOpponent: { 2: { rank: 31 } } }, 16: { ratingsByOpponent: { 1: { rank: 3 } } } } } }) };
+    },
     found: async () => ({ leagueId: '77', teamId: null, member: '{ABC-1}' }),
   };
 
@@ -209,6 +214,8 @@ describe('fantasy API', () => {
       const first = await read();
       assert.deepEqual([first.home, first.away, first.refresh, first.players[0]!.game], [['You', 17.6], ['Opponent', 23.1], 5, '5:00 - 2nd']);
       assert.ok(!asked.includes('/summary?event=501'));
+      // The standard projections and how the other team does against the position; none is known for receivers here.
+      assert.deepEqual(first.players.map((p) => [p.projected, p.versus?.rank]), [[20, 31], [20, null]]);
       await call('PUT', '/api/fantasy', { away: true }); // Only what is sent changes.
       assert.deepEqual((await read()).home, ['Opponent', 23.1]);
 
@@ -218,6 +225,7 @@ describe('fantasy API', () => {
       const linked = await read();
       assert.deepEqual([linked.home, linked.away, linked.note], [['Big Cats', 31.5], ['Aces', 22.25], null]);
       // Totals are ESPN's. During the game, players are scored from live stats with the league's points.
+      assert.deepEqual(linked.players.map((p) => p.projected), [20, 20, 20]);
       assert.deepEqual(linked.players.map((p) => [p.id, p.points, p.calc]), [['11', 19.6, 19.6], ['dst-2', 6, 6], ['10', 19, 19]]);
       assert.match(paths.at(-1)!, /^\/seasons\/2026\/segments\/0\/leagues\/77\?.*scoringPeriodId=16$/);
 

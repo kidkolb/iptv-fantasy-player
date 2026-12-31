@@ -3,7 +3,7 @@ import {
   type Game, type GameTeam, type FantasyPlayer, type FantasyScores, type FantasySettings, type FantasySide, type LeagueInfo, type PlayerScore, type Stat, type Stats,
 } from '../shared/fantasy.ts';
 import { AppError } from './errors.ts';
-import { leagueInfo, leaguePath, LEAGUES, leagueWeights, matchup, type LeagueAccess, type LeagueSide } from './league.ts';
+import { espnId, leagueInfo, leaguePath, LEAGUES, leagueWeights, matchup, playerFilter, projections, projectionsPath, ratings, ratingsPath, type LeagueAccess, type LeagueSide } from './league.ts';
 
 // Live NFL stats from the feed behind ESPN's public scoreboard. It needs no login, but ESPN does not
 // document it, so every field is treated as optional and a failure only affects the fantasy screen.
@@ -24,7 +24,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').
 
 /** Where each user's settings are kept, as JSON. */
 export interface SettingsStore { load(userId: number): string | null; save(userId: number, data: string): void }
-export type Open = (url: string) => Promise<{ status: number; text: string }>;
+export type Open = (url: string, headers?: Record<string, string>) => Promise<{ status: number; text: string }>;
 
 export class Fantasy {
   #store: SettingsStore;
@@ -36,7 +36,7 @@ export class Fantasy {
 
   constructor(store: SettingsStore, open: Open, base = ESPN, leagues?: LeagueAccess, boardAge = 20 * SECOND) {
     this.#boardAge = boardAge;
-    this.#leagues = leagues ?? { get: (path) => open(LEAGUES + path) };
+    this.#leagues = leagues ?? { get: (path, players) => open(LEAGUES + path, players && playerFilter(players)) };
     this.#store = store;
     this.#open = open;
     this.#base = base;
@@ -112,21 +112,33 @@ export class Fantasy {
       };
     }).filter((g) => /^\d+$/.test(g.id));
 
-    const scored = new Map<string, Omit<PlayerScore, 'points'> & { team: string; final: boolean }>();
+    const unknown = lineup.filter((p) => p.projected === null).map((p) => espnId(p.id)).filter(Number.isInteger).sort((a, b) => a - b);
+    const [defenses, projected] = await Promise.all([
+      this.#extra(`ratings ${season}`, ROSTERS, async () => ratings(await this.#league(ratingsPath(season)))),
+      week && unknown.length ? this.#extra(`projections ${week} ${unknown}`, 30 * 60 * SECOND,
+        async () => projections(await this.#league(projectionsPath(season, week), unknown), season, week)) : null,
+    ]);
+
+    const scored = new Map<string, Omit<PlayerScore, 'points' | 'projected'> & { team: string; final: boolean }>();
     await Promise.all(events.map(async (g) => {
       const here = lineup.filter((p) => g.teams.has(p.teamId));
       if (!here.length) return;
-      const summary = g.state === 'pre' ? null : await this.#get(`/summary?event=${g.id}`, g.state === 'in' ? LIVE : FINISHED);
+      const path = `/summary?event=${g.id}`;
+      // Now and then ESPN answers without the players: that is not kept for long.
+      const whole = list(this.#cache.get(path)?.value?.boxscore?.players).length > 0;
+      const summary = g.state === 'pre' ? null : await this.#get(path, g.state === 'post' && whole ? FINISHED : LIVE);
       for (const p of here) {
         const stats = summary ? statsFor(p, summary) : {};
-        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, left: g.left, projected: null, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
+        const [rival] = [...g.teams].filter(([id]) => id !== p.teamId);
+        const versus = rival ? { team: rival[1], rank: defenses?.[p.pos]?.[rival[0]] ?? null } : null;
+        scored.set(p.id, { stats, calc: pointsFor(stats, weights), game: g.label, left: g.left, versus, team: g.teams.get(p.teamId) || p.team, final: g.state === 'post' });
       }
     }));
     const finish = (side: LeagueSide): FantasySide => {
-      const players = side.players.map(({ official, projected, ...p }) => {
-        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, left: 0, game: '', team: p.team, final: false };
+      const players = side.players.map(({ official, projected: own, ...p }) => {
+        const { final, ...s } = scored.get(p.id) ?? { stats: {}, calc: 0, left: 0, versus: null, game: '', team: p.team, final: false };
         // During a game the live stats are fresher; afterwards ESPN's figure includes bonuses and corrections.
-        return { ...p, ...s, projected, points: final && official !== null ? official : s.calc };
+        return { ...p, ...s, projected: own ?? projected?.[p.id] ?? null, points: final && official !== null ? official : s.calc };
       });
       return { name: side.name, mine: side.mine, players, total: round(settings.league ? side.total : players.reduce((n, p) => n + p.points, 0)) };
     };
@@ -155,8 +167,17 @@ export class Fantasy {
     };
   }
 
-  async #league(path: string): Promise<Json> {
-    const res = await this.#leagues.get(path).catch(() => null);
+  /** Something nice to have: the scores wait for it only briefly, and do without when it fails. */
+  async #extra<T>(key: string, maxAge: number, load: () => Promise<T>): Promise<T | null> {
+    const old: T | null = this.#cache.get(key)?.value ?? null;
+    const loading = this.#cached(key, old === null ? 5 * 60 * SECOND : maxAge, () => load().catch(() => old));
+    let timer: ReturnType<typeof setTimeout>;
+    const enough = new Promise<T | null>((done) => { timer = setTimeout(done, 2_500, old); });
+    return Promise.race([loading, enough]).finally(() => clearTimeout(timer));
+  }
+
+  async #league(path: string, players?: number[]): Promise<Json> {
+    const res = await this.#leagues.get(path, players).catch(() => null);
     if (res?.status === 200) return JSON.parse(res.text);
     throw new AppError(502, 'scores_unavailable', res?.status === 401 || res?.status === 403
       ? 'ESPN needs you to sign in again. Link your league again on the Fantasy page.'

@@ -7,7 +7,7 @@ import { buildApp } from '../server/app.ts';
 import { loadConfig } from '../server/config.ts';
 import { gamesOf } from '../server/fantasy.ts';
 import { busyWith, guideScore, nameScore, SURE } from '../server/games.ts';
-import { pickGames, winOdds, type FantasySide, type Game, type ScoredPlayer } from '../shared/fantasy.ts';
+import { pickGames, heading, ordinal, projectedTotal, winOdds, type FantasySide, type Game, type ScoredPlayer } from '../shared/fantasy.ts';
 import { due } from '../web/src/fantasy.ts';
 
 const team = (id: string, abbr: string, place: string, name: string) => ({ id, abbr, place, name, score: 0 });
@@ -57,6 +57,16 @@ it('works out the chance to win from the score and what is left to play', () => 
   const late = winOdds(side(true, 10, [p('a', '1', 0.1)]), side(false, 0, [p('b', '1', 0.1)]));
   assert.ok(early > 0.5 && early < late && late <= 0.99, `${early} ${late}`);
   assert.ok(winOdds(side(true, 0, [p('a', '1', 1, 25)]), side(false, 0, [p('b', '1', 1, 5)])) > 0.9);
+});
+
+it('projects where a player and a team are heading', () => {
+  const half = { ...p('a', '1', 0.5, 20), points: 12 };
+  assert.equal(heading(half), 22);
+  assert.equal(heading(p('b', '1')), null);
+  assert.equal(projectedTotal(side(true, 30, [half, p('c', '1', 0, 15), p('d', '1', 1, 0)])), 40); // One is done, one is out.
+  assert.equal(projectedTotal(side(true, 30, [half, p('b', '1')])), 53); // Without a projection: a usual week.
+  assert.equal(projectedTotal(side(true, 30, [p('b', '1')])), null);
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 30, 32].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '30th', '32nd']);
 });
 
 it('picks the games with the most players and keeps them until they end', () => {

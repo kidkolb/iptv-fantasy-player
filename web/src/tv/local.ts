@@ -112,7 +112,7 @@ export function localBackend(on: Device) {
     (url) => get('/native/get?u=', url, 15_000),
     ESPN,
     {
-      get: (path) => get('/native/league?p=', path, 15_000),
+      get: (path, players) => get(`/native/league?${players ? `players=${players}&` : ''}p=`, path, 15_000),
       found: async () => JSON.parse(await device.espnFound() || 'null'),
     },
   );
