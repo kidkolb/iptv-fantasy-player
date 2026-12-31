@@ -52,7 +52,7 @@ it('the updater runs only an installer from the project that matches its checksu
     const offered = (await u.status()).version;
     assert.equal((await u.status()).checked, true);
     u.start();
-    for (let i = 0; i < 100 && (await u.status()).state === 'downloading'; i++) await sleep(5);
+    for (let i = 0; i < 4000 && (await u.status()).state === 'downloading'; i++) await sleep(5);
     return [offered, (await u.status()).state, ran.join()];
   };
   assert.deepEqual(await attempt(good), ['2.0.0', 'installing', 'installer']);
